@@ -21,7 +21,7 @@ use Rector\Php80\Rector\Switch_\ChangeSwitchToMatchRector;
 use Rector\Privatization\Rector\ClassConst\PrivatizeFinalClassConstantRector;
 use Rector\Privatization\Rector\ClassMethod\PrivatizeFinalClassMethodRector;
 use Rector\Privatization\Rector\Property\PrivatizeFinalClassPropertyRector;
-use Rector\TypeDeclaration\Rector\StmtsAwareInterface\DeclareStrictTypesRector;
+use Rector\TypeDeclaration\Rector\StmtsAwareInterface\SafeDeclareStrictTypesRector;
 
 return RectorConfig::configure()
   ->withPaths([
@@ -60,7 +60,7 @@ return RectorConfig::configure()
     typeDeclarations: TRUE,
   )
   ->withRules([
-    DeclareStrictTypesRector::class,
+    SafeDeclareStrictTypesRector::class,
   ])
   // The fixture site owns the Drupal classes the analysed code references, so
   // its autoloader has to be loaded rather than only scanned. Resolving a
