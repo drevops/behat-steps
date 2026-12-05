@@ -38,6 +38,7 @@
         "drupal/smart_date": "^4.3.1",
         "drupal/supported_image": "^1.0@beta",
         "drupal/time_field": "^2.2.1",
+        "mglaman/phpstan-drupal": "~2.4.0",
         "phpunit/php-code-coverage": "^11.0.12"
     },
     "conflict": {

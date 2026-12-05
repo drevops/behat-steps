@@ -39,9 +39,14 @@ abstract class FileBackedHandlerTestBase extends FieldHandlerUnitTestBase {
       }
 
       /**
-       * Saves the file entity (no-op in the test double).
+       * Reports a first save, as the real entity does.
+       *
+       * @return int
+       *   1, the value of Drupal's 'SAVED_NEW'.
        */
-      public function save(): void {}
+      public function save(): int {
+        return 1;
+      }
 
     };
   }
