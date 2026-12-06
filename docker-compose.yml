@@ -87,7 +87,7 @@ services:
       - cli
 
   chrome_headless:
-    image: chromedp/headless-shell:160.0.8195.7@sha256:5786bd0dbef8d7f64aa062b4ebd277a71271dd4413c70a8df5ae763057966e5b
+    image: chromedp/headless-shell:161.0.8198.0@sha256:661a9aeaa2cfefccc8b3fb5b8ebb61b1e1d7f48b5a8f829aaf10e877fc1ad4e8
     shm_size: '1gb'
     expose:
       - "9222"
