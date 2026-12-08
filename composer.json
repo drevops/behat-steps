@@ -36,7 +36,6 @@
     },
     "require-dev": {
         "alexskrypnyk/phpunit-helpers": "^1.2.0",
-        "composer": ">=2.11.0",
         "cweagans/composer-patches": "^2.0",
         "dantleech/gherkin-lint": "^0.2.4",
         "dealerdirect/phpcodesniffer-composer-installer": "^1.2.1",
@@ -57,7 +56,7 @@
         "phpstan/extension-installer": "^1.4.3",
         "phpstan/phpstan": "^2.3.5",
         "phpunit/phpunit": "^12.5.43",
-        "rector/rector": "^2.9.2",
+        "rector/rector": "^2.9.3",
         "softcreatr/jsonpath": "^0.10 || ^1.0"
     },
     "conflict": {
@@ -99,9 +98,6 @@
             },
             "abandoned": {
                 "audit": "report"
-            },
-            "cooldown": {
-                "period": "7 days"
             }
         },
         "sort-packages": true

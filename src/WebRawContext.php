@@ -521,7 +521,8 @@ class WebRawContext extends RawMinkContext implements BackendAwareInterface, Exp
   protected function buildOptionResolver(): TraitOptionResolverInterface {
     // A promoted constructor property is set by the constructor and by nothing
     // else, so a subclass constructor that does not forward leaves it unset.
-    if (!(new \ReflectionProperty($this, 'config'))->isInitialized($this)) {
+    // @phpstan-ignore isset.property
+    if (!isset($this->config)) {
       throw new \RuntimeException(sprintf('%s declares a constructor that does not call parent::__construct(), so its "config" argument was never set. Add "array $config = []" to the constructor and forward it.', static::class));
     }
 
