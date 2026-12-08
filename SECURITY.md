@@ -1,5 +1,7 @@
 # 🔒 Security Policy
 
+This page is for anyone who finds a security issue in Behat Steps.
+
 ## Supported versions
 
 Security fixes are released for the `4.x` series, and for the latest `3.x` minor until 1 July 2027. Earlier series are available on the `1.x` and `2.x` branches but receive no security updates. [MIGRATION.md](MIGRATION.md) documents the changes between `3.x` and `4.x`.
@@ -13,16 +15,25 @@ Security fixes are released for the `4.x` series, and for the latest `3.x` minor
 
 ## Reporting a vulnerability
 
-Report vulnerabilities privately. Do not open a public issue, because an issue discloses the problem before a fix is available.
+Report a vulnerability privately, so it stays hidden until a fix is out. Use either channel:
 
-Use either channel:
-
-- [Report a vulnerability](https://github.com/drevops/behat-steps/security/advisories/new) through GitHub Security Advisories.
+- Open a [private security advisory](https://github.com/drevops/behat-steps/security/advisories/new). The same form opens from **Report a vulnerability** on the repository's **Security** tab.
 - Email the maintainer at alex@drevops.com.
 
-Include the affected version, the steps or configuration needed to reproduce the problem, and the impact you expect. A minimal Behat scenario that demonstrates the issue is the most useful reproduction.
+Keep the details out of public issues, pull requests and discussions.
 
-You will receive an acknowledgement of the report. If the report is accepted, the fix and the advisory are published together, and the release notes credit the reporter unless anonymity is requested. If the report is declined, you will be told why.
+Include the following in your report:
+
+- The affected version, or the commit on `main`
+- What an attacker can do with the issue
+- The steps or configuration that reproduce it. A minimal Behat scenario that shows the issue is the most useful reproduction.
+- Any fix or workaround you know of
+
+## What happens after you report
+
+We reply to every report within 14 days. When we confirm the issue, we agree a disclosure date with you and prepare the fix in a private fork.
+
+We disclose the issue in a GitHub security advisory, published with the release that fixes it. The advisory and the release notes credit you unless you ask to stay anonymous. The advisory carries a CVE identifier when the issue needs one. When we decline a report, we tell you why.
 
 ## Scope
 

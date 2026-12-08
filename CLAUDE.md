@@ -21,7 +21,8 @@ This repository contains Behat step definitions for PHP projects (with specializ
 - Changing `docs.php` or a generated document: [Validating and updating documentation](CONTRIBUTING.md#validating-and-updating-documentation).
 - Changing a skill under `skills/`, or renaming, publishing or unpublishing a helper a shipped skill names: [Shipped skills](CONTRIBUTING.md#shipped-skills).
 - Adding a dependency: [Dependency policy](CONTRIBUTING.md#dependency-policy).
-- Reading a CI failure: [Continuous integration](CONTRIBUTING.md#continuous-integration).
+- Reading a CI failure, or adding a job to a workflow: [Continuous integration](CONTRIBUTING.md#continuous-integration).
+- Releasing a version, or changing a release workflow: [RELEASING.md](RELEASING.md).
 - Code style: [Settled style questions](CONTRIBUTING.md#settled-style-questions) and [Unsettled style questions](CONTRIBUTING.md#unsettled-style-questions).
 
 A new rule goes in `CONTRIBUTING.md`, and this file links to it rather than repeating it.
