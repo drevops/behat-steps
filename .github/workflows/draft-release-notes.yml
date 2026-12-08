@@ -7,8 +7,12 @@ on:
     branches:
       - main
 
-permissions:
-  contents: write
+permissions: {}
+
+# Overlapping runs can each create a draft, so runs queue instead.
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
 
 jobs:
   release-drafter:
@@ -16,18 +20,32 @@ jobs:
     runs-on: ubuntu-latest
 
     permissions:
-      contents: write
-      pull-requests: write
+      contents: write # Create and update the draft release.
+      pull-requests: read # List the merged pull requests for the notes.
 
     steps:
       - name: Set version
         id: version
         env:
           RELEASE_VERSION_SCHEME: ${{ vars.RELEASE_VERSION_SCHEME }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           SCHEME="${RELEASE_VERSION_SCHEME}"
           if [ "${SCHEME}" = "calver" ]; then
-            VERSION="$(date "+%y.%-m").0"
+            PREFIX="$(date "+%y.%-m")"
+            TAGS="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/git/matching-refs/tags/${PREFIX}." --jq '.[].ref')"
+            PATCH=0
+            while read -r TAG; do
+              NUMBER="${TAG#"refs/tags/${PREFIX}."}"
+              # Skip tags with a suffix, such as 'YY.M.N-rc1'.
+              case "${NUMBER}" in
+                '' | *[!0-9]*) continue ;;
+              esac
+              if [ "$((10#${NUMBER}))" -ge "${PATCH}" ]; then
+                PATCH="$((10#${NUMBER} + 1))"
+              fi
+            done <<<"${TAGS}"
+            VERSION="${PREFIX}.${PATCH}"
             echo "version=${VERSION}" >> "${GITHUB_OUTPUT}"
             echo "Using CalVer: ${VERSION}"
           else
@@ -35,10 +53,11 @@ jobs:
           fi
 
       - name: Draft release notes
-        uses: release-drafter/release-drafter@978bb0b30c5ee8cdd332ced253758157150d43f0 # v7
+        uses: release-drafter/release-drafter@d1a19e60e81a7e650d00a7de9277f87e439117ea # v7
         with:
           tag: ${{ steps.version.outputs.version }}
           name: ${{ steps.version.outputs.version }}
           version: ${{ steps.version.outputs.version }}
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # A tag run otherwise targets the tag's commit and omits newer changes
+          # on 'main' from the draft.
+          commitish: main
