@@ -36,6 +36,7 @@
     },
     "require-dev": {
         "alexskrypnyk/phpunit-helpers": "^1.2.0",
+        "composer": ">=2.11.0",
         "cweagans/composer-patches": "^2.0",
         "dantleech/gherkin-lint": "^0.2.4",
         "dealerdirect/phpcodesniffer-composer-installer": "^1.2.1",
@@ -98,6 +99,9 @@
             },
             "abandoned": {
                 "audit": "report"
+            },
+            "cooldown": {
+                "period": "7 days"
             }
         },
         "sort-packages": true
