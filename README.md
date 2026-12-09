@@ -15,6 +15,7 @@
 ![GitHub release (latest by date)](https://img.shields.io/github/v/release/drevops/behat-steps)
 ![LICENSE](https://img.shields.io/github/license/drevops/behat-steps)
 ![Renovate](https://img.shields.io/badge/renovate-enabled-green?logo=renovatebot)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/drevops/behat-steps/badge)](https://scorecard.dev/viewer/?uri=github.com/drevops/behat-steps)
 
 [![Total Downloads](https://poser.pugx.org/drevops/behat-steps/downloads)](https://packagist.org/packages/drevops/behat-steps)
 
@@ -77,7 +78,11 @@ The step and helper references ship with the package as [STEPS.md](STEPS.md) and
 
 ## Contributing
 
-Contributions are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) holds the rules for code in this repository and the local development setup. The documentation site's [Contributing](https://behat-steps.drevops.com/contributing) section walks through a code change and writing the docs.
+Contributions are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) holds the rules for code in this repository and the local development setup. The documentation site's [Contributing](https://behat-steps.drevops.com/contributing) section walks through a code change and writing the docs. [RELEASING.md](RELEASING.md) lists the steps to release a version.
+
+## Security
+
+To report a vulnerability privately, follow [SECURITY.md](SECURITY.md). It also lists the versions that get security fixes.
 
 ---
 _This repository was created using the [Scaffold](https://getscaffold.dev/) project template_

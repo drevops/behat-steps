@@ -908,7 +908,9 @@ To step through a Behat run in your IDE:
 
 ## Continuous integration
 
-[.github/workflows/test.yml](.github/workflows/test.yml) runs 3 jobs. The test matrix runs the unit, kernel and Behat suites, Lint checks the code and the generated pages, and Docs builds and tests the documentation site.
+[.github/workflows/test.yml](.github/workflows/test.yml) runs 3 jobs. The test matrix runs the unit, kernel and Behat suites, Lint checks the code and the generated pages, and Docs builds and tests the documentation site. [.github/workflows/audit.yml](.github/workflows/audit.yml) runs the security scans described in [Audit](#audit).
+
+Every workflow sets `permissions: {}` at the top, so its token starts with no access. Give each job you add its own `permissions` block with only the scopes it uses, and a comment on each scope. Check out code with `persist-credentials: false`, and install Composer dependencies with `--no-scripts` and npm dependencies with `--ignore-scripts`.
 
 ### Lint
 
@@ -1004,7 +1006,18 @@ Coverage isn't collected on the Drupal 12 legs.
 
 1 job, on Node 26, with no Docker stack. It builds the site in [docs/](docs), and a broken link or anchor fails the build. It then runs the site's unit tests, its spell check and its accessibility checks, as [docs/README.md](docs/README.md#checks-on-every-pull-request) describes. The unit tests include the check that the step and helper references ship in the Composer package. Last, when the Netlify secrets are set, it deploys the build. Each pull request gets a preview, linked in a comment on it, and every push to `main` updates the development site, as [Previews](docs/README.md#previews) describes.
 
-[.github/workflows/release-docs.yml](.github/workflows/release-docs.yml) publishes the site to GitHub Pages on every release tag, and on a manual run from a tag or branch, as [Publishing](docs/README.md#publishing) describes.
+[.github/workflows/release-docs.yml](.github/workflows/release-docs.yml) publishes the site to GitHub Pages on every release tag, and on a manual run from a tag or branch, as [Publishing](docs/README.md#publishing) describes. [RELEASING.md](RELEASING.md) lists the steps to release a version.
+
+### Audit
+
+[.github/workflows/audit.yml](.github/workflows/audit.yml) runs 2 jobs and uploads their results to **Security > Code scanning**:
+
+| Job | Runs on | What it checks |
+|---|---|---|
+| Security | Every pull request into `main`, every push to `main` and weekly | CodeQL scans the workflows and the docs site's JavaScript. Semgrep scans the PHP code with its `p/php` rules, because CodeQL has no PHP analyzer. |
+| Audit | Every push to `main`, weekly and on a branch protection change | OpenSSF Scorecard rates the repository's security practices and publishes the result behind the README badge. It skips pull requests, because a pull request can't change the settings and history it rates. |
+
+A finding in either job shows in code scanning and doesn't fail the job.
 
 ## Updating fixture site
 

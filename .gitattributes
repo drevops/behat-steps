@@ -6,10 +6,10 @@
 /.editorconfig       export-ignore
 /.env                export-ignore
 /.gitattributes      export-ignore
-/.github             export-ignore
 /.gitignore          export-ignore
 /CLAUDE.md            export-ignore
 /CONTRIBUTING.md     export-ignore
+/RELEASING.md        export-ignore
 /behat.dist.php      export-ignore
 /behat.php           export-ignore
 /docker-compose.yml  export-ignore
@@ -21,6 +21,5 @@
 /phpstan.neon        export-ignore
 /phpunit.xml         export-ignore
 /rector.php          export-ignore
-/renovate.json       export-ignore
 /scripts             export-ignore
 /tests               export-ignore
