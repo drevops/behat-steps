@@ -18,7 +18,7 @@ Security fixes are released for the `4.x` series, and for the latest `3.x` minor
 Report a vulnerability privately, so it stays hidden until a fix is out. Use either channel:
 
 - Open a [private security advisory](https://github.com/drevops/behat-steps/security/advisories/new). The same form opens from **Report a vulnerability** on the repository's **Security** tab.
-- Email the maintainer at alex@drevops.com.
+- Email the maintainer at security@drevops.com.
 
 Keep the details out of public issues, pull requests and discussions.
 
