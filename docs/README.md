@@ -65,7 +65,7 @@ The `Docs` job of the `Test` workflow installs the dependencies, builds the site
 
 ## Previews
 
-When the `NETLIFY_SITE_ID` and `NETLIFY_AUTH_TOKEN` repository secrets are set, the `Docs` job deploys the built site to [Netlify](https://www.netlify.com/). Every push to `main` updates the [development site](https://behat-steps-docs.netlify.app/). Any other build gets a preview of its own, and the job links a pull request's preview in a comment on it. GitHub gives a pull request from a fork no secrets, so the job skips the deployment and still builds and tests the docs.
+When the `NETLIFY_SITE_ID` and `NETLIFY_AUTH_TOKEN` repository secrets are set, the `Docs` job deploys the built site to [Netlify](https://www.netlify.com/). Every push to `main` updates the [development site](https://main--behat-steps-docs.netlify.app/). Any other build gets a preview of its own, and the job links a pull request's preview in a comment on it. GitHub gives a pull request from a fork no secrets, so the job skips the deployment and still builds and tests the docs.
 
 The Netlify builds show "development" as the version in the footer. Search engines don't index them, and they don't load Google Analytics.
 
