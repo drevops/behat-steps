@@ -20,6 +20,12 @@ npm run test:accessibility   # Check the built site for accessibility issues
 
 `npm run test:accessibility` checks the site in `build/`, so run `npm run build` first. It drives a browser through [Playwright](https://playwright.dev/), which needs its own copy of Chromium. `npx playwright install chromium` downloads it once.
 
+### Dependency overrides
+
+The `overrides` in `package.json` replace a vulnerable package that arrives through another dependency, when that dependency's own version range excludes the fix. Each override sits under the package that requires the vulnerable one, so it changes only that branch of the dependency tree.
+
+Remove an override after its parent package accepts the fixed version. Then run `npm install` and confirm that `npm audit` reports no new vulnerability.
+
 ## How the build treats a page
 
 - **Links.** The build rewrites a link that leaves `content/` into a GitHub link. In a release build, the GitHub link points at the tag or branch that `release-docs.yml` publishes. In CI, it points at the commit under test, and in a local build at `main`. The build fails on a broken page link or anchor, and on a link to a repository file that doesn't exist.
