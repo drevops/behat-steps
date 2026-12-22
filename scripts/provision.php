@@ -115,9 +115,10 @@ const PROVISION_FIXTURE_CONTENT_TYPE = 'landing_page';
 /**
  * Config overrides appended to the fixture site's settings.php.
  *
- * They mimic the environment-specific overrides a real site sets, so
- * ConfigOverrideTrait has stored values to read back through
- * ImmutableConfig::getOriginal().
+ * The $config values mimic the environment-specific overrides a real site
+ * sets, so ConfigOverrideTrait has stored values to read back through
+ * ImmutableConfig::getOriginal(). The Testmode value gives TestmodeTrait a
+ * config override that depends on the mode.
  */
 const PROVISION_SETTINGS_OVERRIDES = <<<'PHP'
 
@@ -127,6 +128,10 @@ const PROVISION_SETTINGS_OVERRIDES = <<<'PHP'
 // values through ImmutableConfig::getOriginal().
 $config['system.site']['name'] = 'Overridden Site Name';
 $config['system.site']['slogan'] = 'Overridden Slogan';
+
+// Testmode 3 applies this value only while test mode is on. Testmode 2 does
+// not read the setting.
+$settings['testmode_config_overrides']['system.site']['mail'] = 'testmode@example.com';
 
 PHP;
 
@@ -235,7 +240,7 @@ function provision(): void {
   ];
   provision_run(PROVISION_DRUSH . ' -r ' . PROVISION_WEB_ROOT . ' ' . implode(' ', $install_arguments), ['PHP_OPTIONS' => '-d sendmail_path=/bin/true']);
 
-  echo '  > Appending fixture $config overrides to settings.php for ConfigOverrideTrait tests.' . PHP_EOL;
+  echo '  > Appending fixture config overrides to settings.php.' . PHP_EOL;
   provision_append_settings(PROVISION_WEB_ROOT . '/sites/default/settings.php');
 
   echo '  > Running post-install commands defined in the composer.json for each specific fixture.' . PHP_EOL;

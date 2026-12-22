@@ -7630,6 +7630,9 @@ Then the "Fruits" term with the name "Apple" should not exist
 
 >  Configure Drupal Testmode module for controlled testing scenarios.
 >  <br/><br/>
+>  Supports Testmode 2 and 3. The mode is written to the site's state, so
+>  Testmode 3 does not invoke `hook_testmode_mode_change()`.
+>  <br/><br/>
 >  Skip processing with tag: `@behat-steps-skip:TestmodeTrait`.
 >  <br/><br/>
 >  Special tags:

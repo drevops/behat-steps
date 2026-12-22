@@ -18,6 +18,9 @@ use DrevOps\BehatSteps\Extension\Tag;
 /**
  * Configure Drupal Testmode module for controlled testing scenarios.
  *
+ * Supports Testmode 2 and 3. The mode is written to the site's state, so
+ * Testmode 3 does not invoke `hook_testmode_mode_change()`.
+ *
  * Skip processing with tag: `@behat-steps-skip:TestmodeTrait`.
  *
  * Special tags:
@@ -43,6 +46,13 @@ trait TestmodeTrait {
    * The cache tag the Testmode module puts on the views it filters.
    */
   protected const string TESTMODE_CACHE_VIEWS = 'testmode:views';
+
+  /**
+   * The cache tag Testmode 3 puts on the config it overrides in test mode.
+   *
+   * Testmode 2 sets no such tag, and invalidating it there has no effect.
+   */
+  protected const string TESTMODE_CACHE_CONFIG = 'testmode:config';
 
   /**
    * Whether this scenario enabled test mode.
@@ -84,7 +94,7 @@ trait TestmodeTrait {
    */
   public function testmodeEnableTestMode(): void {
     $this->backendFor(StateCapabilityInterface::class)->stateSet(self::TESTMODE_STATE_KEY, TRUE);
-    $this->backendFor(CacheCapabilityInterface::class)->cacheInvalidateTags([self::TESTMODE_CACHE_VIEWS]);
+    $this->backendFor(CacheCapabilityInterface::class)->cacheInvalidateTags([self::TESTMODE_CACHE_VIEWS, self::TESTMODE_CACHE_CONFIG]);
   }
 
   /**
@@ -92,7 +102,7 @@ trait TestmodeTrait {
    */
   public function testmodeDisableTestMode(): void {
     $this->backendFor(StateCapabilityInterface::class)->stateDelete(self::TESTMODE_STATE_KEY);
-    $this->backendFor(CacheCapabilityInterface::class)->cacheInvalidateTags([self::TESTMODE_CACHE_VIEWS]);
+    $this->backendFor(CacheCapabilityInterface::class)->cacheInvalidateTags([self::TESTMODE_CACHE_VIEWS, self::TESTMODE_CACHE_CONFIG]);
   }
 
   /**

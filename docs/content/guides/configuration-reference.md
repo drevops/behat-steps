@@ -79,7 +79,7 @@ The following table lists every tag Behat Steps reads:
 | `@disable-form-validation` | Adds `novalidate` to every form on the page after each step, so a scenario can submit values the browser's own validation would block. It acts only in a browser that runs JavaScript, since BrowserKit doesn't validate forms. |
 | `@js-errors` | Lets a `@javascript` scenario pass with JavaScript errors, which otherwise fail it. The errors are still collected. Sets the `javascript.fail_on_errors` option to `FALSE`. |
 | `@download` | Empties and creates the directory the `file_download.temp_dir` option names before the scenario, and deletes it afterwards, so the download steps write into an empty directory. Anything already in that directory is deleted. |
-| `@testmode` | Switches on the test mode of the Testmode module, from `drupal/testmode`, for the scenario, and switches it off afterwards. The module has to be enabled already, or the scenario fails at its start. |
+| `@testmode` | Switches on the test mode of the Testmode module, from `drupal/testmode` 2.x or 3.x, for the scenario, and switches it off afterwards. The module has to be enabled already, or the scenario fails at its start. |
 | `@debug` | Prints every email the collector holds, with its subject, body and addresses, each time an email step reads it. It works only in an `@email` scenario. |
 | `@error` | Lets the scenario pass when it logs errors to Watchdog, which otherwise fail it. The errors are still read and cleared, and a scenario that logs none passes too. Sets the `watchdog.fail_on_errors` option to `FALSE`. |
 

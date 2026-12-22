@@ -1,0 +1,22 @@
+uuid: 7c0b6f0e-3c1d-4f0a-9b57-2f6d1c8e4a35
+langcode: en
+status: true
+dependencies:
+  module:
+    - node
+id: node_title
+label: 'Test content'
+entity_type: node
+applies_to:
+  include:
+    - content
+    - content_test
+    - search
+  exclude: {  }
+  terms_overview: false
+conditions:
+  -
+    field: title
+    operator: LIKE
+    values:
+      - '[MYTEST%'

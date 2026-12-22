@@ -51,7 +51,7 @@ class TestmodeTraitTest extends UnitTestCase {
     $drupal->method('moduleIsEnabled')->willReturn(TRUE);
     $drupal->expects($this->once())->method('stateSet')->with('testmode.enabled', TRUE);
     $drupal->expects($this->once())->method('stateDelete')->with('testmode.enabled');
-    $drupal->expects($this->exactly(2))->method('cacheInvalidateTags')->with(['testmode:views']);
+    $drupal->expects($this->exactly(2))->method('cacheInvalidateTags')->with(['testmode:views', 'testmode:config']);
 
     $registry = new BackendRegistry(['drupal' => $drupal]);
     $registry->setScenarioBackends(['drupal' => 'drupal']);

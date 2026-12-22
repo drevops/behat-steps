@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\mysite_core\Controller;
 
+use Drupal\Core\Cache\CacheableResponse;
 use Drupal\Core\Controller\ControllerBase;
 use Drupal\mysite_core\Time\TimeInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -89,6 +90,21 @@ final class TestContent extends ControllerBase {
       'Content-Type' => 'text/plain',
       'Cache-Control' => 'no-cache, no-store, must-revalidate',
     ]);
+  }
+
+  /**
+   * Returns the system.site mail in a response that the page cache stores.
+   *
+   * The response carries the cache tags of the config object, including the
+   * tags of the modules that override it.
+   */
+  public function testConfigSystemSiteMail(): CacheableResponse {
+    $config = $this->config('system.site');
+
+    $response = new CacheableResponse((string) $config->get('mail'), 200, ['Content-Type' => 'text/plain']);
+    $response->addCacheableDependency($config);
+
+    return $response;
   }
 
   /**

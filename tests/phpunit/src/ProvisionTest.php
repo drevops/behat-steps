@@ -516,6 +516,7 @@ class ProvisionTest extends UnitTestCase {
     $this->assertStringStartsWith("<?php\n\n\$databases = [];\n", $contents);
     $this->assertStringContainsString("\$config['system.site']['name'] = 'Overridden Site Name';", $contents);
     $this->assertStringContainsString("\$config['system.site']['slogan'] = 'Overridden Slogan';", $contents);
+    $this->assertStringContainsString("\$settings['testmode_config_overrides']['system.site']['mail'] = 'testmode@example.com';", $contents);
     $this->assertSame(0444, fileperms($file) & 0777);
   }
 
