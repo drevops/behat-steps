@@ -966,7 +966,7 @@ Building the Drupal 12 fixture takes 3 requirements the Drupal 11 fixture doesn'
 - `drush/drush`, pinned to the `14.x-dev` commit `79ed161`, with `minimum-stability` set to `dev` and `prefer-stable`. Later `14.x-dev` commits run `user:cancel` through core's `batch_process()`, and the command fails with `Route required`. Change the pin back to `^14@dev` after Drush fixes `user:cancel`.
 - `drupal/scheduled_transitions`, pinned in `d12/composer.json` to a release that declares Drupal 12.
 
-The fixtures also split the 2 majors of `drupal/testmode` that `TestmodeTrait` supports: Drupal 11 installs 2.x and Drupal 12 installs 3.x. Their `config/sync` differs to match, because 2.x keeps its views and patterns in `testmode.settings` and 3.x keeps them in `testmode.filter.*` entities. A scenario that needs a 3.x feature carries `@test-drupal:12`.
+The fixtures also split the 2 majors of `drupal/testmode` that `TestmodeTrait` supports: Drupal 11 installs 2.x and Drupal 12 installs 3.x. Their `config/sync` differs to match. 2.x keeps its views and patterns in `testmode.settings`, and 3.x keeps them in `testmode.filter.*` entities. A scenario that needs a 3.x feature carries `@test-drupal:12`.
 
 The Drush backend supports Drush 13 and newer. It runs each command by its canonical colon-separated name, such as `pm:install` or `core:cron`, which every supported release registers, and never by a legacy alias such as `pm-enable` or `cron`. `DrushBackendMethodsTest` fails a command issued in any other form, and the `@backend:drush` scenarios run the cache, cron and user commands against the Drush each fixture installs.
 
