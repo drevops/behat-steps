@@ -1387,7 +1387,7 @@ The queue steps go through `QueueCapabilityInterface`, which the Drush backend s
 
 ### Test mode
 
-`TestmodeTrait` writes the mode through `StateCapabilityInterface` and the cache tag through `CacheCapabilityInterface` rather than through the Testmode module's `Testmode` class, so `@testmode` works under `@backend:drush` too. `testmodeEnableTestMode()` and `testmodeDisableTestMode()` are instance methods, as [Signature changes](#signature-changes) lists.
+`TestmodeTrait` writes the mode through `StateCapabilityInterface` and the cache tags through `CacheCapabilityInterface` rather than through the Testmode module's `Testmode` class, so `@testmode` works under `@backend:drush` too. `testmodeEnableTestMode()` and `testmodeDisableTestMode()` are instance methods, as [Signature changes](#signature-changes) lists.
 
 ### Files
 

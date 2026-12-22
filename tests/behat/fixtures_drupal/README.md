@@ -47,7 +47,7 @@ Each fixture's `composer.json` includes these contrib modules required for compr
 - **drupal/search_api**: Search indexing and API testing
 
 ### Development Modules
-- **drupal/testmode**: Test mode functionality for safe testing environment
+- **drupal/testmode**: Test mode functionality for safe testing environment, 2.x in `d11` and 3.x in `d12`
 
 ## Custom Module: mysite_core
 

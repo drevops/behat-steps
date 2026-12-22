@@ -1,0 +1,87 @@
+# Threat model: Behat Steps
+<!-- threat-model-format: 1 -->
+
+## System
+Behat Steps is a PHP library of Behat step definitions. Its backend layer creates and reads Drupal data in-process or through Drush.
+Consumers install it with Composer under `require-dev` and run it from the command line against their own test environments, never in production.
+A developer or a CI job operates it, with shell access to the machine that runs the suite. The site under test is a local, CI or shared test environment (assumed), and it can hold a copy of real data (assumed).
+`src/`, `skills/`, `STEPS.md`, `HELPERS.md` and `MIGRATION.md` ship in the Composer package. `.gitattributes` marks `tests/`, `scripts/`, `docs/`, `docs.php` and the tooling configuration `export-ignore`, so they don't ship.
+GitHub Actions tests every pull request and publishes the documentation site. Packagist publishes a release from its Git tag (assumed).
+
+## Principals
+- P1 Site under test: the site the suite reads, including content other people wrote to it. Controls: response bodies, headers, redirects, downloaded files and log entries. Trusted for: nothing.
+- P2 Pull request author: anyone who opens a pull request on GitHub. Controls: the code that CI runs. Trusted for: nothing until a maintainer merges the change.
+- P3 Suite author: the developer who writes the feature files, the contexts and `behat.php`. Controls: step arguments, options, tags and the backends. Trusted for: running code and shell commands on the machine that runs the suite.
+- P4 Maintainer: the people who merge and release. Controls: `main`, the release tags and the repository secrets. Trusted for: everything in this repository.
+
+## Assets
+- A1 The machine that runs the suite: its files and its shell, under the account of P3 or of the CI job.
+- A2 Credentials of the suite: basic-auth credentials, session cookies, request headers and the passwords of the users a scenario creates.
+- A3 The site under test: its data, its users and its configuration.
+- A4 The release: a malicious change in the package runs on the machine of every consumer.
+
+## Wanted
+- W1 A response, header or file from the site under test that writes, overwrites or deletes a file outside the directory a step writes to. Where: S2. Why: `SECURITY.md` names it as in scope.
+- W2 Data from the site under test that runs a command or PHP code on the machine that runs the suite. Where: S1, S2, S3. Why: `SECURITY.md` names it as in scope.
+- W3 A step that sends the credentials, cookies or headers of the suite to another host, such as after a redirect. Where: S4. Why: `SECURITY.md` names data exposed outside the test environment as in scope.
+- W4 An XML response that reads a local file or sends a network request through an external entity. Where: S1. Why: it exposes data outside the test environment (assumed).
+- W5 A pull request that reads a repository secret or changes a release. Where: S5. Why: a changed release reaches every consumer (assumed).
+
+## Not wanted
+
+## Validation
+- V1 A finding names the principal that controls the input, the step or helper that reads it and the path to the harmful operation (assumed).
+- V2 P3 already runs code on the machine. A finding that needs a hostile feature file or `behat.php` shows how a less trusted principal supplies it (assumed).
+- V3 `SECURITY.md` asks for a minimal Behat scenario that shows the issue. Run it with `ahoy test-bdd <path>`.
+
+## Surfaces
+### S1 Response parsing and reports
+- paths: `src/Steps/Web/XmlTrait.php`, `src/Steps/Web/JsonTrait.php`, `src/Steps/Web/MetatagTrait.php`, `src/Steps/Web/AccessibilityTrait.php`, `src/Steps/Web/DiagnosticsTrait.php`
+- reached by: P1
+- input: response bodies, page markup and accessibility findings
+- invariants:
+  - I1 Validating a response against a DTD resolves no external entity: the entity loader returns NULL and `LIBXML_NONET` is set. Enforced: `src/Steps/Web/XmlTrait.php` `xmlAssertResponseMatchesDtd`.
+  - I2 Every value from a page is escaped before it enters the HTML or JUnit accessibility report. Enforced: `src/Steps/Web/AccessibilityTrait.php` `accessibilityRenderIssueList`, `accessibilityRenderJunit`, `accessibilityRenderAggregate`.
+- sinks: `DOMDocument::loadXML()`, `DOMDocument::loadHTML()`, report files
+
+### S2 Files on the machine that runs the suite
+- paths: `src/Steps/Helper/Web/FixtureDirectoryTrait.php`, `src/Steps/Web/FileDownloadTrait.php`
+- reached by: P1, P3
+- input: fixture paths, and the headers and body of a download
+- invariants:
+  - I3 A fixture path resolves only to a file inside the directory the Mink `files_path` parameter names. Enforced: `src/Steps/Helper/Web/FixtureDirectoryTrait.php` `fixtureDirectoryFindFile`.
+  - I4 A ZIP assertion reads the entry names of a downloaded archive and extracts nothing. Enforced: `src/Steps/Web/FileDownloadTrait.php` `fileDownloadZipHasEntry`.
+- sinks: `file_put_contents()`, recursive removal of the `file_download.temp_dir` directory
+
+### S3 Commands and the Drupal backends
+- paths: `src/Steps/Web/CommandTrait.php`, `src/Backend/**`, `src/Steps/Drupal/**`
+- reached by: P1, P3
+- input: the command of a step, the arguments of a Drush command and the log entries the site stored
+- invariants:
+  - I5 A Drush command runs from an argument list without a shell, so an argument can't add a command. Enforced: `src/Backend/Drupal/DrushBackend.php` `runProcess`.
+  - I6 The variables of a log entry are unserialized with `allowed_classes` set to `FALSE`. Enforced: `src/Backend/Drupal/Core/Core.php`, the `unserialize()` call.
+- sinks:
+  - `proc_open()` with a shell in `commandExecute`, which runs a command that P3 writes
+  - `Process::run()`
+  - Drupal's entity, configuration and state APIs. `TestmodeTrait` switches the site's test mode, which on Testmode 3 also applies the config overrides that the site owner declares in `settings.php`.
+
+### S4 HTTP clients and authentication
+- paths: `src/Extension/Http/**`, `src/Extension/Auth/**`, `src/Steps/Web/BasicAuthTrait.php`, `src/Steps/Web/RestTrait.php`
+- reached by: P1
+- input: redirects and links the site returns
+- invariants:
+  - I7 When the base URL names a host, a detached client sends the scenario's headers and credentials to that host only. Enforced: `src/Extension/Http/HttpClientFactory.php` `createDetached`.
+  - I8 A detached client holds the session's cookies for the host they were read from. It holds none when that host is unknown. Enforced: `src/Extension/Http/HttpClientFactory.php` `cookieJar`.
+- sinks: outgoing HTTP requests
+
+### S5 CI and release
+- paths: `.github/workflows/**`, `scripts/**`, `docs.php`, `composer.json`
+- reached by: P2, P4
+- input: the code of a pull request
+- invariants:
+  - I9 Every workflow sets `permissions: {}` at the top, and each job lists the permissions it needs. Enforced: `.github/workflows/test.yml` `permissions`.
+  - I10 No workflow runs on `pull_request_target`, so a pull request from a fork gets no repository secret. Enforced: `.github/workflows/test.yml` `on`.
+- sinks: repository secrets, the Netlify and GitHub Pages deployments, the draft release
+
+## Global invariants
+- G1 A log entry from the site under test never becomes an object. Enforced: `src/Backend/Drupal/Core/Core.php`, the `unserialize()` call.

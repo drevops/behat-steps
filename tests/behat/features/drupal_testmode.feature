@@ -80,3 +80,28 @@ Feature: Check that TestmodeTrait works
     When I go to "/content_test"
     Then I should not see "Article 1"
     And I should see "[MYTEST] Article 6"
+
+  # Testmode 3 overrides config in test mode, and the Drupal 12 fixture is the
+  # one that installs it. The page cache stores the response, so each of these
+  # scenarios passes after the previous one only if the switch clears the page.
+  @test-drupal:12
+  Scenario: Assert that a cached page shows the stored config before test mode
+    When I go to "/mysite_core/test-config-system-site-mail"
+    Then the response status code should be 200
+    And the response should not contain "testmode@example.com"
+
+  @testmode @test-drupal:12
+  Scenario: Assert that a cached page shows the overridden config in test mode
+    When I go to "/mysite_core/test-config-system-site-mail"
+    Then the response should contain "testmode@example.com"
+
+  @test-drupal:12
+  Scenario: Assert that a cached page shows the stored config after test mode
+    When I go to "/mysite_core/test-config-system-site-mail"
+    Then the response status code should be 200
+    And the response should not contain "testmode@example.com"
+
+  @testmode @backend:drush @test-drupal:12
+  Scenario: Assert that a cached page shows the overridden config in test mode over Drush
+    When I go to "/mysite_core/test-config-system-site-mail"
+    Then the response should contain "testmode@example.com"

@@ -2625,7 +2625,7 @@ function tag_registry(): array {
     ],
     'testmode' => [
       'form' => 'flag',
-      'description' => 'Switches on the test mode of the Testmode module, from `drupal/testmode`, for the scenario, and switches it off afterwards. The module has to be enabled already, or the scenario fails at its start.',
+      'description' => 'Switches on the test mode of the Testmode module, from `drupal/testmode` 2.x or 3.x, for the scenario, and switches it off afterwards. The module has to be enabled already, or the scenario fails at its start.',
     ],
     'debug' => [
       'form' => 'flag',

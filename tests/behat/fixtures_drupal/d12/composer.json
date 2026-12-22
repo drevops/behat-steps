@@ -26,7 +26,7 @@
         "drupal/redirect": "^1.13.0",
         "drupal/scheduled_transitions": "2.9.0-rc1",
         "drupal/search_api": "^1.43.0",
-        "drupal/testmode": "^2.8.0",
+        "drupal/testmode": "^3.0.0-alpha1",
         "drupal/webform": "^6.3.1",
         "drush/drush": "14.x-dev#79ed161",
         "oomphinc/composer-installers-extender": "^2.0.1",
