@@ -85,6 +85,7 @@ describe('repositoryLinks', () => {
   test.each([
     { name: 'a file that does not exist', url: '../../../missing.md' },
     { name: 'a path outside the repository', url: '../../../..' },
+    { name: 'a path with malformed percent-encoding', url: '../../../100%.md' },
   ])('fails on a link to $name', ({ url }) => {
     expect(() => rewrite(url)).toThrow(`The link "${url}" in ${PAGE} names no file in the repository.`);
   });

@@ -12,6 +12,15 @@ const visit = (node, callback) => {
   (node.children || []).forEach((child) => visit(child, callback));
 };
 
+// Decodes a URL path, or returns null when its percent-encoding is malformed.
+const decode = (target) => {
+  try {
+    return decodeURIComponent(target);
+  } catch {
+    return null;
+  }
+};
+
 // The site serves only the pages, so a link that leaves the content directory
 // points at the file on GitHub instead.
 export default function repositoryLinks({ repositoryRoot, contentDir, repositoryUrl, ref }) {
@@ -22,13 +31,14 @@ export default function repositoryLinks({ repositoryRoot, contentDir, repository
       }
 
       const [, target, suffix] = node.url.match(/^([^?#]*)(.*)$/s);
-      const absolute = path.resolve(path.dirname(file.path), decodeURIComponent(target));
+      const decoded = decode(target);
+      const absolute = decoded === null ? null : path.resolve(path.dirname(file.path), decoded);
 
-      if (isInside(contentDir, absolute)) {
+      if (absolute !== null && isInside(contentDir, absolute)) {
         return;
       }
 
-      if (!isInside(repositoryRoot, absolute) || !fs.existsSync(absolute)) {
+      if (absolute === null || !isInside(repositoryRoot, absolute) || !fs.existsSync(absolute)) {
         throw new Error(`The link "${node.url}" in ${file.path} names no file in the repository.`);
       }
 
