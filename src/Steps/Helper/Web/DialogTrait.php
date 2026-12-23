@@ -21,7 +21,9 @@ use Behat\Mink\Exception\UnsupportedDriverActionException;
  * Recording starts with a scenario that has a step naming a dialog, and any
  * other scenario keeps the browser's own dialogs.
  *
- * Skip processing with tag: `@behat-steps-skip:DialogTrait`.
+ * Skip the hooks with tag: `@behat-steps-skip:DialogTrait`. A step that sets an
+ * answer then replaces the dialogs of the open page only, and nothing is
+ * recorded.
  *
  * @phpstan-require-extends \DrevOps\BehatSteps\WebRawContext
  */
@@ -30,9 +32,9 @@ trait DialogTrait {
   use StringTrait;
 
   /**
-   * Step text that names a dialog, and so starts the recording.
+   * Text a dialog step opens with, which starts the recording.
    */
-  protected const string DIALOG_STEP_PATTERN = '/\b(confirmation|prompt) dialogs\b|\bdialog message\b/i';
+  protected const string DIALOG_STEP_PATTERN = '/^I (accept all confirmation dialogs|decline all confirmation dialogs|answer all prompt dialogs with|should see the dialog message|should not see the dialog message)\b/';
 
   /**
    * Script that installs the dialog functions and drains the messages.

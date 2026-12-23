@@ -87,6 +87,7 @@ class DialogTraitTest extends UnitTestCase {
   public static function dataProviderScenarioStartsRecording(): \Iterator {
     yield 'no steps' => [[], [], [], FALSE];
     yield 'no dialog step' => [[], ['I press the button "Save"', 'I should see the text "Saved" in the modal'], [], FALSE];
+    yield 'dialog step quoted in another step' => [[], ['I should see the text "I accept all confirmation dialogs" in the modal', 'I should see the heading "The dialog message"'], [], FALSE];
     yield 'accepted confirmations' => [[], ['I accept all confirmation dialogs'], [], TRUE];
     yield 'declined confirmations' => [[], ['I decline all confirmation dialogs'], [], TRUE];
     yield 'answered prompts' => [[], ['I answer all prompt dialogs with "Report"'], [], TRUE];
@@ -94,6 +95,19 @@ class DialogTraitTest extends UnitTestCase {
     yield 'unexpected message' => [[], ['I should not see the dialog message "Ready"'], [], TRUE];
     yield 'dialog step in the background' => [['I accept all confirmation dialogs'], ['I press the button "Save"'], [], TRUE];
     yield 'skipped trait' => [[], ['I accept all confirmation dialogs'], ['behat-steps-skip:DialogTrait'], FALSE];
+  }
+
+  public function testAnswerOfSkippedTraitReachesOnlyTheOpenPage(): void {
+    $this->testObject->dialogBeforeScenario($this->createScopeForSteps([], ['I accept all confirmation dialogs'], ['behat-steps-skip:DialogTrait']));
+    $this->testObject->dialogAnswerConfirmations(TRUE);
+    $this->testObject->dialogBeforeStep($this->createStepScope());
+
+    $this->assertCount(1, $this->scripts);
+
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage('The dialog messages are not recorded.');
+
+    $this->testObject->dialogGetMessages();
   }
 
   /**

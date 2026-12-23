@@ -1078,7 +1078,9 @@ When I drop the following files on the dropzone ".dropzone":
 >  another page of the same site. A dialog that opens while a page is still
 >  loading isn't replaced or recorded.
 >  <br/><br/>
->  Keep the browser's own dialogs with tag: `@behat-steps-skip:DialogTrait`.
+>  Skip this with tag: `@behat-steps-skip:DialogTrait`. A step that sets an
+>  answer then applies to the open page only, and a step that checks a message
+>  fails.
 
 
 ### ElementTrait options
