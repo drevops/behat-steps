@@ -83,14 +83,20 @@ trait RestResponseTrait {
    *
    * @return string
    *   A sentence quoting the start of the body on 1 line, or saying that the
-   *   body is empty.
+   *   body is empty or holds only whitespace or control characters.
    */
   protected function restResponseFormatBody(): string {
+    $content = $this->restResponseGetContent();
+
+    if ($content === '') {
+      return 'The response body is empty.';
+    }
+
     // A response can hold invalid UTF-8 and terminal escape sequences.
-    $body = trim((string) preg_replace('/[\p{Cc}\s]+/u', ' ', mb_scrub($this->restResponseGetContent(), 'UTF-8')));
+    $body = trim((string) preg_replace('/[\p{Cc}\s]+/u', ' ', mb_scrub($content, 'UTF-8')));
 
     if ($body === '') {
-      return 'The response body is empty.';
+      return 'The response body holds only whitespace or control characters.';
     }
 
     if (mb_strlen($body, 'UTF-8') <= static::REST_RESPONSE_EXCERPT_LENGTH) {

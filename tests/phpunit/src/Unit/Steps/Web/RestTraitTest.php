@@ -475,6 +475,7 @@ class RestTraitTest extends UnitTestCase {
       'server error' => [503, '', 'restAssertResponseStatusCodeInGroup', ['server error']],
       'exact header' => [200, '', 'restAssertResponseHeaderEquals', ['content-type', 'application/json']],
       'empty body' => [204, '', 'restAssertResponseEmpty', []],
+      'whitespace body' => [200, " \n", 'restAssertResponseEmpty', []],
       'time' => [200, '', 'restAssertResponseTimeLessThan', ['30']],
     ];
   }
@@ -514,7 +515,7 @@ class RestTraitTest extends UnitTestCase {
 
     return [
       'status, short body' => [422, '{"error": "bad zip"}', 'restAssertResponseStatusCodeEquals', ['200'], ExpectationException::class, $status . 'The response body is "\{"error": "bad zip"\}"\.'],
-      'status, empty body' => [422, " \n", 'restAssertResponseStatusCodeEquals', ['200'], ExpectationException::class, $status . 'The response body is empty\.'],
+      'status, empty body' => [422, '', 'restAssertResponseStatusCodeEquals', ['200'], ExpectationException::class, $status . 'The response body is empty\.'],
       'status, body at the limit' => [422, str_repeat('é', 200), 'restAssertResponseStatusCodeEquals', ['200'], ExpectationException::class, $status . 'The response body is "é{200}"\.'],
       'status, long body' => [422, str_repeat('é', 201), 'restAssertResponseStatusCodeEquals', ['200'], ExpectationException::class, $status . 'The response body starts with "é{200}\.\.\."\.'],
       'status, control characters and invalid UTF-8' => [422, "a\r\n\t\x1B[31mb\xFF", 'restAssertResponseStatusCodeEquals', ['200'], ExpectationException::class, $status . 'The response body is "a \[31mb\?"\.'],
@@ -523,6 +524,7 @@ class RestTraitTest extends UnitTestCase {
       'header in another case' => [200, '', 'restAssertResponseHeaderEquals', ['Content-Type', 'Application\/JSON'], ExpectationException::class, 'The REST response header "Content-Type" is "application\/json", but it should be ".+"\.'],
       'partial header' => [200, '', 'restAssertResponseHeaderEquals', ['Content-Type', 'application'], ExpectationException::class, 'The REST response header "Content-Type" is "application\/json", but it should be "application"\.'],
       'missing header' => [200, '', 'restAssertResponseHeaderEquals', ['X-Missing', ''], ExpectationException::class, 'The REST response does not contain the header "X-Missing"\.'],
+      'control character body' => [200, "\x1B", 'restAssertResponseEmpty', [], ExpectationException::class, 'The REST response is not empty, but it should be\. The response body holds only whitespace or control characters\.'],
       'body' => [200, 'ok', 'restAssertResponseEmpty', [], ExpectationException::class, 'The REST response is not empty, but it should be\. The response body is "ok"\.'],
       'time' => [200, '', 'restAssertResponseTimeLessThan', ['0'], ExpectationException::class, 'Expected the REST response to arrive in less than 0 seconds, but it took \d+\.\d{3} seconds\.'],
       'invalid time' => [200, '', 'restAssertResponseTimeLessThan', ['fast'], \RuntimeException::class, 'The response time must be a number, but "fast" was given\.'],

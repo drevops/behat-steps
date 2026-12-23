@@ -333,6 +333,8 @@ trait RestTrait {
   /**
    * Assert the REST response has an empty body.
    *
+   * A body of only whitespace counts as empty.
+   *
    * @code
    * Then the REST response should be empty
    * @endcode
