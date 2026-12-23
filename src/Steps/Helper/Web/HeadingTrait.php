@@ -55,7 +55,9 @@ trait HeadingTrait {
    *   The first matching heading, or NULL when the container holds none.
    */
   public function headingFindWithLevel(TraversableElement $container, string $heading, int $level): ?NodeElement {
-    foreach ($container->findAll('css', 'h1, h2, h3, h4, h5, h6, [role~="heading"]') as $element) {
+    // A role matches in any case and a CSS attribute selector doesn't, so the
+    // role is compared in PHP.
+    foreach ($container->findAll('css', 'h1, h2, h3, h4, h5, h6, [role]') as $element) {
       if (trim($element->getText()) === $heading && $this->headingResolveLevel($element) === $level) {
         return $element;
       }
@@ -84,10 +86,10 @@ trait HeadingTrait {
       return NULL;
     }
 
-    $level = filter_var($element->getAttribute('aria-level'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    $level = trim((string) $element->getAttribute('aria-level'));
 
-    if ($level !== FALSE) {
-      return $level;
+    if (ctype_digit($level) && (int) $level > 0) {
+      return (int) $level;
     }
 
     return $is_native ? (int) $matches[1] : 2;

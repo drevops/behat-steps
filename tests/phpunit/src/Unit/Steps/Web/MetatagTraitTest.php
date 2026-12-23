@@ -9,6 +9,7 @@ use Behat\Mink\Driver\DriverInterface;
 use Behat\Mink\Element\DocumentElement;
 use Behat\Mink\Element\NodeElement;
 use Behat\Mink\Exception\ElementNotFoundException;
+use Behat\Mink\Exception\ExpectationException;
 use Behat\Mink\Mink;
 use Behat\Mink\Session;
 use DrevOps\BehatSteps\Steps\Web\MetatagTrait;
@@ -247,6 +248,37 @@ class MetatagTraitTest extends UnitTestCase {
     yield 'control characters' => ["Contact\e[31m us\x07", 'Contact [31m us'];
     yield 'an invalid byte' => ["Contact\xFF us", 'Contact? us'];
     yield 'an empty title' => ['', ''];
+  }
+
+  /**
+   * Tests that a non-breaking space in the expected title matches a space.
+   *
+   * @param string $method
+   *   The step method.
+   * @param string|null $expected_message
+   *   The expected exception message, or NULL when the assertion passes.
+   */
+  #[DataProvider('dataProviderAssertTitleNormalizesTheExpectedValue')]
+  public function testAssertTitleNormalizesTheExpectedValue(string $method, ?string $expected_message): void {
+    $element = $this->createStub(NodeElement::class);
+    $element->method('getHtml')->willReturn('Contact&nbsp;us');
+
+    if ($expected_message === NULL) {
+      $this->expectNotToPerformAssertions();
+    }
+    else {
+      $this->expectException(ExpectationException::class);
+      $this->expectExceptionMessage($expected_message);
+    }
+
+    $this->createObjectWithTitle($element)->{$method}("Contact\u{00A0}us");
+  }
+
+  public static function dataProviderAssertTitleNormalizesTheExpectedValue(): \Iterator {
+    yield 'equals' => ['metatagAssertTitleEquals', NULL];
+    yield 'not equals' => ['metatagAssertTitleNotEquals', 'The page title is "Contact us", but it should not be.'];
+    yield 'contains' => ['metatagAssertTitleContains', NULL];
+    yield 'not contains' => ['metatagAssertTitleNotContains', 'The page title "Contact us" contains'];
   }
 
   /**

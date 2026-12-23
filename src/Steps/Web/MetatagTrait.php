@@ -57,7 +57,7 @@ trait MetatagTrait {
   public function metatagAssertTitleEquals(string $title): void {
     $actual = $this->metatagGetTitle();
 
-    if ($actual !== $this->stringNormalizeWhitespace($title)) {
+    if ($actual !== $this->metatagNormalizeTitle($title)) {
       throw new ExpectationException(sprintf('The page title is "%s", but expected "%s".', $actual, $title), $this->getSession()->getDriver());
     }
   }
@@ -77,7 +77,7 @@ trait MetatagTrait {
   public function metatagAssertTitleNotEquals(string $title): void {
     $actual = $this->metatagGetTitle();
 
-    if ($actual === $this->stringNormalizeWhitespace($title)) {
+    if ($actual === $this->metatagNormalizeTitle($title)) {
       throw new ExpectationException(sprintf('The page title is "%s", but it should not be.', $actual), $this->getSession()->getDriver());
     }
   }
@@ -95,7 +95,7 @@ trait MetatagTrait {
   public function metatagAssertTitleContains(string $partial_title): void {
     $actual = $this->metatagGetTitle();
 
-    if (!str_contains($actual, $this->stringNormalizeWhitespace($partial_title))) {
+    if (!str_contains($actual, $this->metatagNormalizeTitle($partial_title))) {
       throw new ExpectationException(sprintf('The page title "%s" does not contain "%s".', $actual, $partial_title), $this->getSession()->getDriver());
     }
   }
@@ -115,7 +115,7 @@ trait MetatagTrait {
   public function metatagAssertTitleNotContains(string $partial_title): void {
     $actual = $this->metatagGetTitle();
 
-    if (str_contains($actual, $this->stringNormalizeWhitespace($partial_title))) {
+    if (str_contains($actual, $this->metatagNormalizeTitle($partial_title))) {
       throw new ExpectationException(sprintf('The page title "%s" contains "%s", but it should not.', $actual, $partial_title), $this->getSession()->getDriver());
     }
   }
@@ -514,8 +514,20 @@ trait MetatagTrait {
 
     // WebDriver returns no text for an element that isn't rendered, so read
     // the markup.
-    $title = html_entity_decode($element->getHtml(), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    return $this->metatagNormalizeTitle(html_entity_decode($element->getHtml(), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+  }
 
+  /**
+   * Normalize a page title, or the value it is compared with.
+   *
+   * @param string $title
+   *   The title.
+   *
+   * @return string
+   *   The title with each run of whitespace, non-breaking spaces included, and
+   *   control characters replaced with 1 space.
+   */
+  protected function metatagNormalizeTitle(string $title): string {
     // Failure messages quote the title, so no control character stays in it.
     return trim((string) preg_replace('/[\p{Cc}\s]+/u', ' ', mb_scrub($title, 'UTF-8')));
   }

@@ -163,6 +163,7 @@ class ElementTraitTest extends UnitTestCase {
       'first missing' => ['Bravo', [['Alpha'], ['Bravo']], ExpectationException::class, 'The text "Alpha" was not found.'],
       'later missing' => ['Alpha', [['Alpha'], ['Bravo']], ExpectationException::class, 'The text "Bravo" was not found.'],
       'empty cell' => ['Alpha', [['Alpha'], ['']], \RuntimeException::class, 'The text in the row 2 of the table must not be empty.'],
+      'form feed cell' => ['Alpha', [["\f"]], \RuntimeException::class, 'The text in the row 1 of the table must not be empty.'],
       '2 columns' => ['Alpha Bravo', [['Alpha', 'Bravo']], \RuntimeException::class, 'The table of texts must have 1 column, but 2 were given.'],
     ];
   }

@@ -1186,7 +1186,7 @@ trait ElementTrait {
         throw new \RuntimeException(sprintf('The table of texts must have 1 column, but %d were given.', count($row)));
       }
 
-      if (trim($row[0]) === '') {
+      if ($this->stringNormalizeWhitespace($row[0]) === '') {
         throw new \RuntimeException(sprintf('The text in the row %d of the table must not be empty.', $index + 1));
       }
 

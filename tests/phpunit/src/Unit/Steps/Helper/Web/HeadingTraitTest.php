@@ -82,7 +82,7 @@ class HeadingTraitTest extends UnitTestCase {
     $element->method('getAttribute')->willReturnCallback(static fn(string $name): ?string => $attributes[$name] ?? NULL);
 
     $container = $this->createMock(TraversableElement::class);
-    $container->expects($this->once())->method('findAll')->with('css', 'h1, h2, h3, h4, h5, h6, [role~="heading"]')->willReturn([$other, $element]);
+    $container->expects($this->once())->method('findAll')->with('css', 'h1, h2, h3, h4, h5, h6, [role]')->willReturn([$other, $element]);
 
     $this->assertSame($expected ? $element : NULL, $this->testObject->headingFindWithLevel($container, 'About', $level));
   }
@@ -97,6 +97,8 @@ class HeadingTraitTest extends UnitTestCase {
       'aria-level above 6' => ['h2', ['aria-level' => '7'], 7, TRUE],
       'invalid aria-level on a tag' => ['h3', ['aria-level' => 'x'], 3, TRUE],
       'zero aria-level on a tag' => ['h3', ['aria-level' => '0'], 3, TRUE],
+      'aria-level with a leading zero' => ['h2', ['aria-level' => '03'], 3, TRUE],
+      'negative aria-level on a tag' => ['h3', ['aria-level' => '-1'], 3, TRUE],
       'empty role on a tag' => ['h3', ['role' => ''], 3, TRUE],
       'heading role on a tag' => ['h3', ['role' => 'heading'], 3, TRUE],
       'another role on a tag' => ['h3', ['role' => 'presentation'], 3, FALSE],

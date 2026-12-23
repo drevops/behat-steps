@@ -585,6 +585,7 @@ Feature: Check that ElementTrait works
     And I should see the heading "Email" with the level 4
     And I should see the heading "Phone" with the level 3
     And I should see the heading "Address" with the level 2
+    And I should see the heading "Fax" with the level 5
 
   @phpserver
   Scenario: Assert "Then I should see the following texts in order:" works in a browser without JavaScript
@@ -605,6 +606,7 @@ Feature: Check that ElementTrait works
     And I should see the heading "Email" with the level 4
     And I should see the heading "Phone" with the level 3
     And I should see the heading "Address" with the level 2
+    And I should see the heading "Fax" with the level 5
 
   @javascript @phpserver
   Scenario: Assert "Then I should see the following texts in order:" works in a JavaScript browser
