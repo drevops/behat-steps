@@ -367,6 +367,9 @@ class EmailTraitTest extends UnitTestCase {
     yield 'address before an unpaired quote' => [['to' => 'jane@example.com, A " B <bob@example.com>'], 'jane@example.com', TRUE];
     yield 'address after many quoted display names' => [['to' => str_repeat('"Doe, John" <john@example.com>, ', 20000) . 'jane@example.com'], 'jane@example.com', TRUE];
     yield 'address inside a quoted display name' => [['to' => '"A, jane@example.com, B" <bob@example.com>'], 'jane@example.com', FALSE];
+    yield 'quoted local part' => [['to' => '"jane"@example.com, "Doe, Bob" <bob@example.com>'], '"jane"@example.com', TRUE];
+    yield 'address after a quoted local part and a display name' => [['to' => '"jane"@example.com, "Doe, Bob" <bob@example.com>'], 'bob@example.com', TRUE];
+    yield 'another quoted local part' => [['to' => '"jane"@example.com'], '"bob"@example.com', FALSE];
     yield 'part of an address' => [['to' => 'Jane <mary-jane@example.com>'], 'jane@example.com', FALSE];
     yield 'address used as a display name' => [['to' => '"jane@example.com" <bob@example.com>'], 'jane@example.com', FALSE];
     yield 'no recipients' => [[], 'jane@example.com', FALSE];

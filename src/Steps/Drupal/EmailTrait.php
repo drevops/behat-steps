@@ -916,8 +916,9 @@ trait EmailTrait {
    */
   protected function emailExtractAddresses(string $recipients): array {
     // A quoted display name can contain a comma or an address, so drop the
-    // quoted names before splitting. An unpaired quote stays in place.
-    $unquoted = preg_replace('/"(?:[^"\\\\]++|\\\\.)*+"/s', '', $recipients) ?? $recipients;
+    // quoted names before splitting. A quoted local part, as in
+    // '"jane"@example.com', and an unpaired quote stay in place.
+    $unquoted = preg_replace('/("(?:[^"\\\\]++|\\\\.)*+"@)|"(?:[^"\\\\]++|\\\\.)*+"/s', '$1', $recipients) ?? $recipients;
 
     return array_map(static fn(string $entry): string => str_ends_with($entry, '>') ? trim((string) strrchr($entry, '<'), '<> ') : $entry, $this->stringSplitCommaSeparated($unquoted));
   }
