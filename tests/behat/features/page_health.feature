@@ -103,7 +103,7 @@ Feature: Check that PageHealthTrait works
   Scenario: Assert "Then the path :path should be blocked for the crawler :name" and "Then the path :path should be allowed for the crawler :name"
     When I visit "/user/login"
     Then the path "/admin/" should be blocked for the crawler "Googlebot"
-    And the path "/search?keys=a" should be blocked for the crawler "Googlebot"
+    And the path "/filter/tips?format=a" should be blocked for the crawler "Googlebot"
     And the path "/core/misc/drupal.js" should be allowed for the crawler "Googlebot"
     And the path "/about" should be allowed for the crawler "Googlebot"
     And the path should be "/user/login"

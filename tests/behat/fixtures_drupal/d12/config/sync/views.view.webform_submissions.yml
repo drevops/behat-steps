@@ -83,7 +83,7 @@ display:
             thousand_separator: ''
             prefix_suffix: true
           group_column: value
-          group_columns: {  }
+          group_columns: {}
           group_rows: true
           delta_limit: 0
           delta_offset: 0
@@ -150,7 +150,7 @@ display:
             format_custom_false: ''
             format_custom_true: ''
           group_column: value
-          group_columns: {  }
+          group_columns: {}
           group_rows: true
           delta_limit: 0
           delta_offset: 0
@@ -226,7 +226,7 @@ display:
               granularity: 2
               refresh: 60
           group_column: value
-          group_columns: {  }
+          group_columns: {}
           group_rows: true
           delta_limit: 0
           delta_offset: 0
@@ -291,7 +291,7 @@ display:
           settings:
             link_to_entity: false
           group_column: value
-          group_columns: {  }
+          group_columns: {}
           group_rows: true
           delta_limit: 0
           delta_offset: 0
@@ -387,10 +387,10 @@ display:
           sort_desc_label: Desc
       access:
         type: none
-        options: {  }
+        options: {}
       cache:
         type: tag
-        options: {  }
+        options: {}
       empty:
         area_text_custom:
           id: area_text_custom
@@ -403,7 +403,7 @@ display:
           empty: true
           content: 'No submissions available.'
           tokenize: false
-      sorts: {  }
+      sorts: {}
       arguments:
         webform_id:
           id: webform_id
@@ -466,17 +466,17 @@ display:
           validate:
             type: none
             fail: 'not found'
-          validate_options: {  }
+          validate_options: {}
           break_phrase: false
           not: false
-      filters: {  }
+      filters: {}
       filter_groups:
         operator: AND
-        groups: {  }
+        groups: {}
       style:
         type: table
         options:
-          grouping: {  }
+          grouping: {}
           row_class: ''
           default_row_class: true
           columns:
@@ -570,7 +570,7 @@ display:
         type: fields
         options:
           default_field_elements: true
-          inline: {  }
+          inline: {}
           separator: ''
           hide_empty: false
       query:
@@ -580,8 +580,8 @@ display:
           disable_sql_rewrite: false
           distinct: false
           replica: false
-          query_tags: {  }
-      relationships: {  }
+          query_tags: {}
+      relationships: {}
       header:
         result:
           id: result
@@ -593,8 +593,8 @@ display:
           plugin_id: result
           empty: false
           content: 'Displaying @start - @end of @total'
-      footer: {  }
-      display_extenders: {  }
+      footer: {}
+      display_extenders: {}
     cache_metadata:
       max-age: -1
       contexts:
@@ -603,7 +603,7 @@ display:
         - url
         - url.query_args
         - user
-      tags: {  }
+      tags: {}
   embed_administer:
     id: embed_administer
     display_title: 'Embed: Administer'
@@ -663,7 +663,7 @@ display:
           hide_alter_empty: true
           action_title: Action
           include_exclude: exclude
-          selected_actions: {  }
+          selected_actions: {}
         sid:
           id: sid
           table: webform_submission
@@ -721,7 +721,7 @@ display:
             thousand_separator: ''
             prefix_suffix: true
           group_column: value
-          group_columns: {  }
+          group_columns: {}
           group_rows: true
           delta_limit: 0
           delta_offset: 0
@@ -788,7 +788,7 @@ display:
             format_custom_false: ''
             format_custom_true: ''
           group_column: value
-          group_columns: {  }
+          group_columns: {}
           group_rows: true
           delta_limit: 0
           delta_offset: 0
@@ -855,7 +855,7 @@ display:
             format_custom_false: ''
             format_custom_true: ''
           group_column: value
-          group_columns: {  }
+          group_columns: {}
           group_rows: true
           delta_limit: 0
           delta_offset: 0
@@ -922,7 +922,7 @@ display:
             format_custom_false: ''
             format_custom_true: ''
           group_column: value
-          group_columns: {  }
+          group_columns: {}
           group_rows: true
           delta_limit: 0
           delta_offset: 0
@@ -998,7 +998,7 @@ display:
               granularity: 2
               refresh: 60
           group_column: value
-          group_columns: {  }
+          group_columns: {}
           group_rows: true
           delta_limit: 0
           delta_offset: 0
@@ -1074,7 +1074,7 @@ display:
               granularity: 2
               refresh: 60
           group_column: value
-          group_columns: {  }
+          group_columns: {}
           group_rows: true
           delta_limit: 0
           delta_offset: 0
@@ -1139,7 +1139,7 @@ display:
           settings:
             link_to_entity: false
           group_column: value
-          group_columns: {  }
+          group_columns: {}
           group_rows: true
           delta_limit: 0
           delta_offset: 0
@@ -1226,7 +1226,7 @@ display:
             use_operator: false
             operator: in_draft_op
             operator_limit_selection: false
-            operator_list: {  }
+            operator_list: {}
             identifier: in_draft
             required: false
             remember: false
@@ -1245,8 +1245,8 @@ display:
             multiple: false
             remember: false
             default_group: All
-            default_group_multiple: {  }
-            group_items: {  }
+            default_group_multiple: {}
+            group_items: {}
         sticky:
           id: sticky
           table: webform_submission
@@ -1268,7 +1268,7 @@ display:
             use_operator: false
             operator: sticky_op
             operator_limit_selection: false
-            operator_list: {  }
+            operator_list: {}
             identifier: sticky
             required: false
             remember: false
@@ -1287,8 +1287,8 @@ display:
             multiple: false
             remember: false
             default_group: All
-            default_group_multiple: {  }
-            group_items: {  }
+            default_group_multiple: {}
+            group_items: {}
         locked:
           id: locked
           table: webform_submission
@@ -1310,7 +1310,7 @@ display:
             use_operator: false
             operator: locked_op
             operator_limit_selection: false
-            operator_list: {  }
+            operator_list: {}
             identifier: locked
             required: false
             remember: false
@@ -1330,8 +1330,8 @@ display:
             multiple: false
             remember: false
             default_group: All
-            default_group_multiple: {  }
-            group_items: {  }
+            default_group_multiple: {}
+            group_items: {}
       filter_groups:
         operator: AND
         groups:
@@ -1339,7 +1339,7 @@ display:
       style:
         type: table
         options:
-          grouping: {  }
+          grouping: {}
           row_class: ''
           default_row_class: true
           columns:
@@ -1433,7 +1433,7 @@ display:
         type: fields
         options:
           default_field_elements: true
-          inline: {  }
+          inline: {}
           separator: ''
           hide_empty: false
       defaults:
@@ -1444,7 +1444,7 @@ display:
         filters: false
         filter_groups: false
       display_description: 'Administer submissions.'
-      display_extenders: {  }
+      display_extenders: {}
     cache_metadata:
       max-age: 0
       contexts:
@@ -1454,7 +1454,7 @@ display:
         - url.query_args
         - user
         - user.permissions
-      tags: {  }
+      tags: {}
   embed_default:
     id: embed_default
     display_title: 'Embed: Default'
@@ -1464,7 +1464,7 @@ display:
       style:
         type: table
         options:
-          grouping: {  }
+          grouping: {}
           row_class: ''
           default_row_class: true
           columns:
@@ -1520,7 +1520,7 @@ display:
         type: fields
         options:
           default_field_elements: true
-          inline: {  }
+          inline: {}
           separator: ''
           hide_empty: false
       defaults:
@@ -1530,7 +1530,7 @@ display:
         filters: true
         filter_groups: true
       display_description: 'Display submissions.'
-      display_extenders: {  }
+      display_extenders: {}
     cache_metadata:
       max-age: -1
       contexts:
@@ -1539,7 +1539,7 @@ display:
         - url
         - url.query_args
         - user
-      tags: {  }
+      tags: {}
   embed_manage:
     id: embed_manage
     display_title: 'Embed: Manage'
@@ -1661,7 +1661,7 @@ display:
             thousand_separator: ''
             prefix_suffix: true
           group_column: value
-          group_columns: {  }
+          group_columns: {}
           group_rows: true
           delta_limit: 0
           delta_offset: 0
@@ -1728,7 +1728,7 @@ display:
             format_custom_false: ''
             format_custom_true: ''
           group_column: value
-          group_columns: {  }
+          group_columns: {}
           group_rows: true
           delta_limit: 0
           delta_offset: 0
@@ -1795,7 +1795,7 @@ display:
             format_custom_false: ''
             format_custom_true: ''
           group_column: value
-          group_columns: {  }
+          group_columns: {}
           group_rows: true
           delta_limit: 0
           delta_offset: 0
@@ -1862,7 +1862,7 @@ display:
             format_custom_false: ''
             format_custom_true: ''
           group_column: value
-          group_columns: {  }
+          group_columns: {}
           group_rows: true
           delta_limit: 0
           delta_offset: 0
@@ -1938,7 +1938,7 @@ display:
               granularity: 2
               refresh: 60
           group_column: value
-          group_columns: {  }
+          group_columns: {}
           group_rows: true
           delta_limit: 0
           delta_offset: 0
@@ -2014,7 +2014,7 @@ display:
               granularity: 2
               refresh: 60
           group_column: value
-          group_columns: {  }
+          group_columns: {}
           group_rows: true
           delta_limit: 0
           delta_offset: 0
@@ -2079,7 +2079,7 @@ display:
           settings:
             link_to_entity: false
           group_column: value
-          group_columns: {  }
+          group_columns: {}
           group_rows: true
           delta_limit: 0
           delta_offset: 0
@@ -2220,7 +2220,7 @@ display:
             use_operator: false
             operator: in_draft_op
             operator_limit_selection: false
-            operator_list: {  }
+            operator_list: {}
             identifier: in_draft
             required: false
             remember: false
@@ -2239,8 +2239,8 @@ display:
             multiple: false
             remember: false
             default_group: All
-            default_group_multiple: {  }
-            group_items: {  }
+            default_group_multiple: {}
+            group_items: {}
         sticky:
           id: sticky
           table: webform_submission
@@ -2262,7 +2262,7 @@ display:
             use_operator: false
             operator: sticky_op
             operator_limit_selection: false
-            operator_list: {  }
+            operator_list: {}
             identifier: sticky
             required: false
             remember: false
@@ -2281,8 +2281,8 @@ display:
             multiple: false
             remember: false
             default_group: All
-            default_group_multiple: {  }
-            group_items: {  }
+            default_group_multiple: {}
+            group_items: {}
         locked:
           id: locked
           table: webform_submission
@@ -2304,7 +2304,7 @@ display:
             use_operator: false
             operator: locked_op
             operator_limit_selection: false
-            operator_list: {  }
+            operator_list: {}
             identifier: locked
             required: false
             remember: false
@@ -2324,8 +2324,8 @@ display:
             multiple: false
             remember: false
             default_group: All
-            default_group_multiple: {  }
-            group_items: {  }
+            default_group_multiple: {}
+            group_items: {}
       filter_groups:
         operator: AND
         groups:
@@ -2333,7 +2333,7 @@ display:
       style:
         type: table
         options:
-          grouping: {  }
+          grouping: {}
           row_class: ''
           default_row_class: true
           columns:
@@ -2427,7 +2427,7 @@ display:
         type: fields
         options:
           default_field_elements: true
-          inline: {  }
+          inline: {}
           separator: ''
           hide_empty: false
       defaults:
@@ -2438,7 +2438,7 @@ display:
         filters: false
         filter_groups: false
       display_description: 'Manage submissions.'
-      display_extenders: {  }
+      display_extenders: {}
     cache_metadata:
       max-age: 0
       contexts:
@@ -2448,7 +2448,7 @@ display:
         - url.query_args
         - user
         - user.permissions
-      tags: {  }
+      tags: {}
   embed_review:
     id: embed_review
     display_title: 'Embed: Review'
@@ -2513,7 +2513,7 @@ display:
             thousand_separator: ''
             prefix_suffix: true
           group_column: value
-          group_columns: {  }
+          group_columns: {}
           group_rows: true
           delta_limit: 0
           delta_offset: 0
@@ -2580,7 +2580,7 @@ display:
             format_custom_false: ''
             format_custom_true: ''
           group_column: value
-          group_columns: {  }
+          group_columns: {}
           group_rows: true
           delta_limit: 0
           delta_offset: 0
@@ -2647,7 +2647,7 @@ display:
             format_custom_false: ''
             format_custom_true: ''
           group_column: value
-          group_columns: {  }
+          group_columns: {}
           group_rows: true
           delta_limit: 0
           delta_offset: 0
@@ -2714,7 +2714,7 @@ display:
             format_custom_false: ''
             format_custom_true: ''
           group_column: value
-          group_columns: {  }
+          group_columns: {}
           group_rows: true
           delta_limit: 0
           delta_offset: 0
@@ -2790,7 +2790,7 @@ display:
               granularity: 2
               refresh: 60
           group_column: value
-          group_columns: {  }
+          group_columns: {}
           group_rows: true
           delta_limit: 0
           delta_offset: 0
@@ -2866,7 +2866,7 @@ display:
               granularity: 2
               refresh: 60
           group_column: value
-          group_columns: {  }
+          group_columns: {}
           group_rows: true
           delta_limit: 0
           delta_offset: 0
@@ -2931,7 +2931,7 @@ display:
           settings:
             link_to_entity: false
           group_column: value
-          group_columns: {  }
+          group_columns: {}
           group_rows: true
           delta_limit: 0
           delta_offset: 0
@@ -3019,7 +3019,7 @@ display:
             use_operator: false
             operator: in_draft_op
             operator_limit_selection: false
-            operator_list: {  }
+            operator_list: {}
             identifier: in_draft
             required: false
             remember: false
@@ -3038,8 +3038,8 @@ display:
             multiple: false
             remember: false
             default_group: All
-            default_group_multiple: {  }
-            group_items: {  }
+            default_group_multiple: {}
+            group_items: {}
         sticky:
           id: sticky
           table: webform_submission
@@ -3061,7 +3061,7 @@ display:
             use_operator: false
             operator: sticky_op
             operator_limit_selection: false
-            operator_list: {  }
+            operator_list: {}
             identifier: sticky
             required: false
             remember: false
@@ -3080,8 +3080,8 @@ display:
             multiple: false
             remember: false
             default_group: All
-            default_group_multiple: {  }
-            group_items: {  }
+            default_group_multiple: {}
+            group_items: {}
         locked:
           id: locked
           table: webform_submission
@@ -3103,7 +3103,7 @@ display:
             use_operator: false
             operator: locked_op
             operator_limit_selection: false
-            operator_list: {  }
+            operator_list: {}
             identifier: locked
             required: false
             remember: false
@@ -3123,8 +3123,8 @@ display:
             multiple: false
             remember: false
             default_group: All
-            default_group_multiple: {  }
-            group_items: {  }
+            default_group_multiple: {}
+            group_items: {}
       filter_groups:
         operator: AND
         groups:
@@ -3132,7 +3132,7 @@ display:
       style:
         type: table
         options:
-          grouping: {  }
+          grouping: {}
           row_class: ''
           default_row_class: true
           columns:
@@ -3226,7 +3226,7 @@ display:
         type: fields
         options:
           default_field_elements: true
-          inline: {  }
+          inline: {}
           separator: ''
           hide_empty: false
       defaults:
@@ -3237,7 +3237,7 @@ display:
         filters: false
         filter_groups: false
       display_description: 'Review submissions.'
-      display_extenders: {  }
+      display_extenders: {}
     cache_metadata:
       max-age: -1
       contexts:
@@ -3247,4 +3247,4 @@ display:
         - url.query_args
         - user
         - user.permissions
-      tags: {  }
+      tags: {}

@@ -1,7 +1,7 @@
 uuid: 15b7c824-e304-4bda-9792-97598f8d7377
 langcode: en
 status: true
-dependencies: {  }
+dependencies: {}
 _core:
   default_config_hash: J2n0RpFzS0-bgSyxjs6rSdgxB1rb-bTAgqywNx_964M
 name: large

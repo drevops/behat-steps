@@ -53,10 +53,10 @@ const PROVISION_SITE_URI = 'http://nginx';
 const PROVISION_DB_URL = 'mysql://drupal:drupal@mariadb/drupal';
 
 /**
- * The Drupal major the fixture installs from prerelease.
+ * The first Drupal major that some contrib modules do not declare.
  *
- * Most contrib modules do not declare it, so the solve resolves only once
- * relaxed. Its "drupal/core-dev" is also the first to require PHPUnit 12.
+ * The solve resolves only once their core constraint is relaxed. Its
+ * "drupal/core-dev" is also the first to require PHPUnit 12.
  */
 const PROVISION_DRUPAL_NEXT_MAJOR = 12;
 
@@ -246,7 +246,9 @@ function provision(): void {
   provision_run('composer run-script drupal-post-install');
 
   echo '  > Verifying the fixture configuration was imported.' . PHP_EOL;
-  provision_confirm($drush . ' config:get node.type.' . PROVISION_FIXTURE_CONTENT_TYPE . ' type --format=string', PROVISION_FIXTURE_CONTENT_TYPE, 'Fixture configuration was not imported');
+  // The JSON output repeats the config name in its key, so the quoted value is
+  // matched.
+  provision_confirm($drush . ' config:get node.type.' . PROVISION_FIXTURE_CONTENT_TYPE . ' type --format=json', '"' . PROVISION_FIXTURE_CONTENT_TYPE . '"', 'Fixture configuration was not imported');
 
   echo '  > Copying test fixtures.' . PHP_EOL;
   provision_run('cp -Rf ' . PROVISION_PACKAGE_ROOT . '/tests/behat/fixtures/. ' . PROVISION_WEB_ROOT . '/sites/default/files/');

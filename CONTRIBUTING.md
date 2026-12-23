@@ -930,10 +930,10 @@ The matrix runs these legs:
 
 | Legs | What they prove |
 |---|---|
-| PHP 8.3 / 8.4 / 8.5 x Drupal 11 x `normal` / `lowest` x Behat 3 | The library works across the supported PHP range against both the newest and the oldest resolvable dependencies. The `lowest` legs hold the Behat 3.33 floor. |
+| PHP 8.3 / 8.4 / 8.5 x Drupal 11 x `normal` / `lowest` x Behat 3 | The library works across the supported PHP range against both the newest and the oldest resolvable dependencies. The `normal` legs install Drupal 11.5, and the `lowest` legs install Drupal 11.4 and hold the Behat 3.33 floor. |
 | `chrome_headless` x Drupal 11 x `normal`: PHP 8.3 and 8.5 on Behat 3, PHP 8.4 on Behat 4 | The steps drive a browser without Selenium, over the Chrome DevTools Protocol, on both Behat majors. That browser driver is Drupal-version independent, so the 3 legs take their breadth from the PHP axis, 1 version each. All 3 run on `normal` deps. |
 | PHP 8.3 / 8.4 / 8.5 x Drupal 11 x `normal` / `lowest` x Behat 4 | The same unit, kernel and Behat suites pass on Behat 4. See [Behat 4 legs](#behat-4-legs). |
-| PHP 8.5 x Drupal 12 x `normal` / `lowest` x Behat 4 | The next core major, on a patched contrib set. See [Drupal versions](#drupal-versions). |
+| PHP 8.5 x Drupal 12 x `normal` / `lowest` x Behat 4 | The newest core major, on a patched contrib set. See [Drupal versions](#drupal-versions). |
 
 The unit and kernel suites run on every leg except the `chrome_headless` legs, which a Behat profile drives. A profile changes how the Behat suite runs and not what PHPUnit covers.
 
@@ -962,6 +962,8 @@ Each major has its own fixture directory under [tests/behat/fixtures_drupal](tes
 
 Code that differs between Drupal majors goes in a version core, `DrevOps\BehatSteps\Backend\Drupal\Core{N}\Core`. It extends the newest version core below `N`, or the base `Core` when there is none, and overrides only what major `N` changed. `DrupalBackend` builds the newest version core at or below the major it detects, and rejects a Core whose nearest Core of the package is the one for another major. `DrupalBackendCoreSelectionTest` covers both with the `Core99\Core` fixture, which stands in for a version core no Drupal release has.
 
+The Drupal 11 fixture allows 2 minors, as `~11.4.12 || ~11.5.1` on all 4 core packages. The `normal` legs install 11.5 and the `lowest` legs install 11.4, so both supported minors are tested without a leg of their own. Drop a minor from the constraint when Drupal stops supporting it.
+
 Drupal 12 runs 2 legs of its own, on PHP 8.5 and Behat 4 with `normal` and `lowest` deps, so the `normal` / `lowest` pair covers both Drupal majors. Its fixture installs a patched contrib set, as [Patched contrib](#patched-contrib) describes. [docker-compose.yml](docker-compose.yml) runs 1 database image, `uselagoon/mariadb-10.11-drupal`, for both majors.
 
 The Drupal 12 grid has no `chrome_headless` leg. The Chrome browser driver doesn't depend on the core major, so the Behat 4 Chrome leg on Drupal 11 covers it. The Drupal 12 legs still run every `@javascript` scenario through Selenium.
@@ -969,8 +971,8 @@ The Drupal 12 grid has no `chrome_headless` leg. The Chrome browser driver doesn
 Building the Drupal 12 fixture takes 3 requirements the Drupal 11 fixture doesn't share:
 
 - `mglaman/composer-drupal-lenient`, with an `extra.drupal-lenient.allowed-list` naming every contrib module whose `drupal/core` requirement excludes Drupal 12. The plugin strips that core constraint, so the module installs. A module comes off the list after the release at its floor declares `^12`. A Composer plugin only shapes a solve it's already installed for, and the fixture has no solution until this one runs. So [scripts/provision.php](scripts/provision.php) installs it globally before the build update, and Composer loads global plugins for local projects.
-- `drush/drush`, pinned to the `14.x-dev` commit `79ed161`, with `minimum-stability` set to `dev` and `prefer-stable`. Later `14.x-dev` commits run `user:cancel` through core's `batch_process()`, and the command fails with `Route required`. Change the pin back to `^14@dev` after Drush fixes `user:cancel`.
-- `drupal/scheduled_transitions`, pinned in `d12/composer.json` to a release that declares Drupal 12.
+- `drush/drush` at `^14@dev`, with `minimum-stability` set to `dev` and `prefer-stable`, because Drush 14 has no tagged release.
+- `drupal/scheduled_transitions` at `^2.9.0-rc1`, the first release candidate that declares Drupal 12.
 
 The fixtures also split the 2 majors of `drupal/testmode` that `TestmodeTrait` supports: Drupal 11 installs 2.x and Drupal 12 installs 3.x. Their `config/sync` differs to match. 2.x keeps its views and patterns in `testmode.settings`, and 3.x keeps them in `testmode.filter.*` entities. A scenario that needs a 3.x feature carries `@test-drupal:12`.
 
@@ -1000,7 +1002,7 @@ The suites then run against it with `DRUPAL_VERSION=12 BEHAT=4` in front of `aho
 
 Every patch is generated against the released source rather than against the `build/` tree, which carries whatever the last provisioning applied. A patch generated from `build/` silently loses any hunk the tree already has.
 
-When a module ships a Drupal 12 release, remove its patch and its floor.
+When a module ships a release that works on Drupal 12 unpatched, remove its patch and raise its floor to that release.
 
 ### Verifying the import landed
 

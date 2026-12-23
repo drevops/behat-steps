@@ -27,12 +27,12 @@ content:
     label: hidden
     settings:
       trim_length: 300
-    third_party_settings: {  }
+    third_party_settings: {}
     weight: 1
     region: content
   content_moderation_control:
-    settings: {  }
-    third_party_settings: {  }
+    settings: {}
+    third_party_settings: {}
     weight: -20
     region: content
   field_image:
@@ -43,12 +43,12 @@ content:
       image_style: thumbnail
       image_loading:
         attribute: lazy
-    third_party_settings: {  }
+    third_party_settings: {}
     weight: 0
     region: content
   links:
-    settings: {  }
-    third_party_settings: {  }
+    settings: {}
+    third_party_settings: {}
     weight: 2
     region: content
 hidden:

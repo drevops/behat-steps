@@ -10,4 +10,4 @@ id: webform_close_action
 label: 'Close webform'
 type: webform
 plugin: webform_close_action
-configuration: {  }
+configuration: {}

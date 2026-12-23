@@ -1,7 +1,7 @@
 uuid: dc8bd1fc-523d-4075-af64-60f2068f9830
 langcode: en
 status: true
-dependencies: {  }
+dependencies: {}
 _core:
   default_config_hash: 5VpawMrKPEPCkoO4YpPa0TDFO2dgiIHfTziJtwlmUxc
 id: html_yearless_date

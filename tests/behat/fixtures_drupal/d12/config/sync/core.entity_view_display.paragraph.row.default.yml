@@ -18,7 +18,7 @@ content:
     settings:
       view_mode: default
       link: ''
-    third_party_settings: {  }
+    third_party_settings: {}
     weight: 0
     region: content
 hidden:

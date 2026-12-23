@@ -264,23 +264,23 @@ If a new test requires additional Drupal modules:
 
 ### Drupal 11 (d11/)
 - PHP >= 8.3
-- Drupal core: `~11.4.0`
+- Drupal core: `~11.4.12 || ~11.5.1`, so `normal` deps install 11.5 and `lowest` deps install 11.4
 - All modules must be Drupal 11 compatible
 
 ### Drupal 12 (d12/)
 - PHP >= 8.5
-- Drupal core: `~12.0.0-beta1`
+- Drupal core: `~12.0.1`
 - Symfony 8, which `behat/behat` 4 accepts and `behat/behat` 3 does not
 
-The core constraint is pinned to a single minor rather than `^11` or `^12`, so each minor move is a deliberate, reviewable change. Renovate raises it to each new minor.
+The core constraint names each minor rather than `^11` or `^12`, so each minor move is a deliberate, reviewable change.
 
-Most contrib modules have no release declaring `drupal/core ^12`, so `d12/composer.json` declares `mglaman/composer-drupal-lenient` and lists every contrib module whose `drupal/core` requirement excludes Drupal 12 under `extra.drupal-lenient.allowed-list`. The plugin strips the core constraint from those modules. A module added to `require` or `require-dev` goes on that list at the same time if its requirement excludes Drupal 12, along with any contrib module it pulls in transitively whose requirement does too. A module comes off the list once the oldest release its constraint allows declares `^12`.
+Some contrib modules have no stable release declaring `drupal/core ^12`, so `d12/composer.json` declares `mglaman/composer-drupal-lenient` and lists every contrib module whose `drupal/core` requirement excludes Drupal 12 under `extra.drupal-lenient.allowed-list`. The plugin strips the core constraint from those modules. A module added to `require` or `require-dev` goes on that list at the same time if its requirement excludes Drupal 12, along with any contrib module it pulls in transitively whose requirement does too. A module comes off the list once the oldest release its constraint allows declares `^12`.
 
-`minimum-stability` is `dev` with `prefer-stable` because `drush/drush` has no tagged release that accepts Symfony 8, so the fixture takes `^14@dev`.
+`minimum-stability` is `dev` with `prefer-stable` because Drush 14 has no tagged release, so the fixture takes `^14@dev`.
 
-Drupal 12.0.0-beta1 moved Olivero, Claro and Search out of core, so the fixture installs `drupal/olivero`, `drupal/claro` and `drupal/search` from contrib. The machine names are unchanged, so `d12/config/sync` imports them as before. The scenarios need all 3: blocks are placed in Olivero's regions, the admin pages run on Claro, and `mysite_core` sets a cookie when the search block builds for a logged-in user. The same release removed Toolbar, which has no contrib release yet, and no scenario needs it, so the fixture leaves it out rather than switching to Navigation. The Syndicate block went too, and its placement with it.
+Drupal 12 ships without Olivero, Claro and Search, so the fixture installs `drupal/olivero`, `drupal/claro` and `drupal/search` from contrib. The machine names are unchanged, so `d12/config/sync` imports them as before. The scenarios need all 3: blocks are placed in Olivero's regions, the admin pages run on Claro, and `mysite_core` sets a cookie when the search block builds for a logged-in user. Core has no Toolbar either, and no scenario needs it, so the fixture leaves it out rather than switching to Navigation. It has no Syndicate block, so the fixture places none.
 
-Drupal 12.0.0-beta1 also stopped shipping core's test files in its release package, and the PHPUnit bootstrap, the Kernel suite and core's test modules all need them. `d12/composer.json` therefore sets `preferred-install` to take `drupal/core` from source and every other package from dist. `scripts/provision.php` passes no `--prefer-dist`, because that flag overrides the per-package setting.
+The Drupal 12 release package leaves out core's test files, and the PHPUnit bootstrap, the Kernel suite and core's test modules all need them. `d12/composer.json` therefore sets `preferred-install` to take `drupal/core` from source and every other package from dist. `scripts/provision.php` passes no `--prefer-dist`, because that flag overrides the per-package setting.
 
 ## Testing Flow
 

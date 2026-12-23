@@ -988,6 +988,33 @@ class DrushBackendMethodsTest extends UnitTestCase {
     yield 'a notice instead of JSON' => [' [notice] No log messages available.', 0];
   }
 
+  /**
+   * Tests that whole messages are asked for by the option each major takes.
+   *
+   * @param string $version_output
+   *   The output 'drush version --format=json' prints.
+   * @param string $expected_option
+   *   The option 'watchdog:show' must receive.
+   */
+  #[DataProvider('dataProviderLogReadAsksForWholeMessages')]
+  public function testLogReadAsksForWholeMessages(string $version_output, string $expected_option): void {
+    $backend = $this->createBackend();
+    $backend->fakeVersion = NULL;
+    $backend->drushResponses = ['version' => $version_output, 'watchdog:show' => '{"2":{"wid":2,"type":"php","severity":"Error","message":"Oops"}}'];
+
+    $entries = $backend->logRead(['php'], 1, 4);
+
+    $this->assertSame(['Oops'], array_column($entries, 'message'));
+    $this->assertSame('watchdog:show', $backend->invocations[1]['command']);
+    $this->assertSame(['format' => 'json', 'count' => '100000', $expected_option => NULL, 'severity-min' => '4'], $backend->invocations[1]['options']);
+  }
+
+  public static function dataProviderLogReadAsksForWholeMessages(): \Iterator {
+    yield 'Drush 13' => ['{"drush-version":"13.8.0"}', 'extended'];
+    yield 'Drush 14' => ['{"drush-version":"14.0.0-dev"}', 'full'];
+    yield 'Drush 15 takes the Drush 14 commands' => ['{"drush-version":"15.0.0"}', 'full'];
+  }
+
   public function testLogReadFiltersByTypeAndIdAndMapsTheSeverity(): void {
     $backend = $this->createBackend();
     $backend->drushResponse = '{"4":{"wid":"4","type":"php","severity":"Warning","message":"Newest"},"3":{"wid":"3","type":"cron","severity":"Error","message":"Other type"},"2":{"wid":"2","type":"php","severity":"Unusual","message":"Unknown label"},"1":{"wid":"1","type":"php","severity":"Error","message":"Oldest"}}';
@@ -999,6 +1026,15 @@ class DrushBackendMethodsTest extends UnitTestCase {
     $this->assertSame(['Unknown label', 'Newest'], array_column($entries, 'message'));
     $this->assertSame(['Unusual', 4], array_column($entries, 'severity'), 'A known label maps to its level and an unknown one stays as printed.');
     $this->assertSame([[], []], array_column($entries, 'variables'));
+  }
+
+  public function testLogReadDropsEntriesBelowTheSeverity(): void {
+    $backend = $this->createBackend();
+    $backend->drushResponse = '{"3":{"wid":"3","type":"php","severity":"Emergency","message":"Down"},"2":{"wid":"2","type":"php","severity":"Error","message":"Oops"}}';
+
+    $entries = $backend->logRead(['php'], 1, 0);
+
+    $this->assertSame(['Down'], array_column($entries, 'message'));
   }
 
   public function testLogReadRejectsReadThatOverflowsItsCount(): void {

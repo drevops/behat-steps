@@ -15,7 +15,7 @@ label: Color
 description: ''
 required: false
 translatable: null
-default_value: {  }
+default_value: {}
 default_value_callback: ''
 settings:
   opacity: 1

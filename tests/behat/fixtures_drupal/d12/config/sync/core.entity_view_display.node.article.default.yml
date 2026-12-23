@@ -27,8 +27,8 @@ content:
   body:
     type: text_default
     label: hidden
-    settings: {  }
-    third_party_settings: {  }
+    settings: {}
+    third_party_settings: {}
     weight: 2
     region: content
   comment:
@@ -37,12 +37,12 @@ content:
     settings:
       view_mode: default
       pager_id: 0
-    third_party_settings: {  }
+    third_party_settings: {}
     weight: 5
     region: content
   content_moderation_control:
-    settings: {  }
-    third_party_settings: {  }
+    settings: {}
+    third_party_settings: {}
     weight: 0
     region: content
   field_file:
@@ -50,7 +50,7 @@ content:
     label: above
     settings:
       use_description_as_link_text: true
-    third_party_settings: {  }
+    third_party_settings: {}
     weight: 6
     region: content
   field_image:
@@ -61,7 +61,7 @@ content:
       image_style: wide
       image_loading:
         attribute: lazy
-    third_party_settings: {  }
+    third_party_settings: {}
     weight: 1
     region: content
   field_tags:
@@ -69,12 +69,12 @@ content:
     label: above
     settings:
       link: true
-    third_party_settings: {  }
+    third_party_settings: {}
     weight: 3
     region: content
   links:
-    settings: {  }
-    third_party_settings: {  }
+    settings: {}
+    third_party_settings: {}
     weight: 4
     region: content
 hidden:

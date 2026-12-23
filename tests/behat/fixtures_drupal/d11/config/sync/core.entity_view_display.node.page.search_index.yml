@@ -30,6 +30,12 @@ content:
     weight: -20
     region: content
 hidden:
+  field_color: true
+  field_date_only: true
+  field_daterange: true
+  field_daterange_date_only: true
+  field_datetime: true
   field_description: true
+  field_test_tags: true
   links: true
   search_api_excerpt: true

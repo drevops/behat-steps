@@ -1,7 +1,7 @@
 uuid: 8ba254f8-4035-4796-bbb2-0086342b9e7b
 langcode: en
 status: true
-dependencies: {  }
+dependencies: {}
 _core:
   default_config_hash: _D9q3XSnP6ik9we9UuoTvZsQKPuYNp_G9PfwVtWzgnQ
 id: document

@@ -76,6 +76,16 @@ class Commands extends BaseCommands {
   /**
    * {@inheritdoc}
    *
+   * Drush 14 names the option that prints whole messages 'full', and has no
+   * 'extended' option.
+   */
+  protected function getLogReadOptions(int $count): array {
+    return ['format' => 'json', 'count' => (string) $count, 'full' => NULL];
+  }
+
+  /**
+   * {@inheritdoc}
+   *
    * Drush 14 prints only a success message, such as "Created a new user with
    * uid 123", where earlier majors print the account's information.
    */

@@ -1,4 +1,5 @@
 - .rsync-exclude
+- .gitattributes
 - README.txt
 - auth.json
 - behat.yml
@@ -7,6 +8,7 @@
 - example*
 - gherkinlint.json
 - node_modules/
+- recipes/
 - phpcs.xml
 - phpstan.neon
 - rector.php
