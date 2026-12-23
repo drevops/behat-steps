@@ -1012,12 +1012,34 @@ trait JsonTrait {
       return $placeholder['type'] === 'pattern' ? is_string($actual) && $this->jsonIsPatternMatch($placeholder['pattern'], $actual) : $this->jsonIsOfType($actual, $placeholder['type']);
     }
 
-    // JSON has 1 number type, so 1 and 1.0 are the same value.
-    if ((is_int($expected) || is_float($expected)) && (is_int($actual) || is_float($actual))) {
-      return $expected == $actual;
+    if (is_int($expected) && is_float($actual)) {
+      return $this->jsonIsSameNumber($expected, $actual);
+    }
+
+    if (is_float($expected) && is_int($actual)) {
+      return $this->jsonIsSameNumber($actual, $expected);
     }
 
     return $expected === $actual;
+  }
+
+  /**
+   * Check whether an integer and a float are the same number.
+   *
+   * JSON has 1 number type, so 1 and 1.0 are the same value.
+   *
+   * @param int $integer
+   *   The integer.
+   * @param float $float
+   *   The float.
+   *
+   * @return bool
+   *   TRUE when both are the same number.
+   */
+  protected function jsonIsSameNumber(int $integer, float $float): bool {
+    // The loose comparison rounds an integer above 2^53 to the nearest float,
+    // so the digits are compared too.
+    return $integer == $float && number_format($float, 0, '', '') === (string) $integer;
   }
 
   /**
