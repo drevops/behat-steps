@@ -128,6 +128,19 @@ Then an email should have been sent to the address "user@example.com"
 </details>
 
 <details>
+  <summary><code>@Then an email with the subject :subject should have been sent to the address :address</code></summary>
+
+<br/>
+Assert that an email with a subject was sent to an address
+<br/><br/>
+
+```gherkin
+Then an email with the subject "Your order" should have been sent to the address "user@example.com"
+```
+
+</details>
+
+<details>
   <summary><code>@Then the number of emails sent should be :count</code></summary>
 
 <br/>
@@ -212,7 +225,7 @@ Account details
   <summary><code>@Then the email header :header should be:</code></summary>
 
 <br/>
-Assert that the email message header should be the exact specified content
+Assert that the whole email message header should be the specified content
 <br/><br/>
 
 ```gherkin
@@ -261,7 +274,7 @@ verification link
   <summary><code>@Then an email should have been sent to the address :address with the content not containing:</code></summary>
 
 <br/>
-Assert that an email was sent to an address with the body not containing specific content
+Assert that at least 1 email sent to an address has a body not containing specific content
 <br/><br/>
 
 ```gherkin
@@ -325,7 +338,7 @@ Please verify your account
   <summary><code>@Then the email field :field should be:</code></summary>
 
 <br/>
-Assert that the email field should exactly match a value
+Assert that the whole email field should be a value
 <br/><br/>
 
 ```gherkin
@@ -357,7 +370,7 @@ password
   <summary><code>@Then the email field :field should not be:</code></summary>
 
 <br/>
-Assert that the email field should not exactly match a value
+Assert that the whole email field should not be a value
 <br/><br/>
 
 ```gherkin
@@ -391,6 +404,19 @@ Assert that a file is attached to an email message with a subject containing the
 
 ```gherkin
 Then the file "report.xlsx" should be attached to the email with a subject containing "Monthly Report"
+```
+
+</details>
+
+<details>
+  <summary><code>@Then the file :filename should be attached to the email sent to the address :address with the subject :subject</code></summary>
+
+<br/>
+Assert that a file is attached to an email sent to an address with a subject
+<br/><br/>
+
+```gherkin
+Then the file "invoice.pdf" should be attached to the email sent to the address "user@example.com" with the subject "Your order"
 ```
 
 </details>

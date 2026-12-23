@@ -51,6 +51,11 @@ trait EmailTrait {
   protected const string EMAIL_DEBUG_TAG = 'debug';
 
   /**
+   * The fields of a message the field steps read.
+   */
+  protected const array EMAIL_FIELDS = ['subject', 'body', 'to', 'from', 'cc', 'bcc'];
+
+  /**
    * List of email handler types.
    *
    * @var array<int, string>
@@ -226,6 +231,22 @@ trait EmailTrait {
   }
 
   /**
+   * Assert that an email with a subject was sent to an address.
+   *
+   * 1 email has to match both the subject and the address.
+   *
+   * @code
+   * Then an email with the subject "Your order" should have been sent to the address "user@example.com"
+   * @endcode
+   *
+   * @actor:system
+   */
+  #[Then('an email with the subject :subject should have been sent to the address :address')]
+  public function emailAssertMessageSentToAddressWithSubject(string $subject, string $address): void {
+    $this->emailAssertMessageExistsToAddressWithSubject($address, $subject);
+  }
+
+  /**
    * Assert the number of emails sent.
    *
    * Counts every collected message since the queue was last cleared.
@@ -337,7 +358,9 @@ trait EmailTrait {
   }
 
   /**
-   * Assert that the email message header should be the exact specified content.
+   * Assert that the whole email message header should be the specified content.
+   *
+   * Compares the whole header. Only whitespace around it is ignored.
    *
    * @code
    * Then the email header "Subject" should be:
@@ -356,6 +379,9 @@ trait EmailTrait {
   /**
    * Assert that an email was sent to an address with the exact content in the body.
    *
+   * 1 email has to match both the address and the content. Compares the whole
+   * body. Only whitespace around it is ignored.
+   *
    * @code
    * Then an email should have been sent to the address "user@example.com" with the content:
    * """
@@ -368,12 +394,13 @@ trait EmailTrait {
    */
   #[Then('an email should have been sent to the address :address with the content:')]
   public function emailAssertMessageSentToAddressWithContent(string $address, PyStringNode $string): void {
-    $this->emailAssertMessageExistsToAddress($address);
-    $this->emailAssertMessageExistsWithFieldValue('body', $string, TRUE);
+    $this->emailAssertMessageExistsToAddressWithBody($address, $string, TRUE);
   }
 
   /**
    * Assert that an email was sent to an address with the body containing specific content.
+   *
+   * 1 email has to match both the address and the content.
    *
    * @code
    * Then an email should have been sent to the address "user@example.com" with the content containing:
@@ -386,12 +413,15 @@ trait EmailTrait {
    */
   #[Then('an email should have been sent to the address :address with the content containing:')]
   public function emailAssertMessageSentToAddressWithContentContaining(string $address, PyStringNode $string): void {
-    $this->emailAssertMessageExistsToAddress($address);
-    $this->emailAssertMessageExistsWithFieldValue('body', $string, FALSE);
+    $this->emailAssertMessageExistsToAddressWithBody($address, $string, FALSE);
   }
 
   /**
-   * Assert that an email was sent to an address with the body not containing specific content.
+   * Assert that at least 1 email sent to an address has a body not containing specific content.
+   *
+   * Passes when at least 1 email to the address lacks the content. To check
+   * that no email to the address has it, use
+   * `no emails should have been sent to the address :address with the content containing:`.
    *
    * @code
    * Then an email should have been sent to the address "user@example.com" with the content not containing:
@@ -405,11 +435,19 @@ trait EmailTrait {
   #[Then('an email should have been sent to the address :address with the content not containing:')]
   public function emailAssertMessageSentToAddressNotContains(string $address, PyStringNode $string): void {
     $this->emailAssertMessageExistsToAddress($address);
-    $this->emailAssertMessageNotExistsWithFieldValue('body', $string, FALSE);
+
+    $messages = $this->emailGetMessagesToAddress($address);
+
+    if (count($this->emailFilterMessagesByFieldValue($messages, 'body', $string, FALSE)) === count($messages)) {
+      throw new ExpectationException(sprintf('Unable to find an email sent to the address "%s" where the field "body" should not contain text "%s" retrieved from test email collector.', $address, $string), $this->getSession()->getDriver());
+    }
   }
 
   /**
    * Assert that no email was sent to an address with the exact content in the body.
+   *
+   * Fails only when 1 email names the address as a recipient, "cc" and "bcc"
+   * included, and its whole body is the content.
    *
    * @code
    * Then no emails should have been sent to the address "wrong@example.com" with the content:
@@ -422,12 +460,14 @@ trait EmailTrait {
    */
   #[Then('no emails should have been sent to the address :address with the content:')]
   public function emailAssertMessageNotSentToAddressWithContent(string $address, PyStringNode $string): void {
-    $this->emailAssertMessageNotExistsToAddress($address);
-    $this->emailAssertMessageNotExistsWithFieldValue('body', $string, TRUE);
+    $this->emailAssertMessageNotExistsToAddressWithBody($address, $string, TRUE);
   }
 
   /**
    * Assert that no email was sent to an address with the body containing specific content.
+   *
+   * Fails only when 1 email names the address as a recipient, "cc" and "bcc"
+   * included, and its body contains the content.
    *
    * @code
    * Then no emails should have been sent to the address "wrong@example.com" with the content containing:
@@ -440,8 +480,7 @@ trait EmailTrait {
    */
   #[Then('no emails should have been sent to the address :address with the content containing:')]
   public function emailAssertMessageNotSentToAddressWithContentContaining(string $address, PyStringNode $string): void {
-    $this->emailAssertMessageNotExistsToAddress($address);
-    $this->emailAssertMessageNotExistsWithFieldValue('body', $string, FALSE);
+    $this->emailAssertMessageNotExistsToAddressWithBody($address, $string, FALSE);
   }
 
   /**
@@ -462,7 +501,9 @@ trait EmailTrait {
   }
 
   /**
-   * Assert that the email field should exactly match a value.
+   * Assert that the whole email field should be a value.
+   *
+   * Compares the whole field. Only whitespace around it is ignored.
    *
    * @code
    * Then the email field "subject" should be:
@@ -496,7 +537,9 @@ trait EmailTrait {
   }
 
   /**
-   * Assert that the email field should not exactly match a value.
+   * Assert that the whole email field should not be a value.
+   *
+   * Compares the whole field, so a field that only contains the value passes.
    *
    * @code
    * Then the email field "subject" should not be:
@@ -538,6 +581,28 @@ trait EmailTrait {
   #[Then('the file :filename should be attached to the email with a subject containing :partial_subject')]
   public function emailAssertMessageContainsAttachmentWithSubjectContaining(string $filename, string $partial_subject): void {
     $this->emailAssertMessageContainsAttachmentBySubject($filename, $partial_subject, TRUE);
+  }
+
+  /**
+   * Assert that a file is attached to an email sent to an address with a subject.
+   *
+   * 1 email has to match the address, the subject and the file.
+   *
+   * @code
+   * Then the file "invoice.pdf" should be attached to the email sent to the address "user@example.com" with the subject "Your order"
+   * @endcode
+   *
+   * @actor:system
+   */
+  #[Then('the file :filename should be attached to the email sent to the address :address with the subject :subject')]
+  public function emailAssertMessageContainsAttachmentToAddressWithSubject(string $filename, string $address, string $subject): void {
+    $this->emailAssertMessageExistsToAddressWithSubject($address, $subject);
+
+    $messages = $this->emailGetMessagesToAddressWithSubject($address, $subject);
+
+    if (!$this->emailHasAttachment($messages, $filename)) {
+      throw new ExpectationException(sprintf('The file "%s" is not attached to the email with the subject "%s" sent to the address "%s".', $filename, $subject, $address), $this->getSession()->getDriver());
+    }
   }
 
   /**
@@ -601,13 +666,32 @@ trait EmailTrait {
   protected function emailAssertMessageContainsAttachmentBySubject(string $filename, string $subject, bool $is_partial): void {
     $message = $this->emailGetMessageBySubject($subject, $is_partial);
 
-    foreach ($message['params']['attachments'] ?? [] as $attachment) {
-      if (($attachment['filename'] ?? NULL) === $filename) {
-        return;
+    if (!$this->emailHasAttachment([$message], $filename)) {
+      throw new ExpectationException(sprintf('The file "%s" is not attached to the email with subject%s "%s".', $filename, $is_partial ? ' containing' : '', $subject), $this->getSession()->getDriver());
+    }
+  }
+
+  /**
+   * Check whether a file is attached to any of the given emails.
+   *
+   * @param array<int|string, array<string, mixed>> $messages
+   *   The email messages.
+   * @param string $filename
+   *   The name of the attached file.
+   *
+   * @return bool
+   *   TRUE when at least 1 email has the file attached.
+   */
+  protected function emailHasAttachment(array $messages, string $filename): bool {
+    foreach ($messages as $message) {
+      foreach ($message['params']['attachments'] ?? [] as $attachment) {
+        if (($attachment['filename'] ?? NULL) === $filename) {
+          return TRUE;
+        }
       }
     }
 
-    throw new ExpectationException(sprintf('The file "%s" is not attached to the email with subject%s "%s".', $filename, $is_partial ? ' containing' : '', $subject), $this->getSession()->getDriver());
+    return FALSE;
   }
 
   /**
@@ -675,8 +759,6 @@ trait EmailTrait {
 
     $messages = $backend->mailGet();
 
-    $fields = ['subject', 'body', 'to', 'from', 'cc', 'bcc'];
-
     foreach ($messages as $index => $message) {
       $messages[$index] = array_change_key_case($message, CASE_LOWER);
 
@@ -685,9 +767,11 @@ trait EmailTrait {
         printf('Email message number: %s' . PHP_EOL, $index);
         printf('----------------------------------------' . PHP_EOL);
 
-        foreach ($fields as $field) {
+        foreach (self::EMAIL_FIELDS as $field) {
+          $value = $this->emailGetFieldValue($messages[$index], $field);
+
           printf('Field: %s' . PHP_EOL, $field);
-          printf('Value: %s' . PHP_EOL, $messages[$index][$field] ?? '<EMPTY>');
+          printf('Value: %s' . PHP_EOL, $value === '' ? '<EMPTY>' : $value);
           print PHP_EOL;
         }
       }
@@ -704,7 +788,11 @@ trait EmailTrait {
   }
 
   /**
-   * Find an email message whose field contains a value.
+   * Find the first collected email whose field matches a value.
+   *
+   * An exact search compares the whole field, ignoring only the whitespace
+   * around it. Any other search matches a part of the field, with whitespace
+   * collapsed. The "cc" and "bcc" fields are read from the message headers.
    *
    * @param string $field
    *   Field to search in.
@@ -713,27 +801,126 @@ trait EmailTrait {
    * @param bool $is_exact
    *   Whether to search for an exact match.
    *
-   * @return array<string, string|array<string, mixed>>|null
+   * @return array<string, mixed>|null
    *   Email message or NULL if not found.
+   *
+   * @throws \RuntimeException
+   *   When the field is not an email field.
    */
   public function emailFindMessage(string $field, PyStringNode $string, bool $is_exact = FALSE): ?array {
-    if (!in_array($field, ['subject', 'body', 'to', 'from', 'cc', 'bcc'], TRUE)) {
+    $messages = $this->emailFilterMessagesByFieldValue($this->emailGetCollectedMessages(), $field, $string, $is_exact);
+
+    return array_shift($messages);
+  }
+
+  /**
+   * Filter emails down to those whose field matches a value.
+   *
+   * @param array<int|string, array<string, mixed>> $messages
+   *   The email messages.
+   * @param string $field
+   *   The field to search in.
+   * @param \Behat\Gherkin\Node\PyStringNode $string
+   *   The value to search for.
+   * @param bool $is_exact
+   *   Whether to compare the whole field rather than search in it.
+   *
+   * @return array<int|string, array<string, mixed>>
+   *   The matching email messages, with their keys preserved.
+   *
+   * @throws \RuntimeException
+   *   When the field is not an email field.
+   */
+  protected function emailFilterMessagesByFieldValue(array $messages, string $field, PyStringNode $string, bool $is_exact): array {
+    if (!in_array($field, self::EMAIL_FIELDS, TRUE)) {
       throw new \RuntimeException(sprintf('Invalid email field "%s" was specified for assertion.', $field));
     }
 
-    $string = (string) $string;
-    $string = $is_exact ? $string : $this->stringNormalizeWhitespace($string);
+    return array_filter($messages, fn(array $message): bool => $this->emailValueMatches($this->emailGetFieldValue($message, $field), (string) $string, $is_exact));
+  }
 
-    foreach ($this->emailGetCollectedMessages() as $message) {
-      $value = $message[$field] ?? '';
-      $field_string = $is_exact ? $value : $this->stringNormalizeWhitespace((string) $value);
+  /**
+   * Check whether a value read from an email matches an expected one.
+   *
+   * @param string $value
+   *   The value read from the email.
+   * @param string $expected
+   *   The expected value.
+   * @param bool $is_exact
+   *   TRUE to compare the whole value, ignoring only surrounding whitespace.
+   *   FALSE to search in it, with whitespace collapsed.
+   *
+   * @return bool
+   *   TRUE when the value matches.
+   */
+  protected function emailValueMatches(string $value, string $expected, bool $is_exact): bool {
+    if ($is_exact) {
+      // The mail system ends a formatted body with a line break and may use
+      // "\r\n", which a step argument can't express.
+      return trim(str_replace("\r\n", "\n", $value)) === trim(str_replace("\r\n", "\n", $expected));
+    }
 
-      if (str_contains((string) $field_string, (string) $string)) {
-        return $message;
+    return str_contains($this->stringNormalizeWhitespace($value), $this->stringNormalizeWhitespace($expected));
+  }
+
+  /**
+   * Get the value of an email field.
+   *
+   * @param array<string, mixed> $message
+   *   The email message.
+   * @param string $field
+   *   The field name. The mail system carries "cc" and "bcc" as headers, so
+   *   both are read from there, in any case.
+   *
+   * @return string
+   *   The value, or an empty string when the email doesn't have the field.
+   */
+  protected function emailGetFieldValue(array $message, string $field): string {
+    $values = in_array($field, ['cc', 'bcc'], TRUE) ? array_change_key_case($message['headers'] ?? [], CASE_LOWER) : $message;
+
+    return (string) ($values[$field] ?? '');
+  }
+
+  /**
+   * Find the field that names an address as a recipient of an email.
+   *
+   * @param array<string, mixed> $message
+   *   The email message.
+   * @param string $address
+   *   The email address.
+   *
+   * @return string|null
+   *   "to", "cc" or "bcc", or NULL when the address is not a recipient.
+   */
+  protected function emailFindRecipientField(array $message, string $address): ?string {
+    $address = $this->emailExtractAddresses($address)[0];
+
+    foreach (['to', 'cc', 'bcc'] as $field) {
+      if (in_array($address, $this->emailExtractAddresses($this->emailGetFieldValue($message, $field)), TRUE)) {
+        return $field;
       }
     }
 
     return NULL;
+  }
+
+  /**
+   * Extract the bare addresses from a list of recipients.
+   *
+   * @param string $recipients
+   *   The comma-separated recipients, each a bare address or a display name
+   *   followed by an address in angle brackets.
+   *
+   * @return non-empty-list<string>
+   *   The address of each recipient, without its display name.
+   */
+  protected function emailExtractAddresses(string $recipients): array {
+    // A quoted display name can contain a comma or an address, so drop the
+    // quoted names before splitting. A quoted local part, as in
+    // '"jane"@example.com', and an unpaired quote stay in place.
+    $unquoted = preg_replace('/("(?:[^"\\\\]++|\\\\.)*+"@)|"(?:[^"\\\\]++|\\\\.)*+"/s', '$1', $recipients) ?? $recipients;
+
+    return array_map(static fn(string $entry): string => str_ends_with($entry, '>') ? trim((string) strrchr($entry, '<'), '<> ') : $entry, $this->stringSplitCommaSeparated($unquoted));
   }
 
   /**
@@ -796,7 +983,7 @@ trait EmailTrait {
    *   The email messages, keyed as collected.
    */
   public function emailGetMessagesToAddress(string $address): array {
-    return array_filter($this->emailGetCollectedMessages(), fn(array $message): bool => in_array($address, $this->stringSplitCommaSeparated((string) $message['to']), TRUE));
+    return array_filter($this->emailGetCollectedMessages(), fn(array $message): bool => $this->emailFindRecipientField($message, $address) === 'to');
   }
 
   /**
@@ -809,7 +996,22 @@ trait EmailTrait {
    *   The email messages, keyed as collected.
    */
   public function emailGetMessagesWithSubject(string $subject): array {
-    return array_filter($this->emailGetCollectedMessages(), static fn(array $message): bool => (string) $message['subject'] === $subject);
+    return array_filter($this->emailGetCollectedMessages(), fn(array $message): bool => $this->emailGetFieldValue($message, 'subject') === $subject);
+  }
+
+  /**
+   * Get the collected emails sent to an address with a subject.
+   *
+   * @param string $address
+   *   The email address, matched against the "to" recipients only.
+   * @param string $subject
+   *   The whole subject, compared case-sensitively.
+   *
+   * @return array<int|string, array<string, mixed>>
+   *   The email messages that match both, keyed as collected.
+   */
+  public function emailGetMessagesToAddressWithSubject(string $address, string $subject): array {
+    return array_intersect_key($this->emailGetMessagesToAddress($address), $this->emailGetMessagesWithSubject($subject));
   }
 
   /**
@@ -879,6 +1081,44 @@ trait EmailTrait {
   }
 
   /**
+   * Assert that a collected email was sent to an address with a subject.
+   *
+   * @param string $address
+   *   The email address, matched against the "to" recipients only.
+   * @param string $subject
+   *   The whole subject, compared case-sensitively.
+   *
+   * @throws \Behat\Mink\Exception\ExpectationException
+   *   When no collected email matches both.
+   */
+  protected function emailAssertMessageExistsToAddressWithSubject(string $address, string $subject): void {
+    if ($this->emailGetMessagesToAddressWithSubject($address, $subject) === []) {
+      throw new ExpectationException(sprintf('Unable to find an email with the subject "%s" sent to the address "%s" retrieved from test email collector.', $subject, $address), $this->getSession()->getDriver());
+    }
+  }
+
+  /**
+   * Assert that a collected email was sent to an address with a body.
+   *
+   * @param string $address
+   *   The email address, matched against the "to" recipients only.
+   * @param \Behat\Gherkin\Node\PyStringNode $string
+   *   The body, or the part of it to look for.
+   * @param bool $is_exact
+   *   Whether to compare the whole body rather than search in it.
+   *
+   * @throws \Behat\Mink\Exception\ExpectationException
+   *   When no collected email matches both.
+   */
+  protected function emailAssertMessageExistsToAddressWithBody(string $address, PyStringNode $string, bool $is_exact): void {
+    $this->emailAssertMessageExistsToAddress($address);
+
+    if ($this->emailFilterMessagesByFieldValue($this->emailGetMessagesToAddress($address), 'body', $string, $is_exact) === []) {
+      throw new ExpectationException(sprintf('Unable to find an email sent to the address "%s" where the field "body" should %s "%s" retrieved from test email collector.', $address, $is_exact ? 'be' : 'contain text', $string), $this->getSession()->getDriver());
+    }
+  }
+
+  /**
    * Assert that no collected email names an address as a recipient.
    *
    * @param string $address
@@ -889,111 +1129,100 @@ trait EmailTrait {
    *   recipient.
    */
   protected function emailAssertMessageNotExistsToAddress(string $address): void {
+    $verbs = ['to' => 'sent', 'cc' => "cc'ed", 'bcc' => "bcc'ed"];
+
     foreach ($this->emailGetCollectedMessages() as $message) {
-      $to = $this->stringSplitCommaSeparated((string) $message['to']);
+      $field = $this->emailFindRecipientField($message, $address);
 
-      if (in_array($address, $to, TRUE)) {
-        throw new ExpectationException(sprintf('An email was sent to "%s" retrieved from test email collector, but it should not have been.', $address), $this->getSession()->getDriver());
-      }
-
-      if (!empty($message['headers']['Cc'] ?? $message['headers']['cc'] ?? NULL)) {
-        $cc = $this->stringSplitCommaSeparated((string) ($message['headers']['Cc'] ?? $message['headers']['cc']));
-
-        if (in_array($address, $cc, TRUE)) {
-          throw new ExpectationException(sprintf('An email was cc\'ed to "%s" retrieved from test email collector, but it should not have been.', $address), $this->getSession()->getDriver());
-        }
-      }
-
-      if (!empty($message['headers']['Bcc'] ?? $message['headers']['bcc'] ?? NULL)) {
-        $bcc = $this->stringSplitCommaSeparated((string) ($message['headers']['Bcc'] ?? $message['headers']['bcc']));
-
-        if (in_array($address, $bcc, TRUE)) {
-          throw new ExpectationException(sprintf('An email was bcc\'ed to "%s" retrieved from test email collector, but it should not have been.', $address), $this->getSession()->getDriver());
-        }
+      if ($field !== NULL) {
+        throw new ExpectationException(sprintf('An email was %s to "%s" retrieved from test email collector, but it should not have been.', $verbs[$field], $address), $this->getSession()->getDriver());
       }
     }
   }
 
   /**
-   * Assert that a collected email has a header containing a value.
+   * Assert that no collected email names an address and has a body.
+   *
+   * @param string $address
+   *   The email address, matched against the "to", "cc" and "bcc" recipients.
+   * @param \Behat\Gherkin\Node\PyStringNode $string
+   *   The body, or the part of it to look for.
+   * @param bool $is_exact
+   *   Whether to compare the whole body rather than search in it.
+   *
+   * @throws \Behat\Mink\Exception\ExpectationException
+   *   When a collected email matches both.
+   */
+  protected function emailAssertMessageNotExistsToAddressWithBody(string $address, PyStringNode $string, bool $is_exact): void {
+    $messages = array_filter($this->emailGetCollectedMessages(), fn(array $message): bool => $this->emailFindRecipientField($message, $address) !== NULL);
+
+    if ($this->emailFilterMessagesByFieldValue($messages, 'body', $string, $is_exact) !== []) {
+      throw new ExpectationException(sprintf('Found an email sent to the address "%s" where the field "body" %s "%s" retrieved from test email collector, but it should not%s.', $address, $is_exact ? 'is' : 'contains text', $string, $is_exact ? ' be' : ''), $this->getSession()->getDriver());
+    }
+  }
+
+  /**
+   * Assert that a collected email has a header matching a value.
    *
    * @param string $header
    *   The header name.
    * @param \Behat\Gherkin\Node\PyStringNode $string
    *   The value to search for.
    * @param bool $is_exact
-   *   Whether to compare whitespace as written rather than collapsed.
+   *   Whether to compare the whole header rather than search in it.
    *
    * @throws \Behat\Mink\Exception\ExpectationException
-   *   When no collected email has the header containing the value.
+   *   When no collected email has the header matching the value.
    */
   protected function emailAssertMessageExistsWithHeaderValue(string $header, PyStringNode $string, bool $is_exact): void {
-    $string_value = (string) $string;
-    $string_value = $is_exact ? $string_value : $this->stringNormalizeWhitespace($string_value);
-
     foreach ($this->emailGetCollectedMessages() as $message) {
-      $header_value = $message['headers'][$header] ?? '';
-      $header_value = $is_exact ? $header_value : $this->stringNormalizeWhitespace((string) $header_value);
-
-      if (str_contains((string) $header_value, (string) $string_value)) {
+      if ($this->emailValueMatches((string) ($message['headers'][$header] ?? ''), (string) $string, $is_exact)) {
         return;
       }
     }
 
-    throw new ExpectationException(sprintf('Unable to find an email where the header "%s" should contain%s text "%s" retrieved from test email collector.', $header, ($is_exact ? ' exact' : ''), $string), $this->getSession()->getDriver());
+    throw new ExpectationException(sprintf('Unable to find an email where the header "%s" should %s "%s" retrieved from test email collector.', $header, $is_exact ? 'be' : 'contain text', $string), $this->getSession()->getDriver());
   }
 
   /**
-   * Assert that a collected email has a field containing a value.
+   * Assert that a collected email has a field matching a value.
    *
    * @param string $field
    *   The field to search in.
    * @param \Behat\Gherkin\Node\PyStringNode $string
    *   The value to search for.
    * @param bool $is_exact
-   *   Whether to compare whitespace as written rather than collapsed.
-   *
-   * @throws \Behat\Mink\Exception\ExpectationException
-   *   When no collected email has the field containing the value.
-   */
-  protected function emailAssertMessageExistsWithFieldValue(string $field, PyStringNode $string, bool $is_exact): void {
-    $message = $this->emailFindMessage($field, $string, $is_exact);
-
-    if (!$message) {
-      throw new ExpectationException(sprintf('Unable to find an email where the field "%s" should contain%s text "%s" retrieved from test email collector.', $field, ($is_exact ? ' exact' : ''), $string), $this->getSession()->getDriver());
-    }
-  }
-
-  /**
-   * Assert that no collected email has a field containing a value.
-   *
-   * @param string $field
-   *   The field to search in.
-   * @param \Behat\Gherkin\Node\PyStringNode $string
-   *   The value to search for.
-   * @param bool $is_exact
-   *   Whether to compare whitespace as written rather than collapsed.
+   *   Whether to compare the whole field rather than search in it.
    *
    * @throws \RuntimeException
    *   When the field is not an email field.
    * @throws \Behat\Mink\Exception\ExpectationException
-   *   When a collected email has the field containing the value.
+   *   When no collected email has the field matching the value.
+   */
+  protected function emailAssertMessageExistsWithFieldValue(string $field, PyStringNode $string, bool $is_exact): void {
+    if ($this->emailFindMessage($field, $string, $is_exact) === NULL) {
+      throw new ExpectationException(sprintf('Unable to find an email where the field "%s" should %s "%s" retrieved from test email collector.', $field, $is_exact ? 'be' : 'contain text', $string), $this->getSession()->getDriver());
+    }
+  }
+
+  /**
+   * Assert that no collected email has a field matching a value.
+   *
+   * @param string $field
+   *   The field to search in.
+   * @param \Behat\Gherkin\Node\PyStringNode $string
+   *   The value to search for.
+   * @param bool $is_exact
+   *   Whether to compare the whole field rather than search in it.
+   *
+   * @throws \RuntimeException
+   *   When the field is not an email field.
+   * @throws \Behat\Mink\Exception\ExpectationException
+   *   When a collected email has the field matching the value.
    */
   protected function emailAssertMessageNotExistsWithFieldValue(string $field, PyStringNode $string, bool $is_exact): void {
-    if (!in_array($field, ['subject', 'body', 'to', 'from', 'cc', 'bcc'], TRUE)) {
-      throw new \RuntimeException(sprintf('Invalid email field "%s" was specified for assertion.', $field));
-    }
-
-    $string = (string) $string;
-    $string = $is_exact ? $string : $this->stringNormalizeWhitespace($string);
-
-    foreach ($this->emailGetCollectedMessages() as $message) {
-      $value = $message[$field] ?? '';
-      $field_string = $is_exact ? $value : $this->stringNormalizeWhitespace((string) $value);
-
-      if (str_contains((string) $field_string, (string) $string)) {
-        throw new ExpectationException(sprintf('Found an email where the field "%s" contains%s text "%s" retrieved from test email collector, but it should not.', $field, ($is_exact ? ' exact' : ''), $string), $this->getSession()->getDriver());
-      }
+    if ($this->emailFindMessage($field, $string, $is_exact) !== NULL) {
+      throw new ExpectationException(sprintf('Found an email where the field "%s" %s "%s" retrieved from test email collector, but it should not%s.', $field, $is_exact ? 'is' : 'contains text', $string, $is_exact ? ' be' : ''), $this->getSession()->getDriver());
     }
   }
 

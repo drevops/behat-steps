@@ -1032,7 +1032,7 @@ The `( containing)` variants are gone: every message step matches on a substring
 | `Then the following (e)mail(s) should have been sent:` | `Then the email field :field should contain:` | |
 | `Then the following (e)mail(s) should have been sent to :to:` | `Then an email should have been sent to the address :address with the content:` | |
 | `Then the following (e)mail(s) should have been sent with the subject :subject:` | `Then the email field :field should be:` | Name `subject` as the field |
-| `Then the following (e)mail(s) should have been sent to :to with the subject :subject:` | `Then an email should have been sent to the address :address with the content:`<br>`Then the email field :field should be:` | Name `subject` as the field of the second step |
+| `Then the following (e)mail(s) should have been sent to :to with the subject :subject:` | `Then an email with the subject :subject should have been sent to the address :address` | Checks the recipient and the subject on the same email. For the body, add `Then an email should have been sent to the address :address with the content:` |
 | `Then the following new (e)mail(s) should have been sent...` | Removed | Clear the queue before the action, then use the matching step without `new` |
 | `Then there should be a total of :count (e)mail(s) sent` | `Then the number of emails sent should be :count` | |
 | `Then there should be a total of :count (e)mail(s) sent to :to` | `Then the number of emails sent to the address :address should be :count` | |
@@ -1042,7 +1042,7 @@ The `( containing)` variants are gone: every message step matches on a substring
 | `Then (a )(an )(e)mail(s) should have been sent with the attachment(s) :attachments` | `Then the file :filename should be attached to the email with the subject :subject` | |
 | `Then (a )(an )(e)mail(s) should have been sent to :to with the attachment(s) :attachments` | `Then the file :filename should be attached to the email with the subject :subject` | |
 | `Then (a )(an )(e)mail(s) should have been sent with the subject :subject and the attachment(s) :attachments` | `Then the file :filename should be attached to the email with the subject :subject` | 1 step per attachment |
-| `Then (a )(an )(e)mail(s) should have been sent to :to with the subject :subject and the attachment(s) :attachments` | `Then the file :filename should be attached to the email with the subject :subject` | 1 step per attachment |
+| `Then (a )(an )(e)mail(s) should have been sent to :to with the subject :subject and the attachment(s) :attachments` | `Then the file :filename should be attached to the email sent to the address :address with the subject :subject` | 1 step per attachment |
 | `When I follow the link to :urlFragment from the email` | `When I follow the link with a URL containing :partial_url in the email` | |
 | `When I follow the link to :urlFragment from the mail` | `When I follow the link with a URL containing :partial_url in the email` | |
 | `When I follow the link to :urlFragment from the email to :to` | `When I follow the link with a URL containing :partial_url in the email` | |
@@ -1052,16 +1052,7 @@ The `( containing)` variants are gone: every message step matches on a substring
 | `When I follow the link to :urlFragment from the email to :to with the subject :subject` | `When I follow the link with a URL containing :partial_url in the email` | To keep the subject, use `When I follow the link with the index :index in the email with the subject :subject` |
 | `When I follow the link to :urlFragment from the mail to :to with the subject :subject` | `When I follow the link with a URL containing :partial_url in the email` | To keep the subject, use `When I follow the link with the index :index in the email with the subject :subject` |
 
-Several of these steps held 2 conditions to the same email, such as a recipient and a subject, or a subject and a link URL. No 4.0 step does, so each row keeps 1 of the conditions or checks each with its own step, and 2 steps can pass on 2 different emails. Clearing the queue right before the action that sends the mail usually leaves just that email. Where it doesn't, a step of your own holds both conditions to 1 email through the public helpers in [HELPERS.md](HELPERS.md). `emailGetMessagesToAddress()` and `emailGetMessagesWithSubject()` key each message as collected, so the emails that match both are:
-
-```php
-$messages = array_intersect_key(
-  $this->emailGetMessagesToAddress($address),
-  $this->emailGetMessagesWithSubject($subject),
-);
-```
-
-For a link, `emailFindMessageBySubject()` finds the email and `emailExtractLinks()` lists the links in its body.
+Several of these steps held 2 conditions to the same email. The steps that name an address together with a subject, a content or a file do too. The other rows, such as a count by recipient and subject or a link URL in an email with a subject, keep 1 of the conditions or check each with its own step, and 2 steps can pass on 2 different emails. Clearing the queue right before the action that sends the mail usually leaves just that email. Where it doesn't, a step of your own holds both conditions to 1 email through the public helpers in [HELPERS.md](HELPERS.md). `emailGetMessagesToAddressWithSubject()` returns the emails that match both an address and a subject. For a link, `emailFindMessageBySubject()` finds the email and `emailExtractLinks()` lists the links in its body.
 
 The Drupal Extension matched a subject in part and in any case. `with the subject :subject` compares the whole subject, so a scenario that relied on a partial match moves to `with a subject containing :partial_subject` and writes the subject's own case, as [Email](#email) describes.
 
@@ -1307,6 +1298,34 @@ Then the file "report.xlsx" should be attached to the email with the subject con
 When I follow the link with the index "1" in the email with a subject containing "Verification"
 Then the file "report.xlsx" should be attached to the email with a subject containing "Monthly Report"
 ```
+
+The steps that check an address and a content hold both to the same email, so a scenario that passed because 2 different emails each matched half of the step now fails:
+
+| Step | 3.14 | 4.x |
+| --- | --- | --- |
+| `Then an email should have been sent to the address :address with the content:`<br>`Then an email should have been sent to the address :address with the content containing:` | Passes when 1 email went to the address and any email has the content | Passes when 1 email to the address has the content |
+| `Then an email should have been sent to the address :address with the content not containing:` | Fails when any email has the content | Passes when at least 1 email to the address lacks the content |
+| `Then no emails should have been sent to the address :address with the content:`<br>`Then no emails should have been sent to the address :address with the content containing:` | Fails on any email to the address, and on any email with the content | Fails when an email to the address has the content |
+
+To check that no email to the address has a content, use `Then no emails should have been sent to the address :address with the content containing:` rather than the `not containing` step. Every step that takes an address also finds it behind a display name, as in `Jane Doe <jane@example.com>`, where 3.14 matched only the recipient as written.
+
+`should be` and `with the content:` compare the whole value, ignoring only the whitespace around it. In 3.14 they passed on a part of it. This covers `Then the email field :field should be:`, `Then the email header :header should be:` and the 2 `with the content:` steps. `Then the email field :field should not be:` therefore passes on a field that only contains the value. A scenario that named part of a value switches to the matching `contain` or `containing` step:
+
+```gherkin
+# Before.
+Then the email header "Content-Type" should exactly be:
+  """
+  text/plain
+  """
+
+# After.
+Then the email header "Content-Type" should contain:
+  """
+  text/plain
+  """
+```
+
+The email fields `cc` and `bcc` are read from the message headers, where the site's mail system puts them. In 3.14 they were read from the top level of the message, where they're normally absent. `Then the email field "cc" should not contain:` then passed whoever received the copy, and it now fails when the email was copied to that address.
 
 `When I enable the test email system`, which 4.0 reads `When the test email system is enabled`, enabled nothing in a scenario without an `@email` tag, because only the hook reading that tag named a handler. It now falls back to the `default` handler, as a bare `@email` does, and the collector it enables is disabled once the scenario finishes, unless `@behat-steps-skip:EmailTrait` switches the hooks off.
 
@@ -1711,7 +1730,7 @@ Rename every call and every override. An override left under a 3.14 name is a me
 | `EmailTrait::emailAssertMessageFieldNotExact()` | `EmailTrait::emailAssertMessageFieldNotEquals()` | |
 | `EmailTrait::emailAssertMessageHeader()` | `EmailTrait::emailAssertMessageHeaderEquals()` | |
 | `EmailTrait::emailAssertMessageSentTo()` | `EmailTrait::emailAssertMessageSentToAddress()` | |
-| `EmailTrait::emailAssertMessageSentToAddressWithContentNotContaining()` | `EmailTrait::emailAssertMessageSentToAddressNotContains()` | Still asserts that an email went to the address and that no collected email's body contains the text |
+| `EmailTrait::emailAssertMessageSentToAddressWithContentNotContaining()` | `EmailTrait::emailAssertMessageSentToAddressNotContains()` | Still requires an email to the address; see [Email](#email) for how it matches the content |
 | `EmailTrait::emailAssertNoMessagesSent()` | `EmailTrait::emailAssertMessageNotSent()` | |
 | `EmailTrait::emailAssertNoMessagesSentToAddress()` | `EmailTrait::emailAssertMessageNotSentToAddress()` | |
 | `EmailTrait::emailDeleteMailSystemOriginal()` | Removed | `MailCapabilityInterface::mailStopCollecting()` deletes the record of the handlers the collector replaced; see [Backend contracts](#backend-contracts) |
@@ -2658,6 +2677,9 @@ A test that asserts on a failure message's text needs the 4.0 text. Each message
 | `EmailTrait` | `No attachments were found in the email with subject ....` | `The file "..." is not attached to the email with subject "...".` | |
 | `EmailTrait` | `No attachments were found in the email with subject containing "...".` | `The file "..." is not attached to the email with subject containing "...".` | |
 | `EmailTrait` | `Invalid email field ... was specified for assertion.` | `Invalid email field "..." was specified for assertion.` | |
+| `EmailTrait` | `Unable to find an email where the field "..." should contain exact text "..." retrieved from test email collector.` | `Unable to find an email where the field "..." should be "..." retrieved from test email collector.` | The same for `the header "..."` |
+| `EmailTrait` | `Found an email where the field "..." contains exact text "..." retrieved from test email collector, but it should not.` | `Found an email where the field "..." is "..." retrieved from test email collector, but it should not be.` | |
+| `EmailTrait` | `Unable to find an email where the field "body" should contain text "..." retrieved from test email collector.` | `Unable to find an email sent to the address "..." where the field "body" should contain text "..." retrieved from test email collector.` | The steps that name an address and a content |
 | `EmailTrait` | `No emails should have been sent, but some were found: ...` | `An email was sent, but it should not have been: ...` | |
 | `EmailTrait` | `Unable to find email that should be sent to "..." retrieved from test email collector.` | `Unable to find an email that should be sent to "..." retrieved from test email collector.` | |
 | `EmailTrait` | `Unable to find email with subject "..." retrieved from test email collector.` | `Unable to find an email with the subject "..." retrieved from test email collector.` | The same for `with subject containing`, which reads `with the subject containing` |
