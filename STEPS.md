@@ -11,7 +11,7 @@ When no step says what a scenario needs, an AI coding agent can write a step of 
 | [BasicAuthTrait](#basicauthtrait) | Keep HTTP basic authentication applied across session resets. |
 | [BrowserTimeTrait](#browsertimetrait) | Set the time and the timezone a page's JavaScript reads in the browser. |
 | [CommandTrait](#commandtrait) | Run local shell commands and assert on their result. |
-| [CookieTrait](#cookietrait) | Verify and inspect browser cookies. |
+| [CookieTrait](#cookietrait) | Set, remove and assert browser cookies. |
 | [CsvTrait](#csvtrait) | Assert the columns, rows and values of CSV files. |
 | [DateTrait](#datetrait) | Convert relative date expressions into timestamps or formatted dates. |
 | [DiagnosticsTrait](#diagnosticstrait) | Append on-failure diagnostics to the failure message of any failed step. |
@@ -35,6 +35,7 @@ When no step says what a scenario needs, an AI coding agent can write a step of 
 | [ResponseTrait](#responsetrait) | Verify HTTP response headers. |
 | [ResponsiveTrait](#responsivetrait) | Test responsive layouts with viewport control. |
 | [RestTrait](#resttrait) | Test REST APIs with lightweight steps. |
+| [StorageTrait](#storagetrait) | Set, remove and assert the browser's local and session storage items. |
 | [TableTrait](#tabletrait) | Interact with HTML table elements and assert their content. |
 | [WaitTrait](#waittrait) | Wait for time to pass, AJAX to finish or the page to change. |
 | [XmlTrait](#xmltrait) | Assert XML responses with element and attribute checks. |
@@ -601,11 +602,55 @@ Then the command should complete in more than 1 second
 
 [Source](src/Steps/Web/CookieTrait.php), [Example](tests/behat/features/cookie.feature)
 
->  Verify and inspect browser cookies.
+>  Set, remove and assert browser cookies.
+>  - Set or remove a cookie, such as a dismissed banner or a chosen region.
 >  - Assert cookie existence and values with exact or partial matching.
->  - Read cookies through whichever browser driver provides the cookie
->  capability.
+>  - Assert the `Secure`, `HttpOnly` and `SameSite` attributes of a cookie.
+>  - Remove every cookie a step set after the scenario.
+>  
+>  A cookie belongs to a site, so visit a page of the site before a step that
+>  sets or removes one. The site receives the cookie from the next page load.
+>  <br/><br/>
+>  The Chrome browser driver reports all 3 attributes. Over HTTP, BrowserKit
+>  reports `Secure` only for a cookie that the last response set. Selenium2
+>  reports `SameSite` only when it is `Strict`, because a browser returns its
+>  default for a cookie without the attribute. A step that needs an attribute
+>  the driver cannot report fails as unsupported.
+>  <br/><br/>
+>  Skip processing with tag: `@behat-steps-skip:CookieTrait`.
 
+
+### CookieTrait options
+
+| Option | Type | Default | Tag | Description |
+| --- | --- | --- | --- | --- |
+| `cookie.enabled` | boolean | `TRUE` | `@behat-steps-skip:CookieTrait` | If `TRUE`, removes the cookies a scenario set after it ends. If `FALSE`, only the reset of the browser session between scenarios removes cookies. |
+
+<details>
+  <summary><code>@Given the cookie :name has the value :value</code></summary>
+
+<br/>
+Set a cookie for the site of the open page
+<br/><br/>
+
+```gherkin
+Given the cookie "region" has the value "vic"
+```
+
+</details>
+
+<details>
+  <summary><code>@Given the cookie :name does not exist</code></summary>
+
+<br/>
+Remove a cookie from the site of the open page
+<br/><br/>
+
+```gherkin
+Given the cookie "region" does not exist
+```
+
+</details>
 
 <details>
   <summary><code>@Then the cookie :name should exist</code></summary>
@@ -759,6 +804,45 @@ Assert that a cookie with a partial name and partial value does not exist
 
 ```gherkin
 Then a cookie with a name containing "user" and a value containing "guest" should not exist
+```
+
+</details>
+
+<details>
+  <summary><code>@Then the cookie :name should have the flag :flag</code></summary>
+
+<br/>
+Assert that a cookie has a security flag
+<br/><br/>
+
+```gherkin
+Then the cookie "SESSabc" should have the flag "HttpOnly"
+```
+
+</details>
+
+<details>
+  <summary><code>@Then the cookie :name should not have the flag :flag</code></summary>
+
+<br/>
+Assert that a cookie does not have a security flag
+<br/><br/>
+
+```gherkin
+Then the cookie "XSRF-TOKEN" should not have the flag "HttpOnly"
+```
+
+</details>
+
+<details>
+  <summary><code>@Then the cookie :name should have the attribute :attribute with the value :value</code></summary>
+
+<br/>
+Assert that a cookie has a security attribute with a value
+<br/><br/>
+
+```gherkin
+Then the cookie "SESSabc" should have the attribute "SameSite" with the value "Lax"
 ```
 
 </details>
@@ -4733,6 +4817,161 @@ Assert a header of the REST response does not contain a value
 
 ```gherkin
 Then the REST response header "Cache-Control" should not contain "public"
+```
+
+</details>
+
+## StorageTrait
+
+[Source](src/Steps/Web/StorageTrait.php), [Example](tests/behat/features/storage.feature)
+
+>  Set, remove and assert the browser's local and session storage items.
+>  - Set or remove an item, such as a dismissed banner or a chosen theme.
+>  - Assert that an item exists or has a value.
+>  - Remove every item a step set after the scenario.
+>  
+>  A browser keeps storage per site, so visit a page of the site before the
+>  first storage step, and again after it when the page reads the item as it
+>  loads. The steps need a browser driver that runs JavaScript.
+>  <br/><br/>
+>  Set items from the main window. A session storage item set in a popup stays
+>  until the popup closes.
+>  <br/><br/>
+>  Skip processing with tag: `@behat-steps-skip:StorageTrait`.
+
+
+### StorageTrait options
+
+| Option | Type | Default | Tag | Description |
+| --- | --- | --- | --- | --- |
+| `storage.enabled` | boolean | `TRUE` | `@behat-steps-skip:StorageTrait` | If `TRUE`, removes the local and session storage items a scenario set after it ends. If `FALSE`, the browser keeps them. |
+
+<details>
+  <summary><code>@Given the local storage item :name has the value :value</code></summary>
+
+<br/>
+Set a local storage item for the site of the open page
+<br/><br/>
+
+```gherkin
+Given the local storage item "theme" has the value "dark"
+```
+
+</details>
+
+<details>
+  <summary><code>@Given the local storage item :name does not exist</code></summary>
+
+<br/>
+Remove a local storage item from the site of the open page
+<br/><br/>
+
+```gherkin
+Given the local storage item "theme" does not exist
+```
+
+</details>
+
+<details>
+  <summary><code>@Given the session storage item :name has the value :value</code></summary>
+
+<br/>
+Set a session storage item for the site of the open page
+<br/><br/>
+
+```gherkin
+Given the session storage item "draft" has the value "Hello"
+```
+
+</details>
+
+<details>
+  <summary><code>@Given the session storage item :name does not exist</code></summary>
+
+<br/>
+Remove a session storage item from the site of the open page
+<br/><br/>
+
+```gherkin
+Given the session storage item "draft" does not exist
+```
+
+</details>
+
+<details>
+  <summary><code>@Then the local storage item :name should exist</code></summary>
+
+<br/>
+Assert that a local storage item exists
+<br/><br/>
+
+```gherkin
+Then the local storage item "theme" should exist
+```
+
+</details>
+
+<details>
+  <summary><code>@Then the local storage item :name should not exist</code></summary>
+
+<br/>
+Assert that a local storage item does not exist
+<br/><br/>
+
+```gherkin
+Then the local storage item "theme" should not exist
+```
+
+</details>
+
+<details>
+  <summary><code>@Then the local storage item :name should have the value :value</code></summary>
+
+<br/>
+Assert that a local storage item has a value
+<br/><br/>
+
+```gherkin
+Then the local storage item "theme" should have the value "dark"
+```
+
+</details>
+
+<details>
+  <summary><code>@Then the session storage item :name should exist</code></summary>
+
+<br/>
+Assert that a session storage item exists
+<br/><br/>
+
+```gherkin
+Then the session storage item "draft" should exist
+```
+
+</details>
+
+<details>
+  <summary><code>@Then the session storage item :name should not exist</code></summary>
+
+<br/>
+Assert that a session storage item does not exist
+<br/><br/>
+
+```gherkin
+Then the session storage item "draft" should not exist
+```
+
+</details>
+
+<details>
+  <summary><code>@Then the session storage item :name should have the value :value</code></summary>
+
+<br/>
+Assert that a session storage item has a value
+<br/><br/>
+
+```gherkin
+Then the session storage item "draft" should have the value "Hello"
 ```
 
 </details>

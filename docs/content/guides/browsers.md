@@ -32,19 +32,34 @@ A step never names a browser. It requests a capability, such as running JavaScri
 | --- | --- | --- | --- |
 | Run the page's JavaScript | No | Yes | Yes |
 | Press keys | No | Yes | Yes |
-| Read cookies | Yes | Yes | Yes |
+| Read, set and delete cookies | Yes | Yes | Yes |
 | Set request headers | Yes | No | Yes |
 | Lend its HTTP client to a step | Yes | No | No |
 
 These steps and hooks need each capability:
 
-- Running the page's JavaScript: the AJAX waits, iframes, modals, browser dialogs, drag-and-drop uploads, the image check and some form widgets.
+- Running the page's JavaScript: the AJAX waits, [Browser storage](../web-steps/storage.md), iframes, modals, browser dialogs, drag-and-drop uploads, the image check and some form widgets.
 - Pressing keys: the [Keyboard](../web-steps/keyboard.md) steps.
-- Reading cookies: the [Cookies](../web-steps/cookie.md) steps, and the detached [HTTP client](http-clients.md), which sends the visitor's cookies.
+- Reading, setting and deleting cookies: the [Cookies](../web-steps/cookie.md) steps, and the detached [HTTP client](http-clients.md), which sends the visitor's cookies.
 - Setting request headers: the `X-Config-No-Override` header that [Config overrides](../drupal-steps/config-override.md) sends.
 - Lending its HTTP client to a step: `httpPageClient()`, for a step of your own whose response becomes the page. The [REST APIs](../web-steps/rest.md) steps send through a session of their own, so they run under every browser driver.
 
 A step that needs a capability the session's browser lacks fails with an `UnsupportedDriverActionException` naming the capability. Some steps ask Mink directly for something only a real browser has, such as resizing the window for [Responsive layouts](../web-steps/responsive.md). Under BrowserKit, Mink throws the same exception for those steps.
+
+The [Cookies](../web-steps/cookie.md) steps also assert the security attributes of a cookie. Each browser driver reports them as follows:
+
+| Attribute | BrowserKit | Selenium2 | Chrome |
+| --- | --- | --- | --- |
+| `Secure` | Yes over HTTPS, limited over HTTP | Yes | Yes |
+| `HttpOnly` | Yes | Yes | Yes |
+| `SameSite` | Yes | `Strict` only | Yes |
+
+2 of these are limited:
+
+- Over HTTP, BrowserKit reports `Secure` only for a cookie that the last response set.
+- Selenium2 reports `SameSite` only when it's `Strict`. For a cookie without the attribute, the browser returns its default, such as `Lax`.
+
+When the browser driver can't report an attribute, the step fails with an `UnsupportedDriverActionException`. Assert `Lax` and `None` under BrowserKit or Chrome.
 
 A few hooks and steps carry on when the browser lacks a capability, skipping or replacing the part that needs it:
 

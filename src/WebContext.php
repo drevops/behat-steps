@@ -36,6 +36,7 @@ use DrevOps\BehatSteps\Steps\Web\RegionTrait;
 use DrevOps\BehatSteps\Steps\Web\ResponseTrait;
 use DrevOps\BehatSteps\Steps\Web\ResponsiveTrait;
 use DrevOps\BehatSteps\Steps\Web\RestTrait;
+use DrevOps\BehatSteps\Steps\Web\StorageTrait;
 use DrevOps\BehatSteps\Steps\Web\TableTrait;
 use DrevOps\BehatSteps\Steps\Web\WaitTrait;
 use DrevOps\BehatSteps\Steps\Web\XmlTrait;
@@ -89,6 +90,7 @@ class WebContext extends WebRawContext {
   use ResponseTrait;
   use ResponsiveTrait;
   use RestTrait;
+  use StorageTrait;
   use TableTrait;
   use WaitTrait;
   use XmlTrait;

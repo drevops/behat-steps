@@ -1,8 +1,8 @@
 ---
 title: "Cookies - Web steps"
 sidebar_label: "Cookies"
-sidebar_position: 4
-description: "Verify and inspect browser cookies."
+sidebar_position: 5
+description: "Set, remove and assert browser cookies."
 custom_edit_url: null
 ---
 
@@ -10,12 +10,56 @@ custom_edit_url: null
 
 `DrevOps\BehatSteps\Steps\Web\CookieTrait` - [Source](../../../src/Steps/Web/CookieTrait.php), [Example](../../../tests/behat/features/cookie.feature), [Helpers](../../../HELPERS.md#cookietrait)
 
->  Verify and inspect browser cookies.
+>  Set, remove and assert browser cookies.
+>  - Set or remove a cookie, such as a dismissed banner or a chosen region.
 >  - Assert cookie existence and values with exact or partial matching.
->  - Read cookies through whichever browser driver provides the cookie
->  capability.
+>  - Assert the `Secure`, `HttpOnly` and `SameSite` attributes of a cookie.
+>  - Remove every cookie a step set after the scenario.
+>  
+>  A cookie belongs to a site, so visit a page of the site before a step that
+>  sets or removes one. The site receives the cookie from the next page load.
+>  <br/><br/>
+>  The Chrome browser driver reports all 3 attributes. Over HTTP, BrowserKit
+>  reports `Secure` only for a cookie that the last response set. Selenium2
+>  reports `SameSite` only when it is `Strict`, because a browser returns its
+>  default for a cookie without the attribute. A step that needs an attribute
+>  the driver cannot report fails as unsupported.
+>  <br/><br/>
+>  Skip processing with tag: `@behat-steps-skip:CookieTrait`.
+
+## Options
+
+| Option | Type | Default | Tag | Description |
+| --- | --- | --- | --- | --- |
+| `cookie.enabled` | boolean | `TRUE` | `@behat-steps-skip:CookieTrait` | If `TRUE`, removes the cookies a scenario set after it ends. If `FALSE`, only the reset of the browser session between scenarios removes cookies. |
 
 ## Steps
+
+<details>
+  <summary><code>@Given the cookie :name has the value :value</code></summary>
+
+<br/>
+Set a cookie for the site of the open page
+<br/><br/>
+
+```gherkin
+Given the cookie "region" has the value "vic"
+```
+
+</details>
+
+<details>
+  <summary><code>@Given the cookie :name does not exist</code></summary>
+
+<br/>
+Remove a cookie from the site of the open page
+<br/><br/>
+
+```gherkin
+Given the cookie "region" does not exist
+```
+
+</details>
 
 <details>
   <summary><code>@Then the cookie :name should exist</code></summary>
@@ -169,6 +213,45 @@ Assert that a cookie with a partial name and partial value does not exist
 
 ```gherkin
 Then a cookie with a name containing "user" and a value containing "guest" should not exist
+```
+
+</details>
+
+<details>
+  <summary><code>@Then the cookie :name should have the flag :flag</code></summary>
+
+<br/>
+Assert that a cookie has a security flag
+<br/><br/>
+
+```gherkin
+Then the cookie "SESSabc" should have the flag "HttpOnly"
+```
+
+</details>
+
+<details>
+  <summary><code>@Then the cookie :name should not have the flag :flag</code></summary>
+
+<br/>
+Assert that a cookie does not have a security flag
+<br/><br/>
+
+```gherkin
+Then the cookie "XSRF-TOKEN" should not have the flag "HttpOnly"
+```
+
+</details>
+
+<details>
+  <summary><code>@Then the cookie :name should have the attribute :attribute with the value :value</code></summary>
+
+<br/>
+Assert that a cookie has a security attribute with a value
+<br/><br/>
+
+```gherkin
+Then the cookie "SESSabc" should have the attribute "SameSite" with the value "Lax"
 ```
 
 </details>

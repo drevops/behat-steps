@@ -88,6 +88,68 @@ class ChromeAdapter extends BrowserAdapterBase implements ClockCapabilityInterfa
   /**
    * {@inheritdoc}
    */
+  public function cookieSet(string $name, string $value): void {
+    $result = $this->devToolsSend('Network.setCookie', [
+      'name' => $name,
+      'value' => $value,
+      'url' => $this->driver->getCurrentUrl(),
+      'path' => '/',
+    ]);
+
+    if (($result['success'] ?? TRUE) === FALSE) {
+      throw new \RuntimeException(sprintf('The browser rejected the cookie "%s".', $name));
+    }
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function cookieDelete(string $name): void {
+    foreach ($this->cookieLoadVisible() as $cookie) {
+      if ($cookie['name'] === $name) {
+        // A URL matches only the cookies of its exact host, so a cookie of a
+        // parent domain is named by its own domain and path.
+        $this->devToolsSend('Network.deleteCookies', [
+          'name' => $name,
+          'domain' => $cookie['domain'],
+          'path' => $cookie['path'],
+        ]);
+      }
+    }
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function cookieFindAttributes(string $name): ?array {
+    foreach ($this->cookieLoadVisible() as $cookie) {
+      if ($cookie['name'] === $name) {
+        return [
+          'Secure' => (bool) $cookie['secure'],
+          'HttpOnly' => (bool) $cookie['httpOnly'],
+          // The protocol leaves the key out for a cookie without a value.
+          'SameSite' => (string) ($cookie['sameSite'] ?? ''),
+        ];
+      }
+    }
+
+    return NULL;
+  }
+
+  /**
+   * Loads the cookies the open page can see.
+   *
+   * @return array<int, array<string, mixed>>
+   *   The cookies, as the protocol describes them.
+   */
+  protected function cookieLoadVisible(): array {
+    // Without a URL, the protocol adds the cookies of every iframe.
+    return $this->devToolsSend('Network.getCookies', ['urls' => [$this->driver->getCurrentUrl()]])['cookies'] ?? [];
+  }
+
+  /**
+   * {@inheritdoc}
+   */
   public function keyboardTriggerKey(string $xpath, string $key): void {
     if (isset(self::KEYCODES[$key])) {
       $this->driver->keyDown($xpath, self::KEYCODES[$key]);

@@ -97,5 +97,14 @@ GitHub Actions tests every pull request and publishes the documentation site. Pa
   - I12 Docker Compose lists both ports under `expose` only, so neither is published on the host. Enforced: `docker-compose.yml` `cli`.
 - sinks: the recorded requests and queued responses of the running scenario, and the fixture files
 
+### S7 Browser state
+- paths: `src/Steps/Web/CookieTrait.php`, `src/Steps/Web/StorageTrait.php`, `src/Steps/Helper/Web/OriginTrait.php`, `src/Extension/Browser/Adapter/**`
+- reached by: P1, P3
+- input: the current URL after redirects, cookie attributes, `Set-Cookie` headers and storage values. The teardown of the cookie and storage steps can visit `<origin>/robots.txt` on each origin where a scenario set state.
+- invariants:
+  - I16 The name and value of a storage item enter the evaluated script only through `json_encode()`, and the storage area is `local` or `session`. Enforced: `src/Steps/Web/StorageTrait.php` `storageSet`, `storageCall`, `storageGetExpression`.
+  - I17 An origin holds no credentials of the URL it was read from. Enforced: `src/Steps/Helper/Web/OriginTrait.php` `originFind`.
+- sinks: the browser's cookie jar and storage, page script evaluation, failure messages
+
 ## Global invariants
 - G1 A log entry from the site under test never becomes an object. Enforced: `src/Backend/Drupal/Core/Core.php`, the `unserialize()` call.

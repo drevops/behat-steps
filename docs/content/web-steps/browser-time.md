@@ -1,7 +1,7 @@
 ---
 title: "Browser time - Web steps"
 sidebar_label: "Browser time"
-sidebar_position: 3
+sidebar_position: 4
 description: "Set the time and the timezone a page's JavaScript reads in the browser."
 custom_edit_url: null
 ---
