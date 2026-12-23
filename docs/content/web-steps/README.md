@@ -48,7 +48,7 @@ You can find a step in 3 ways:
 | [Form fields](field.md) | `FieldTrait` | Manipulate form fields and verify widget functionality. |
 | [Iframes](iframe.md) | `IframeTrait` | Switch between iframes and the root document. |
 | [JavaScript errors](javascript.md) | `JavascriptTrait` | Automatically detect JavaScript errors during test execution. |
-| [JSON responses](json.md) | `JsonTrait` | Assert JSON responses with path and schema checks. |
+| [JSON responses](json.md) | `JsonTrait` | Assert JSON responses with path, document and schema checks. |
 | [Keyboard](keyboard.md) | `KeyboardTrait` | Simulate keyboard interactions in the browser. |
 | [Links](link.md) | `LinkTrait` | Verify link elements with attribute and content assertions. |
 | [Mapped values](mapping.md) | `MappingTrait` | Replace `{{ Key }}` tokens in step arguments and table cells. |

@@ -475,6 +475,297 @@ Feature: Check that JsonTrait works
       The count must be an integer, but "three" was given.
       """
 
+  @phpserver @json-document
+  Scenario: Assert "Then the response JSON should be:" works
+    When I send a REST "GET" request to "http://cli:8888/json_valid.json"
+    Then the response JSON should be:
+      """
+      {
+        "email": "@pattern:/^[^@]+@example\\.com$/@",
+        "name": "John Doe",
+        "age": "@integer@",
+        "active": "@boolean@",
+        "disabled": false,
+        "nickname": null,
+        "price": "@number@",
+        "user": "@object@",
+        "items": [1, 2, 3],
+        "books": [
+          {"id": "@any@", "title": "The Great Adventure"},
+          {"id": 456, "title": "@string@"}
+        ]
+      }
+      """
+
+  @test-trait:JsonTrait,RestTrait @json-document
+  Scenario Outline: Assert that negative assertion for "Then the response JSON should be:" fails with an error naming each path
+    Given some behat configuration
+    And scenario steps:
+      """
+      Given the response JSON is the following:
+        '''
+        {"id": 5, "name": "John", "roles": ["editor"]}
+        '''
+      Then the response JSON should be:
+        '''
+        {"id": "5", "name": "Jane", "roles": ["editor", "admin"]}
+        '''
+      """
+    When I run "behat --no-colors"
+    Then it should fail with an error:
+      """
+      <message>
+      """
+
+    Examples:
+      | message                                                |
+      | The response JSON differs from the expected JSON:      |
+      | "$.id": expected "5", but got 5.                       |
+      | "$.name": expected "Jane", but got "John".             |
+      | "$.roles[1]": expected "admin", but it is missing.     |
+
+  @test-trait:JsonTrait,RestTrait @json-document
+  Scenario Outline: Assert that the steps that compare JSON fail with an exception for an invalid expected document
+    Given some behat configuration
+    And scenario steps:
+      """
+      Given the response JSON is the following:
+        '''
+        {"name": "John"}
+        '''
+      Then the response JSON should not be:
+        '''
+        <json>
+        '''
+      """
+    When I run "behat --no-colors"
+    Then it should fail with an exception:
+      """
+      <message>
+      """
+
+    Examples:
+      | json                     | message                                            |
+      | {broken json             | The expected JSON is not valid JSON: Syntax error. |
+      | {"name": "@strng@"}      | The JSON placeholder "@strng@" is unknown.         |
+      | {"name": "@pattern:ab@"} | The regular expression "ab" is invalid.            |
+
+  @test-trait:JsonTrait,RestTrait @json-document
+  Scenario: Assert that "Then the response JSON should be:" fails with an error for an invalid response body
+    Given some behat configuration
+    And scenario steps:
+      """
+      Given the response JSON is the following:
+        '''
+        {broken json
+        '''
+      Then the response JSON should be:
+        '''
+        {}
+        '''
+      """
+    When I run "behat --no-colors"
+    Then it should fail with an error:
+      """
+      The response is not valid JSON
+      """
+
+  @phpserver @json-document
+  Scenario: Assert "Then the response JSON should not be:" works
+    When I send a REST "GET" request to "http://cli:8888/json_valid.json"
+    Then the response JSON should not be:
+      """
+      {"name": "John Doe"}
+      """
+
+  @test-trait:JsonTrait,RestTrait @json-document
+  Scenario: Assert that negative assertion for "Then the response JSON should not be:" fails with an error
+    Given some behat configuration
+    And scenario steps:
+      """
+      Given the response JSON is the following:
+        '''
+        {"name": "John"}
+        '''
+      Then the response JSON should not be:
+        '''
+        {"name": "@string@"}
+        '''
+      """
+    When I run "behat --no-colors"
+    Then it should fail with an error:
+      """
+      The response JSON equals the given JSON, but it should not.
+      """
+
+  @phpserver @json-document
+  Scenario: Assert "Then the response JSON should contain:" works
+    When I send a REST "GET" request to "http://cli:8888/json_valid.json"
+    Then the response JSON should contain:
+      """
+      {"name": "John Doe", "items": [3, 1], "books": [{"title": "Learning JSON"}]}
+      """
+
+  @test-trait:JsonTrait,RestTrait @json-document
+  Scenario: Assert that negative assertion for "Then the response JSON should contain:" fails with an error
+    Given some behat configuration
+    And scenario steps:
+      """
+      Given the response JSON is the following:
+        '''
+        {"items": [{"sku": "B-2"}]}
+        '''
+      Then the response JSON should contain:
+        '''
+        {"items": [{"sku": "A-1"}]}
+        '''
+      """
+    When I run "behat --no-colors"
+    Then it should fail with an error:
+      """
+      "$.items": expected an item matching {"sku":"A-1"}, but got [{"sku":"B-2"}].
+      """
+
+  @phpserver @json-document
+  Scenario: Assert "Then the response JSON should not contain:" works
+    When I send a REST "GET" request to "http://cli:8888/json_valid.json"
+    Then the response JSON should not contain:
+      """
+      {"user": {"roles": ["owner"]}}
+      """
+
+  @test-trait:JsonTrait,RestTrait @json-document
+  Scenario: Assert that negative assertion for "Then the response JSON should not contain:" fails with an error
+    Given some behat configuration
+    And scenario steps:
+      """
+      Given the response JSON is the following:
+        '''
+        {"name": "John", "roles": ["editor", "admin"]}
+        '''
+      Then the response JSON should not contain:
+        '''
+        {"roles": ["admin"]}
+        '''
+      """
+    When I run "behat --no-colors"
+    Then it should fail with an error:
+      """
+      The response JSON contains the given JSON, but it should not.
+      """
+
+  @phpserver @json-document
+  Scenario: Assert "Then the JSON path :path should be the following JSON:" works
+    When I send a REST "GET" request to "http://cli:8888/json_valid.json"
+    Then the JSON path "$.user" should be the following JSON:
+      """
+      {"roles": ["admin", "editor"]}
+      """
+
+  @test-trait:JsonTrait,RestTrait @json-document
+  Scenario: Assert that negative assertion for "Then the JSON path :path should be the following JSON:" fails with an error
+    Given some behat configuration
+    And scenario steps:
+      """
+      Given the response JSON is the following:
+        '''
+        {"user": {"name": "John"}}
+        '''
+      Then the JSON path "$.user" should be the following JSON:
+        '''
+        {"name": "Jane"}
+        '''
+      """
+    When I run "behat --no-colors"
+    Then it should fail with an error:
+      """
+      "$.user.name": expected "Jane", but got "John".
+      """
+
+  @phpserver @json-document
+  Scenario: Assert "Then the JSON path :path should not be the following JSON:" works
+    When I send a REST "GET" request to "http://cli:8888/json_valid.json"
+    Then the JSON path "$.user.roles" should not be the following JSON:
+      """
+      ["editor", "admin"]
+      """
+
+  @test-trait:JsonTrait,RestTrait @json-document
+  Scenario: Assert that negative assertion for "Then the JSON path :path should not be the following JSON:" fails with an error
+    Given some behat configuration
+    And scenario steps:
+      """
+      Given the response JSON is the following:
+        '''
+        {"user": {"name": "John"}}
+        '''
+      Then the JSON path "$.user" should not be the following JSON:
+        '''
+        {"name": "John"}
+        '''
+      """
+    When I run "behat --no-colors"
+    Then it should fail with an error:
+      """
+      The JSON path "$.user" equals the given JSON, but it should not.
+      """
+
+  @phpserver @json-document
+  Scenario: Assert "Then the JSON path :path should contain the following JSON:" works
+    When I send a REST "GET" request to "http://cli:8888/json_valid.json"
+    Then the JSON path "$.books" should contain the following JSON:
+      """
+      [{"title": "Learning JSON"}]
+      """
+
+  @test-trait:JsonTrait,RestTrait @json-document
+  Scenario: Assert that negative assertion for "Then the JSON path :path should contain the following JSON:" fails with an error
+    Given some behat configuration
+    And scenario steps:
+      """
+      Given the response JSON is the following:
+        '''
+        {"tags": ["a", "b"]}
+        '''
+      Then the JSON path "$.tags" should contain the following JSON:
+        '''
+        ["a", "a"]
+        '''
+      """
+    When I run "behat --no-colors"
+    Then it should fail with an error:
+      """
+      "$.tags": expected another item matching "a", but got ["a","b"].
+      """
+
+  @phpserver @json-document
+  Scenario: Assert "Then the JSON path :path should not contain the following JSON:" works
+    When I send a REST "GET" request to "http://cli:8888/json_valid.json"
+    Then the JSON path "$.books" should not contain the following JSON:
+      """
+      [{"id": "456"}]
+      """
+
+  @test-trait:JsonTrait,RestTrait @json-document
+  Scenario: Assert that negative assertion for "Then the JSON path :path should not contain the following JSON:" fails with an error
+    Given some behat configuration
+    And scenario steps:
+      """
+      Given the response JSON is the following:
+        '''
+        {"items": [{"sku": "A-1", "price": 5}]}
+        '''
+      Then the JSON path "$.items" should not contain the following JSON:
+        '''
+        [{"sku": "A-1"}]
+        '''
+      """
+    When I run "behat --no-colors"
+    Then it should fail with an error:
+      """
+      The JSON path "$.items" contains the given JSON, but it should not.
+      """
+
   @phpserver
   Scenario: Assert "Then the response should match the following JSON schema:" works
     When I send a REST "GET" request to "http://cli:8888/json_valid.json"

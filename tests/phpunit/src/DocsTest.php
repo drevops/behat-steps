@@ -2651,6 +2651,13 @@ EOD,
         ' $p3c!al r3pl@cement ',
         'Content with START' . PHP_EOL . ' $p3c!al r3pl@cement ' . PHP_EOL . 'END here',
       ],
+      'replacement with backslashes and group references' => [
+        'Content with START old END here',
+        'START',
+        'END',
+        '/^\\\\d+$/ $0 \\0',
+        'Content with START' . PHP_EOL . '/^\\\\d+$/ $0 \\0' . PHP_EOL . 'END here',
+      ],
       'start and end with regex characters' => [
         'Content with [START] regex.chars* [END] here',
         '[START]',
