@@ -6,6 +6,7 @@ namespace DrevOps\BehatSteps\Steps\Web;
 
 use Behat\Behat\Hook\Scope\BeforeScenarioScope;
 use Behat\Gherkin\Node\PyStringNode;
+use Behat\Gherkin\Node\TableNode;
 use Behat\Hook\BeforeScenario;
 use Behat\Mink\Driver\BrowserKitDriver;
 use Behat\Mink\Exception\ExpectationException;
@@ -20,6 +21,8 @@ use DrevOps\BehatSteps\Steps\Helper\Web\RequestHeadersTrait;
 use DrevOps\BehatSteps\Steps\Helper\Web\RestResponseTrait;
 use DrevOps\BehatSteps\Steps\Helper\Web\StringTrait;
 use Symfony\Component\BrowserKit\AbstractBrowser;
+use Symfony\Component\Mime\Part\DataPart;
+use Symfony\Component\Mime\Part\Multipart\FormDataPart;
 
 /**
  * Test REST APIs with lightweight steps.
@@ -28,7 +31,8 @@ use Symfony\Component\BrowserKit\AbstractBrowser;
  *   in the last response.
  * - Send requests with any HTTP method (GET, POST, PUT, PATCH, DELETE), with
  *   a body written inline or read from a fixture file.
- * - Assert response status codes, headers and body content.
+ * - Send form fields, multipart fields with files, and query parameters.
+ * - Assert the response status code, headers, body content and time.
  *
  * Requests go through the `rest` Mink session, apart from the browser's: they
  * carry no browser cookies, and the browser keeps its page. The JSON and XML
@@ -52,11 +56,29 @@ trait RestTrait {
   use StringTrait;
 
   /**
+   * The first digit of the status codes in each group.
+   *
+   * @var array<string, int>
+   */
+  protected const array REST_STATUS_GROUPS = [
+    'informational' => 1,
+    'success' => 2,
+    'redirection' => 3,
+    'client error' => 4,
+    'server error' => 5,
+  ];
+
+  /**
    * The headers the REST steps set, sent with REST requests only.
    *
    * @var array<string, string>
    */
   protected array $restHeaders = [];
+
+  /**
+   * The seconds the last REST response took, or NULL when none has arrived.
+   */
+  protected ?float $restResponseTime = NULL;
 
   /**
    * Reset REST headers before each scenario.
@@ -165,6 +187,67 @@ trait RestTrait {
   }
 
   /**
+   * Send a REST request to a URL with URL-encoded form fields.
+   *
+   * Each row holds a field name and its value. A bracketed name such as
+   * `address[zip]` builds a nested value, and a name ending in `[]` can repeat.
+   * The request's `Content-Type` replaces one a REST header step set.
+   *
+   * @code
+   * When I send a REST "POST" request to "/api/profile" with the following form fields:
+   *   | name         | Jane |
+   *   | address[zip] | 3000 |
+   * @endcode
+   *
+   * @actor:person
+   */
+  #[When('I send a REST :method request to :url with the following form fields:')]
+  public function restSendRequestWithFormFields(string $method, string $url, TableNode $fields): void {
+    $this->restSendFormFields($method, $url, $this->restParseFields($fields));
+  }
+
+  /**
+   * Send a REST request to a URL with multipart fields, files included.
+   *
+   * Each row holds a field name and its value, named as form fields are. A
+   * value starting with `@` sends the fixture file at that path, relative to
+   * the Mink `files_path` parameter. Start the value with `@@` to send text
+   * starting with `@`: `@@jane` sends `@jane`.
+   *
+   * @code
+   * When I send a REST "POST" request to "/api/documents" with the following multipart fields:
+   *   | title  | Report      |
+   *   | author | @@jane      |
+   *   | file   | @report.pdf |
+   * @endcode
+   *
+   * @actor:person
+   */
+  #[When('I send a REST :method request to :url with the following multipart fields:')]
+  public function restSendRequestWithMultipartFields(string $method, string $url, TableNode $fields): void {
+    $this->restSendMultipartFields($method, $url, $this->restParseFields($fields));
+  }
+
+  /**
+   * Send a REST request to a URL with query parameters.
+   *
+   * Each row holds a parameter name and its value, named as form fields are.
+   * The parameters follow any the URL already has.
+   *
+   * @code
+   * When I send a REST "GET" request to "/api/items" with the following query parameters:
+   *   | page         | 2    |
+   *   | filter[type] | book |
+   * @endcode
+   *
+   * @actor:person
+   */
+  #[When('I send a REST :method request to :url with the following query parameters:')]
+  public function restSendRequestWithQueryParameters(string $method, string $url, TableNode $parameters): void {
+    $this->restSend($method, $this->restBuildUrl($url, $this->restParseFields($parameters)));
+  }
+
+  /**
    * Print the last REST response.
    *
    * @code
@@ -195,7 +278,73 @@ trait RestTrait {
     $actual = $this->restResponseGetStatusCode();
 
     if ($actual !== $code) {
-      throw new ExpectationException(sprintf('Expected the REST response status code to be %d, but got %d.', $code, $actual), $this->httpRestSession()->getDriver());
+      throw new ExpectationException(sprintf('Expected the REST response status code to be %d, but got %d. %s', $code, $actual, $this->restResponseFormatBody()), $this->httpRestSession()->getDriver());
+    }
+  }
+
+  /**
+   * Assert the REST response status code is in a group.
+   *
+   * The groups are "informational" (1xx), "success" (2xx), "redirection"
+   * (3xx), "client error" (4xx) and "server error" (5xx).
+   *
+   * @code
+   * Then the REST response status code should be in the group "success"
+   * Then the REST response status code should be in the group "client error"
+   * @endcode
+   *
+   * @actor:system
+   */
+  #[Then('the REST response status code should be in the group :group')]
+  public function restAssertResponseStatusCodeInGroup(string $group): void {
+    if (!isset(static::REST_STATUS_GROUPS[$group])) {
+      throw new \RuntimeException(sprintf('The status code group must be one of "%s", but "%s" was given.', implode('", "', array_keys(static::REST_STATUS_GROUPS)), $group));
+    }
+
+    $actual = $this->restResponseGetStatusCode();
+
+    if (intdiv($actual, 100) !== static::REST_STATUS_GROUPS[$group]) {
+      throw new ExpectationException(sprintf('Expected the REST response status code to be in the group "%s", but got %d. %s', $group, $actual, $this->restResponseFormatBody()), $this->httpRestSession()->getDriver());
+    }
+  }
+
+  /**
+   * Assert the REST response arrived in less than a number of seconds.
+   *
+   * The time covers the whole request, any redirects it followed included.
+   *
+   * @code
+   * Then the REST response should arrive in less than 2 seconds
+   * @endcode
+   *
+   * @actor:system
+   */
+  #[Then('the REST response should arrive in less than :seconds second(s)')]
+  public function restAssertResponseTimeLessThan(string $seconds): void {
+    $limit = $this->stringParseNumber($seconds, 'response time', 0);
+
+    $actual = $this->restGetResponseTime();
+
+    if ($actual >= $limit) {
+      throw new ExpectationException(sprintf('Expected the REST response to arrive in less than %s seconds, but it took %.3f seconds.', $seconds, $actual), $this->httpRestSession()->getDriver());
+    }
+  }
+
+  /**
+   * Assert the REST response has an empty body.
+   *
+   * A body of only whitespace counts as empty.
+   *
+   * @code
+   * Then the REST response should be empty
+   * @endcode
+   *
+   * @actor:system
+   */
+  #[Then('the REST response should be empty')]
+  public function restAssertResponseEmpty(): void {
+    if ($this->restResponseGetContent() !== '') {
+      throw new ExpectationException(sprintf('The REST response is not empty, but it should be. %s', $this->restResponseFormatBody()), $this->httpRestSession()->getDriver());
     }
   }
 
@@ -246,6 +395,30 @@ trait RestTrait {
   public function restAssertResponseHeaderNotExists(string $name): void {
     if ($this->restResponseFindHeader($name) !== NULL) {
       throw new ExpectationException(sprintf('The REST response contains the header "%s", but it should not.', $name), $this->httpRestSession()->getDriver());
+    }
+  }
+
+  /**
+   * Assert a header of the REST response has an exact value.
+   *
+   * The comparison is case-sensitive.
+   *
+   * @code
+   * Then the REST response header "Content-Type" should be "application/json"
+   * @endcode
+   *
+   * @actor:system
+   */
+  #[Then('the REST response header :name should be :value')]
+  public function restAssertResponseHeaderEquals(string $name, string $value): void {
+    $actual = $this->restResponseFindHeader($name);
+
+    if ($actual === NULL) {
+      throw new ExpectationException(sprintf('The REST response does not contain the header "%s".', $name), $this->httpRestSession()->getDriver());
+    }
+
+    if ($actual !== $value) {
+      throw new ExpectationException(sprintf('The REST response header "%s" is "%s", but it should be "%s".', $name, $actual, $value), $this->httpRestSession()->getDriver());
     }
   }
 
@@ -328,7 +501,180 @@ trait RestTrait {
    *   The request body, or NULL to send none.
    */
   public function restSend(string $method, string $url, ?string $body = NULL): void {
-    $this->restGetBrowser()->request(strtoupper($method), $this->restResolveUrl($url), [], [], $this->restCreateServerArray(), $body);
+    $this->restSendContent($method, $url, $body);
+  }
+
+  /**
+   * Send a REST request with URL-encoded form fields.
+   *
+   * @param string $method
+   *   The HTTP method, in any case.
+   * @param string $url
+   *   The URL, relative to the Mink base URL or absolute.
+   * @param array<int, array{string, string}> $fields
+   *   The name and the value of each field.
+   */
+  public function restSendFormFields(string $method, string $url, array $fields): void {
+    $this->restSendContent($method, $url, $this->restEncodeFields($fields), 'application/x-www-form-urlencoded');
+  }
+
+  /**
+   * Send a REST request with multipart fields.
+   *
+   * @param string $method
+   *   The HTTP method, in any case.
+   * @param string $url
+   *   The URL, relative to the Mink base URL or absolute.
+   * @param array<int, array{string, string}> $fields
+   *   The name and the value of each field. A value starting with `@` names a
+   *   fixture file, and one starting with `@@` is text starting with `@`.
+   *
+   * @throws \RuntimeException
+   *   When a fixture file cannot be resolved, as for fixtureDirectoryGetFile().
+   */
+  public function restSendMultipartFields(string $method, string $url, array $fields): void {
+    $parts = [];
+
+    // FormDataPart takes a repeated name only as a list of 1-item arrays.
+    foreach ($fields as [$name, $value]) {
+      $parts[] = [$name => $this->restCreatePartValue($value)];
+    }
+
+    $form = new FormDataPart($parts);
+
+    $this->restSendContent($method, $url, $form->bodyToString(), $form->getPreparedHeaders()->get('Content-Type')?->getBodyAsString());
+  }
+
+  /**
+   * Build a URL with query parameters added to it.
+   *
+   * @param string $url
+   *   The URL, which can already have a query and a fragment.
+   * @param array<int, array{string, string}> $parameters
+   *   The name and the value of each parameter.
+   *
+   * @return string
+   *   The URL, its own parameters first.
+   */
+  public function restBuildUrl(string $url, array $parameters): string {
+    if ($parameters === []) {
+      return $url;
+    }
+
+    [$base, $fragment] = explode('#', $url, 2) + [1 => NULL];
+    $separator = '?';
+
+    if (str_contains($base, '?')) {
+      $separator = str_ends_with($base, '?') || str_ends_with($base, '&') ? '' : '&';
+    }
+
+    return $base . $separator . $this->restEncodeFields($parameters) . ($fragment === NULL ? '' : '#' . $fragment);
+  }
+
+  /**
+   * Parse a table of names and values into fields.
+   *
+   * @param \Behat\Gherkin\Node\TableNode $table
+   *   The table, with a name and a value in each row and no header row.
+   *
+   * @return array<int, array{string, string}>
+   *   The name and the value of each row, repeated names included.
+   *
+   * @throws \RuntimeException
+   *   When the table does not have 2 columns, or a name is empty.
+   */
+  public function restParseFields(TableNode $table): array {
+    $fields = [];
+
+    foreach ($table->getRows() as $row) {
+      if (count($row) !== 2) {
+        throw new \RuntimeException(sprintf('The table must have 2 columns, a name and a value, but it has %d.', count($row)));
+      }
+
+      if ($row[0] === '') {
+        throw new \RuntimeException(sprintf('The name of the value "%s" in the table cannot be empty.', $row[1]));
+      }
+
+      $fields[] = [$row[0], $row[1]];
+    }
+
+    return $fields;
+  }
+
+  /**
+   * Get the time the last REST response took to arrive.
+   *
+   * @return float
+   *   The time in seconds, redirects included.
+   *
+   * @throws \RuntimeException
+   *   When no REST response has arrived in the scenario.
+   */
+  public function restGetResponseTime(): float {
+    return $this->restResponseTime ?? throw $this->restResponseCreateMissingException();
+  }
+
+  /**
+   * Sends a REST request and records the time its response took.
+   *
+   * @param string $method
+   *   The HTTP method, in any case.
+   * @param string $url
+   *   The URL, relative to the Mink base URL or absolute.
+   * @param string|null $body
+   *   The request body, or NULL to send none.
+   * @param string|null $content_type
+   *   The content type of the body, which replaces one a header step set, or
+   *   NULL to keep the header as it is.
+   */
+  protected function restSendContent(string $method, string $url, ?string $body, ?string $content_type = NULL): void {
+    $browser = $this->restGetBrowser();
+    $server = $this->restCreateServerArray();
+
+    if ($content_type !== NULL) {
+      $server['CONTENT_TYPE'] = $content_type;
+    }
+
+    $this->restResponseTime = NULL;
+    $started = microtime(TRUE);
+
+    $browser->request(strtoupper($method), $this->restResolveUrl($url), [], [], $server, $body);
+
+    $this->restResponseTime = microtime(TRUE) - $started;
+  }
+
+  /**
+   * URL-encodes fields, keeping their order and repeated names.
+   *
+   * @param array<int, array{string, string}> $fields
+   *   The name and the value of each field.
+   */
+  protected function restEncodeFields(array $fields): string {
+    $pairs = [];
+
+    foreach ($fields as [$name, $value]) {
+      $pairs[] = urlencode($name) . '=' . urlencode($value);
+    }
+
+    return implode('&', $pairs);
+  }
+
+  /**
+   * Creates the value of a multipart field: text, or the file it names.
+   *
+   * @param string $value
+   *   The value, as restSendMultipartFields() takes it.
+   */
+  protected function restCreatePartValue(string $value): string|DataPart {
+    if (!str_starts_with($value, '@')) {
+      return $value;
+    }
+
+    if (str_starts_with($value, '@@')) {
+      return substr($value, 1);
+    }
+
+    return DataPart::fromPath($this->fixtureDirectoryGetFile(substr($value, 1)));
   }
 
   /**

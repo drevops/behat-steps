@@ -29,7 +29,7 @@ When no step says what a scenario needs, an AI coding agent can write a step of 
 | [RandomTrait](#randomtrait) | 10 | Replace random-value tokens in step arguments and table cells. |
 | [RegionTrait](#regiontrait) | 4 | Interact with and assert against named page regions. |
 | [ResponsiveTrait](#responsivetrait) | 7 | Test responsive layouts with viewport control. |
-| [RestTrait](#resttrait) | 4 | Test REST APIs with lightweight steps. |
+| [RestTrait](#resttrait) | 9 | Test REST APIs with lightweight steps. |
 | [TableTrait](#tabletrait) | 10 | Interact with HTML table elements and assert their content. |
 | [WaitTrait](#waittrait) | 8 | Wait for time to pass, AJAX to finish or the page to change. |
 | [XmlTrait](#xmltrait) | 9 | Assert XML responses with element and attribute checks. |
@@ -1683,6 +1683,15 @@ Set custom breakpoints
 > Test REST APIs with lightweight steps.
 
 <details>
+  <summary><code>public function restBuildUrl(string $url, array $parameters): string</code></summary>
+
+<br/>
+Build a URL with query parameters added to it
+<br/><br/>
+
+</details>
+
+<details>
   <summary><code>public function restGetBrowser(): AbstractBrowser</code></summary>
 
 <br/>
@@ -1701,6 +1710,24 @@ Get the scalar at a JSON path in the last REST response
 </details>
 
 <details>
+  <summary><code>public function restGetResponseTime(): float</code></summary>
+
+<br/>
+Get the time the last REST response took to arrive
+<br/><br/>
+
+</details>
+
+<details>
+  <summary><code>public function restParseFields(TableNode $table): array</code></summary>
+
+<br/>
+Parse a table of names and values into fields
+<br/><br/>
+
+</details>
+
+<details>
   <summary><code>public function restResolveUrl(string $url): string</code></summary>
 
 <br/>
@@ -1714,6 +1741,24 @@ Resolve a relative URL against the Mink base URL
 
 <br/>
 Send a REST request through the REST session
+<br/><br/>
+
+</details>
+
+<details>
+  <summary><code>public function restSendFormFields(string $method, string $url, array $fields): void</code></summary>
+
+<br/>
+Send a REST request with URL-encoded form fields
+<br/><br/>
+
+</details>
+
+<details>
+  <summary><code>public function restSendMultipartFields(string $method, string $url, array $fields): void</code></summary>
+
+<br/>
+Send a REST request with multipart fields
 <br/><br/>
 
 </details>

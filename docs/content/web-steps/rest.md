@@ -15,7 +15,8 @@ custom_edit_url: null
 >  in the last response.
 >  - Send requests with any HTTP method (GET, POST, PUT, PATCH, DELETE), with
 >  a body written inline or read from a fixture file.
->  - Assert response status codes, headers and body content.
+>  - Send form fields, multipart fields with files, and query parameters.
+>  - Assert the response status code, headers, body content and time.
 >  
 >  Requests go through the `rest` Mink session, apart from the browser's: they
 >  carry no browser cookies, and the browser keeps its page. The JSON and XML
@@ -118,6 +119,52 @@ When I send a REST "POST" request to "/api/import" with the body from the file "
 </details>
 
 <details>
+  <summary><code>@When I send a REST :method request to :url with the following form fields:</code></summary>
+
+<br/>
+Send a REST request to a URL with URL-encoded form fields
+<br/><br/>
+
+```gherkin
+When I send a REST "POST" request to "/api/profile" with the following form fields:
+  | name         | Jane |
+  | address[zip] | 3000 |
+```
+
+</details>
+
+<details>
+  <summary><code>@When I send a REST :method request to :url with the following multipart fields:</code></summary>
+
+<br/>
+Send a REST request to a URL with multipart fields, files included
+<br/><br/>
+
+```gherkin
+When I send a REST "POST" request to "/api/documents" with the following multipart fields:
+  | title  | Report      |
+  | author | @@jane      |
+  | file   | @report.pdf |
+```
+
+</details>
+
+<details>
+  <summary><code>@When I send a REST :method request to :url with the following query parameters:</code></summary>
+
+<br/>
+Send a REST request to a URL with query parameters
+<br/><br/>
+
+```gherkin
+When I send a REST "GET" request to "/api/items" with the following query parameters:
+  | page         | 2    |
+  | filter[type] | book |
+```
+
+</details>
+
+<details>
   <summary><code>@When I print the last REST response</code></summary>
 
 <br/>
@@ -140,6 +187,46 @@ Assert the REST response status code
 ```gherkin
 Then the REST response status code should be 200
 Then the REST response status code should be 404
+```
+
+</details>
+
+<details>
+  <summary><code>@Then the REST response status code should be in the group :group</code></summary>
+
+<br/>
+Assert the REST response status code is in a group
+<br/><br/>
+
+```gherkin
+Then the REST response status code should be in the group "success"
+Then the REST response status code should be in the group "client error"
+```
+
+</details>
+
+<details>
+  <summary><code>@Then the REST response should arrive in less than :seconds second(s)</code></summary>
+
+<br/>
+Assert the REST response arrived in less than a number of seconds
+<br/><br/>
+
+```gherkin
+Then the REST response should arrive in less than 2 seconds
+```
+
+</details>
+
+<details>
+  <summary><code>@Then the REST response should be empty</code></summary>
+
+<br/>
+Assert the REST response has an empty body
+<br/><br/>
+
+```gherkin
+Then the REST response should be empty
 ```
 
 </details>
@@ -179,6 +266,19 @@ Assert the REST response does not contain a header
 
 ```gherkin
 Then the REST response should not contain the header "Set-Cookie"
+```
+
+</details>
+
+<details>
+  <summary><code>@Then the REST response header :name should be :value</code></summary>
+
+<br/>
+Assert a header of the REST response has an exact value
+<br/><br/>
+
+```gherkin
+Then the REST response header "Content-Type" should be "application/json"
 ```
 
 </details>

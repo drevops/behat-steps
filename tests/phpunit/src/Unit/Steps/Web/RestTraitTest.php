@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace DrevOps\BehatSteps\Tests\Unit\Steps\Web;
 
+use Behat\Gherkin\Node\TableNode;
 use Behat\Mink\Driver\BrowserKitDriver;
 use Behat\Mink\Driver\DriverInterface;
 use Behat\Mink\Exception\ExpectationException;
@@ -96,6 +97,7 @@ class RestTraitTest extends UnitTestCase {
       'content' => ['restResponseGetContent', []],
       'status code' => ['restResponseGetStatusCode', []],
       'header' => ['restResponseFindHeader', ['Content-Type']],
+      'time' => ['restGetResponseTime', []],
     ];
   }
 
@@ -270,6 +272,265 @@ class RestTraitTest extends UnitTestCase {
     $object->restSendRequestWithBodyFromFile('POST', 'http://example.com/api/import', 'items.xml');
   }
 
+  /**
+   * Tests the body and the content type of URL-encoded form fields.
+   *
+   * @param array<int, list<string>> $rows
+   *   The rows of the step's table.
+   * @param string $expected_body
+   *   The body expected on the request.
+   * @param array<string, mixed> $expected_fields
+   *   The fields PHP parses from that body.
+   */
+  #[DataProvider('dataProviderSendRequestWithFormFields')]
+  public function testSendRequestWithFormFields(array $rows, string $expected_body, array $expected_fields): void {
+    $object = new RestTraitTestImplementation();
+    $object->restSetHeader('content-type', 'application/json');
+
+    $object->restSendRequestWithFormFields('post', 'http://example.com/api', new TableNode($rows));
+
+    parse_str($object->requests[0]['body'], $fields);
+    $this->assertSame('POST', $object->requests[0]['method']);
+    $this->assertSame('application/x-www-form-urlencoded', $object->requests[0]['headers']['content-type']);
+    $this->assertSame($expected_body, $object->requests[0]['body']);
+    $this->assertSame($expected_fields, $fields);
+  }
+
+  public static function dataProviderSendRequestWithFormFields(): array {
+    return [
+      'flat' => [[['name', 'Jane'], ['city', '']], 'name=Jane&city=', ['name' => 'Jane', 'city' => '']],
+      'nested' => [[['address[zip]', '3000'], ['address[geo][lat]', '-37.8']], 'address%5Bzip%5D=3000&address%5Bgeo%5D%5Blat%5D=-37.8', ['address' => ['zip' => '3000', 'geo' => ['lat' => '-37.8']]]],
+      'repeated' => [[['tags[]', 'a'], ['tags[]', 'b']], 'tags%5B%5D=a&tags%5B%5D=b', ['tags' => ['a', 'b']]],
+      'special characters' => [[['q', 'a b&c=d+é']], 'q=a+b%26c%3Dd%2B%C3%A9', ['q' => 'a b&c=d+é']],
+      'literal at sign' => [[['handle', '@jane']], 'handle=%40jane', ['handle' => '@jane']],
+    ];
+  }
+
+  public function testSendRequestWithMultipartFields(): void {
+    $this->writeFixture('fixtures/docs/report.txt', "line 1\n\x00\xFF");
+    $object = new RestTraitTestImplementation();
+    $object->setMinkParameters(['files_path' => static::$tmp . '/fixtures']);
+    $object->restSetHeader('Content-Type', 'application/json');
+
+    $object->restSendRequestWithMultipartFields('POST', 'http://example.com/api', new TableNode([
+      ['title', 'Report'],
+      ['author[handle]', '@@jane'],
+      ['tags[]', 'a'],
+      ['tags[]', 'b'],
+      ['file', '@docs/report.txt'],
+    ]));
+
+    $content_type = $object->requests[0]['headers']['content-type'];
+    $this->assertStringStartsWith('multipart/form-data; boundary=', $content_type);
+
+    $boundary = trim(substr($content_type, strlen('multipart/form-data; boundary=')), '"');
+    $parts = array_slice(explode('--' . $boundary, $object->requests[0]['body']), 1, -1);
+    $this->assertCount(5, $parts);
+    $this->assertMatchesRegularExpression('#name="?title"?\r\n\r\nReport\r\n$#', $parts[0]);
+    $this->assertMatchesRegularExpression('#name="author\[handle\]"\r\n\r\n@jane\r\n$#', $parts[1]);
+    $this->assertMatchesRegularExpression('#name="tags\[\]"\r\n\r\na\r\n$#', $parts[2]);
+    $this->assertMatchesRegularExpression('#name="tags\[\]"\r\n\r\nb\r\n$#', $parts[3]);
+    $this->assertStringContainsString('Content-Type: text/plain', $parts[4]);
+    $this->assertMatchesRegularExpression('#filename="?report\.txt"?#', $parts[4]);
+    $this->assertStringEndsWith("\r\n\r\nline 1\n\x00\xFF\r\n", $parts[4]);
+  }
+
+  /**
+   * Tests the multipart files that cannot be sent.
+   *
+   * @param string $value
+   *   The value of the field.
+   * @param string $expected_message
+   *   The exception message.
+   */
+  #[DataProvider('dataProviderSendRequestWithMultipartFieldsRequiresFile')]
+  public function testSendRequestWithMultipartFieldsRequiresFile(string $value, string $expected_message): void {
+    $this->writeFixture('outside.txt', 'outside');
+    mkdir(static::$tmp . '/fixtures');
+    $object = new RestTraitTestImplementation();
+    $object->setMinkParameters(['files_path' => static::$tmp . '/fixtures']);
+
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage($expected_message);
+
+    $object->restSendRequestWithMultipartFields('POST', 'http://example.com/api', new TableNode([['file', $value]]));
+  }
+
+  public static function dataProviderSendRequestWithMultipartFieldsRequiresFile(): array {
+    return [
+      'missing' => ['@missing.pdf', 'missing.pdf" does not exist.'],
+      'no path' => ['@', 'A fixture file path cannot be empty.'],
+      'outside' => ['@../outside.txt', 'The fixture file "../outside.txt" is outside the configured "files_path".'],
+    ];
+  }
+
+  /**
+   * Tests the URL a request with query parameters goes to.
+   *
+   * @param string $url
+   *   The URL of the step.
+   * @param string $expected
+   *   The query expected on the request.
+   */
+  #[DataProvider('dataProviderSendRequestWithQueryParameters')]
+  public function testSendRequestWithQueryParameters(string $url, string $expected): void {
+    $object = new RestTraitTestImplementation();
+
+    $object->restSendRequestWithQueryParameters('GET', $url, new TableNode([['page', '2'], ['filter[type]', 'a b']]));
+
+    parse_str((string) parse_url($object->requests[0]['url'], PHP_URL_QUERY), $query);
+    parse_str($expected, $expected_query);
+    $this->assertSame($expected_query, $query);
+    $this->assertSame('', $object->requests[0]['body']);
+  }
+
+  public static function dataProviderSendRequestWithQueryParameters(): array {
+    return [
+      'no query' => ['http://example.com/api', 'page=2&filter[type]=a+b'],
+      'query' => ['http://example.com/api?sort=name', 'sort=name&page=2&filter[type]=a+b'],
+    ];
+  }
+
+  /**
+   * Tests adding query parameters to a URL.
+   *
+   * @param string $url
+   *   The URL.
+   * @param array<int, array{string, string}> $parameters
+   *   The parameters.
+   * @param string $expected
+   *   The URL expected.
+   */
+  #[DataProvider('dataProviderBuildUrl')]
+  public function testBuildUrl(string $url, array $parameters, string $expected): void {
+    $this->assertSame($expected, (new RestTraitTestImplementation())->restBuildUrl($url, $parameters));
+  }
+
+  public static function dataProviderBuildUrl(): array {
+    return [
+      'no parameters' => ['/api#top', [], '/api#top'],
+      'no query' => ['/api', [['page', '2']], '/api?page=2'],
+      'query' => ['/api?sort=name', [['page', '2']], '/api?sort=name&page=2'],
+      'empty query' => ['/api?', [['page', '2']], '/api?page=2'],
+      'trailing ampersand' => ['/api?sort=name&', [['page', '2']], '/api?sort=name&page=2'],
+      'fragment' => ['/api?sort=name#top', [['page', '2']], '/api?sort=name&page=2#top'],
+      'question mark in the fragment' => ['/api#top?', [['page', '2']], '/api?page=2#top?'],
+    ];
+  }
+
+  /**
+   * Tests the tables that hold no valid fields.
+   *
+   * @param array<int, list<string>> $rows
+   *   The rows of the table.
+   * @param string $expected_message
+   *   The exception message.
+   */
+  #[DataProvider('dataProviderParseFieldsThrows')]
+  public function testParseFieldsThrows(array $rows, string $expected_message): void {
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage($expected_message);
+
+    (new RestTraitTestImplementation())->restParseFields(new TableNode($rows));
+  }
+
+  public static function dataProviderParseFieldsThrows(): array {
+    return [
+      '1 column' => [[['name']], 'The table must have 2 columns, a name and a value, but it has 1.'],
+      '3 columns' => [[['name', 'Jane', 'Doe']], 'The table must have 2 columns, a name and a value, but it has 3.'],
+      'empty name' => [[['', 'Jane']], 'The name of the value "Jane" in the table cannot be empty.'],
+    ];
+  }
+
+  /**
+   * Tests the assertions that pass.
+   *
+   * @param int $code
+   *   The status code of the response.
+   * @param string $body
+   *   The body of the response.
+   * @param string $method
+   *   The step method.
+   * @param array<int, string> $arguments
+   *   The arguments of the step.
+   */
+  #[DataProvider('dataProviderAssertResponse')]
+  public function testAssertResponse(int $code, string $body, string $method, array $arguments): void {
+    $object = new RestTraitTestImplementation();
+    $object->responseCode = $code;
+    $object->responseBody = $body;
+    $object->restSend('GET', 'http://example.com/api');
+
+    $object->{$method}(...$arguments);
+
+    $this->assertCount(1, $object->requests);
+  }
+
+  public static function dataProviderAssertResponse(): array {
+    return [
+      'success, lowest' => [200, '', 'restAssertResponseStatusCodeInGroup', ['success']],
+      'success, highest' => [299, '', 'restAssertResponseStatusCodeInGroup', ['success']],
+      'redirection' => [304, '', 'restAssertResponseStatusCodeInGroup', ['redirection']],
+      'client error' => [422, '', 'restAssertResponseStatusCodeInGroup', ['client error']],
+      'server error' => [503, '', 'restAssertResponseStatusCodeInGroup', ['server error']],
+      'exact header' => [200, '', 'restAssertResponseHeaderEquals', ['content-type', 'application/json']],
+      'empty body' => [204, '', 'restAssertResponseEmpty', []],
+      'whitespace body' => [200, " \n", 'restAssertResponseEmpty', []],
+      'time' => [200, '', 'restAssertResponseTimeLessThan', ['30']],
+    ];
+  }
+
+  /**
+   * Tests the assertions that fail.
+   *
+   * @param int $code
+   *   The status code of the response.
+   * @param string $body
+   *   The body of the response.
+   * @param string $method
+   *   The step method.
+   * @param array<int, string> $arguments
+   *   The arguments of the step.
+   * @param class-string<\Throwable> $expected_exception
+   *   The exception class.
+   * @param string $expected_message
+   *   The exception message, as a regular expression.
+   */
+  #[DataProvider('dataProviderAssertResponseThrows')]
+  public function testAssertResponseThrows(int $code, string $body, string $method, array $arguments, string $expected_exception, string $expected_message): void {
+    $object = new RestTraitTestImplementation();
+    $object->responseCode = $code;
+    $object->responseBody = $body;
+    $object->restSetHeader('Authorization', 'Bearer secret');
+    $object->restSend('GET', 'http://example.com/api');
+
+    $this->expectException($expected_exception);
+    $this->expectExceptionMessageMatches('/^' . $expected_message . '$/u');
+
+    $object->{$method}(...$arguments);
+  }
+
+  public static function dataProviderAssertResponseThrows(): array {
+    $status = 'Expected the REST response status code to be 200, but got 422\. ';
+
+    return [
+      'status, short body' => [422, '{"error": "bad zip"}', 'restAssertResponseStatusCodeEquals', ['200'], ExpectationException::class, $status . 'The response body is "\{"error": "bad zip"\}"\.'],
+      'status, empty body' => [422, '', 'restAssertResponseStatusCodeEquals', ['200'], ExpectationException::class, $status . 'The response body is empty\.'],
+      'status, body at the limit' => [422, str_repeat('é', 200), 'restAssertResponseStatusCodeEquals', ['200'], ExpectationException::class, $status . 'The response body is "é{200}"\.'],
+      'status, long body' => [422, str_repeat('é', 201), 'restAssertResponseStatusCodeEquals', ['200'], ExpectationException::class, $status . 'The response body starts with "é{200}\.\.\."\.'],
+      'status, control characters and invalid UTF-8' => [422, "a\r\n\t\x1B[31mb\xFF", 'restAssertResponseStatusCodeEquals', ['200'], ExpectationException::class, $status . 'The response body is "a \[31mb\?"\.'],
+      'group' => [422, 'bad zip', 'restAssertResponseStatusCodeInGroup', ['success'], ExpectationException::class, 'Expected the REST response status code to be in the group "success", but got 422\. The response body is "bad zip"\.'],
+      'unknown group' => [200, '', 'restAssertResponseStatusCodeInGroup', ['2xx'], \RuntimeException::class, 'The status code group must be one of "informational", "success", "redirection", "client error", "server error", but "2xx" was given\.'],
+      'header in another case' => [200, '', 'restAssertResponseHeaderEquals', ['Content-Type', 'Application\/JSON'], ExpectationException::class, 'The REST response header "Content-Type" is "application\/json", but it should be ".+"\.'],
+      'partial header' => [200, '', 'restAssertResponseHeaderEquals', ['Content-Type', 'application'], ExpectationException::class, 'The REST response header "Content-Type" is "application\/json", but it should be "application"\.'],
+      'missing header' => [200, '', 'restAssertResponseHeaderEquals', ['X-Missing', ''], ExpectationException::class, 'The REST response does not contain the header "X-Missing"\.'],
+      'control character body' => [200, "\x1B", 'restAssertResponseEmpty', [], ExpectationException::class, 'The REST response is not empty, but it should be\. The response body holds only whitespace or control characters\.'],
+      'body' => [200, 'ok', 'restAssertResponseEmpty', [], ExpectationException::class, 'The REST response is not empty, but it should be\. The response body is "ok"\.'],
+      'time' => [200, '', 'restAssertResponseTimeLessThan', ['0'], ExpectationException::class, 'Expected the REST response to arrive in less than 0 seconds, but it took \d+\.\d{3} seconds\.'],
+      'invalid time' => [200, '', 'restAssertResponseTimeLessThan', ['fast'], \RuntimeException::class, 'The response time must be a number, but "fast" was given\.'],
+    ];
+  }
+
   public function testGetBrowserRequiresBrowserKitSession(): void {
     $driver = $this->createMock(DriverInterface::class);
     $object = new RestTraitTestImplementation();
@@ -301,9 +562,14 @@ class RestTraitTestImplementation extends WebRawContext {
   public string $responseBody = '{"status": "ok"}';
 
   /**
+   * The status code of every response the REST session's browser receives.
+   */
+  public int $responseCode = 200;
+
+  /**
    * The requests the REST session's browser received.
    *
-   * @var array<int, array{method: string, body: string, headers: array<string, string>}>
+   * @var array<int, array{method: string, url: string, body: string, headers: array<string, string>}>
    */
   public array $requests = [];
 
@@ -320,11 +586,12 @@ class RestTraitTestImplementation extends WebRawContext {
 
       $this->requests[] = [
         'method' => $method,
+        'url' => $url,
         'body' => is_string($options['body'] ?? NULL) ? $options['body'] : '',
         'headers' => $headers,
       ];
 
-      return new MockResponse($this->responseBody, ['response_headers' => ['Content-Type: application/json']]);
+      return new MockResponse($this->responseBody, ['http_code' => $this->responseCode, 'response_headers' => ['Content-Type: application/json']]);
     }))));
 
     return $this->session;

@@ -60,3 +60,18 @@ mysite_core.test_request_echo:
     _access: 'TRUE'
   defaults:
     _controller: '\Drupal\mysite_core\Controller\TestContent::testRequestEcho'
+
+mysite_core.test_request_fields:
+  path: '/mysite_core/test-request-fields'
+  requirements:
+    _access: 'TRUE'
+  defaults:
+    _controller: '\Drupal\mysite_core\Controller\TestContent::testRequestFields'
+
+mysite_core.test_status:
+  path: '/mysite_core/test-status/{code}'
+  requirements:
+    _access: 'TRUE'
+    code: '[2-5]\d\d'
+  defaults:
+    _controller: '\Drupal\mysite_core\Controller\TestContent::testStatus'

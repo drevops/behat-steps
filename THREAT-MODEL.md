@@ -13,6 +13,7 @@ GitHub Actions tests every pull request and publishes the documentation site. Pa
 - P2 Pull request author: anyone who opens a pull request on GitHub. Controls: the code that CI runs. Trusted for: nothing until a maintainer merges the change.
 - P3 Suite author: the developer who writes the feature files, the contexts and `behat.php`. Controls: step arguments, options, tags and the backends. Trusted for: running code and shell commands on the machine that runs the suite.
 - P4 Maintainer: the people who merge and release. Controls: `main`, the release tags and the repository secrets. Trusted for: everything in this repository.
+- P5 CI log reader: anyone who can read the output of a suite run, which on a public project is everyone (assumed). Controls: nothing. Trusted for: nothing.
 
 ## Assets
 - A1 The machine that runs the suite: its files and its shell, under the account of P3 or of the CI job.
@@ -36,9 +37,9 @@ GitHub Actions tests every pull request and publishes the documentation site. Pa
 
 ## Surfaces
 ### S1 Response parsing and reports
-- paths: `src/Steps/Web/XmlTrait.php`, `src/Steps/Web/JsonTrait.php`, `src/Steps/Web/MetatagTrait.php`, `src/Steps/Web/AccessibilityTrait.php`, `src/Steps/Web/DiagnosticsTrait.php`, `src/Steps/Web/WaitTrait.php`, `src/Steps/Helper/Web/PageTrait.php`
+- paths: `src/Steps/Web/XmlTrait.php`, `src/Steps/Web/JsonTrait.php`, `src/Steps/Web/MetatagTrait.php`, `src/Steps/Web/AccessibilityTrait.php`, `src/Steps/Web/DiagnosticsTrait.php`, `src/Steps/Web/WaitTrait.php`, `src/Steps/Helper/Web/PageTrait.php`, `src/Steps/Helper/Web/RestResponseTrait.php`
 - reached by: P1
-- input: response bodies, page markup, accessibility findings, the YAML file of accepted violations that P3 names in `accessibility.baseline_file`, and the page text, URL, element visibility and pending AJAX URLs a wait reads. A wait only compares those values or names them in a failure message.
+- input: response bodies, page markup, accessibility findings, the YAML file of accepted violations that P3 names in `accessibility.baseline_file`, and the page text, URL, element visibility and pending AJAX URLs a wait reads. A wait only compares those values or names them in a failure message. A failed REST status or empty body assertion quotes up to 200 characters of the body, without control characters.
 - invariants:
   - I1 Validating a response against a DTD resolves no external entity: the entity loader returns NULL and `LIBXML_NONET` is set. Enforced: `src/Steps/Web/XmlTrait.php` `xmlAssertResponseMatchesDtd`.
   - I2 Every value from a page or from the accessibility baseline file is escaped before it enters the HTML or JUnit accessibility report. Enforced: `src/Steps/Web/AccessibilityTrait.php` `accessibilityRenderIssueList`, `accessibilityRenderJunit`, `accessibilityRenderAggregate`.
@@ -51,7 +52,7 @@ GitHub Actions tests every pull request and publishes the documentation site. Pa
 - invariants:
   - I3 A fixture path resolves only to a file inside the directory the Mink `files_path` parameter names. Enforced: `src/Steps/Helper/Web/FixtureDirectoryTrait.php` `fixtureDirectoryFindFile`.
   - I4 A ZIP assertion reads the entry names of a downloaded archive and extracts nothing. Enforced: `src/Steps/Web/FileDownloadTrait.php` `fileDownloadZipHasEntry`.
-- sinks: `file_put_contents()`, recursive removal of the `file_download.temp_dir` directory
+- sinks: `file_put_contents()`, recursive removal of the `file_download.temp_dir` directory, a multipart REST request that sends a fixture file (`restSendMultipartFields` in `src/Steps/Web/RestTrait.php`)
 
 ### S3 Commands and the Drupal backends
 - paths: `src/Steps/Web/CommandTrait.php`, `src/Backend/**`, `src/Steps/Drupal/**`

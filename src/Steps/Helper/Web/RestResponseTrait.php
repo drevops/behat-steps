@@ -17,6 +17,11 @@ use Behat\Mink\Exception\DriverException;
 trait RestResponseTrait {
 
   /**
+   * The most characters of the response body a failure message quotes.
+   */
+  protected const int REST_RESPONSE_EXCERPT_LENGTH = 200;
+
+  /**
    * Get the content of the last REST response.
    *
    * @return string
@@ -74,12 +79,40 @@ trait RestResponseTrait {
   }
 
   /**
+   * Format the body of the last REST response for a failure message.
+   *
+   * @return string
+   *   A sentence quoting the start of the body on 1 line, or saying that the
+   *   body is empty or holds only whitespace or control characters.
+   */
+  protected function restResponseFormatBody(): string {
+    $content = $this->restResponseGetContent();
+
+    if ($content === '') {
+      return 'The response body is empty.';
+    }
+
+    // A response can hold invalid UTF-8 and terminal escape sequences.
+    $body = trim((string) preg_replace('/[\p{Cc}\s]+/u', ' ', mb_scrub($content, 'UTF-8')));
+
+    if ($body === '') {
+      return 'The response body holds only whitespace or control characters.';
+    }
+
+    if (mb_strlen($body, 'UTF-8') <= static::REST_RESPONSE_EXCERPT_LENGTH) {
+      return sprintf('The response body is "%s".', $body);
+    }
+
+    return sprintf('The response body starts with "%s...".', mb_substr($body, 0, static::REST_RESPONSE_EXCERPT_LENGTH, 'UTF-8'));
+  }
+
+  /**
    * Create the exception for a read before any REST request.
    *
-   * @param \Behat\Mink\Exception\DriverException $previous
-   *   The exception the browser driver threw.
+   * @param \Behat\Mink\Exception\DriverException|null $previous
+   *   The exception the browser driver threw, or NULL when it threw none.
    */
-  protected function restResponseCreateMissingException(DriverException $previous): \RuntimeException {
+  protected function restResponseCreateMissingException(?DriverException $previous = NULL): \RuntimeException {
     return new \RuntimeException('No REST request has been sent in this scenario. The REST, JSON and XML steps read the response of "When I send a REST :method request to :url", not the page the browser loaded.', 0, $previous);
   }
 

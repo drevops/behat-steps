@@ -8,6 +8,8 @@ use Drupal\Core\Cache\CacheableResponse;
 use Drupal\Core\Controller\ControllerBase;
 use Drupal\mysite_core\Time\TimeInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
+use Symfony\Component\HttpFoundation\File\UploadedFile;
+use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -137,6 +139,35 @@ final class TestContent extends ControllerBase {
     }
 
     return new Response(implode("\n", $lines) . "\n\n" . $request->getContent(), 200, [
+      'Content-Type' => 'text/plain',
+      'Cache-Control' => 'no-cache, no-store, must-revalidate',
+    ]);
+  }
+
+  /**
+   * Returns the query, the form fields and the files PHP parsed, as JSON.
+   */
+  public function testRequestFields(Request $request): JsonResponse {
+    $files = array_map(static fn(UploadedFile $file): array => [
+      'name' => $file->getClientOriginalName(),
+      'type' => $file->getClientMimeType(),
+      'content' => base64_encode($file->getContent()),
+    ], $request->files->all());
+
+    return new JsonResponse([
+      'query' => $request->query->all(),
+      'fields' => $request->request->all(),
+      'files' => $files,
+    ], 200, ['Cache-Control' => 'no-cache, no-store, must-revalidate']);
+  }
+
+  /**
+   * Returns a response with the status code of the path.
+   *
+   * The body comes from the "body" query parameter and defaults to none.
+   */
+  public function testStatus(Request $request, string $code): Response {
+    return new Response((string) $request->query->get('body', ''), (int) $code, [
       'Content-Type' => 'text/plain',
       'Cache-Control' => 'no-cache, no-store, must-revalidate',
     ]);
