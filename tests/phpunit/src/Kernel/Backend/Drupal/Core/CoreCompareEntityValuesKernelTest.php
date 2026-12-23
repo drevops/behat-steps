@@ -121,6 +121,16 @@ class CoreCompareEntityValuesKernelTest extends KernelTestBase {
       '10.26' => ['10.26', '10.25'],
     ],
     ];
+    yield 'decimal with more digits than a float holds' => ['decimal', ['precision' => 20, 'scale' => 10], ['10000000'], [
+      '+010000000.0' => NULL,
+      '10000000.0000000001' => ['10000000.0000000001', '10000000'],
+    ],
+    ];
+    yield 'negative and zero decimals' => ['decimal', ['precision' => 10, 'scale' => 2], ['-0.5', '0'], [
+      '-.50, -0.0' => NULL,
+      '0.5, 0' => ['0.5, 0', '-0.5, 0'],
+    ],
+    ];
     yield 'float' => ['float', [], [0.5], [
       '0.50' => NULL,
       '0.6' => ['0.6', '0.5'],
@@ -239,6 +249,19 @@ class CoreCompareEntityValuesKernelTest extends KernelTestBase {
     \Drupal::cache('entity')->deleteAll();
 
     $this->assertSame([], $this->core->compareEntityValues('entity_test', $entity->id(), ['name' => 'Changed']));
+  }
+
+  public function testCompareEntityValuesReadsReferencedLabelSavedInAnotherProcess(): void {
+    $this->createField('entity_reference', ['target_type' => 'entity_test']);
+    $target = EntityTest::create(['name' => 'News']);
+    $target->save();
+    $entity = EntityTest::create(['name' => 'Launch', 'field_value' => [$target]]);
+    $entity->save();
+
+    $this->assertSame([], $this->compareCell('field_value', 'News', $entity->id()));
+    \Drupal::database()->update('entity_test')->fields(['name' => 'Updates'])->condition('id', $target->id())->execute();
+
+    $this->assertSame([], $this->compareCell('field_value', 'Updates', $entity->id()));
   }
 
   /**

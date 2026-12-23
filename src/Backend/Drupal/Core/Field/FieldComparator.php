@@ -193,6 +193,14 @@ final class FieldComparator {
       return [];
     }
 
+    // The property holds a cached copy, which misses a change another process
+    // saved.
+    $entity = \Drupal::entityTypeManager()->getStorage($entity->getEntityTypeId())->loadUnchanged((string) $entity->id());
+
+    if (!$entity instanceof EntityInterface) {
+      return [];
+    }
+
     $forms = [(string) $entity->label()];
 
     if ($entity instanceof UserInterface) {
@@ -232,16 +240,40 @@ final class FieldComparator {
         }
 
         $stored_value = end($forms);
-        $is_numeric = in_array($schema[$column]['type'] ?? NULL, self::NUMERIC_COLUMN_TYPES, TRUE) && is_numeric($value) && is_numeric($stored_value);
+        $is_numeric = in_array($schema[$column]['type'] ?? NULL, self::NUMERIC_COLUMN_TYPES, TRUE);
 
-        // 2 numeric strings compare as numbers, so '10.5' equals '10.50'.
-        if (!$is_numeric || ($value <=> $stored_value) !== 0) {
+        if (!$is_numeric || $this->normalizeNumber($value) !== $this->normalizeNumber($stored_value)) {
           return FALSE;
         }
       }
     }
 
     return TRUE;
+  }
+
+  /**
+   * Normalizes a decimal number, so '10.50' and '10.5' are the same text.
+   *
+   * A decimal column can hold more digits than a float, so the number stays
+   * text.
+   *
+   * @param string $value
+   *   The value.
+   *
+   * @return string
+   *   The number without a plus sign or padding zeros. Any other text is
+   *   returned as is.
+   */
+  protected function normalizeNumber(string $value): string {
+    if (preg_match('/^([+-]?)0*(\d*)(?:\.(\d*?)0*)?$/D', $value, $matches) !== 1 || !is_numeric($value)) {
+      return $value;
+    }
+
+    $integer = $matches[2] === '' ? '0' : $matches[2];
+    $fraction = $matches[3] ?? '';
+    $number = $fraction === '' ? $integer : $integer . '.' . $fraction;
+
+    return $matches[1] === '-' && $number !== '0' ? '-' . $number : $number;
   }
 
   /**
