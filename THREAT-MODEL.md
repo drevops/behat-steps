@@ -55,7 +55,7 @@ GitHub Actions tests every pull request and publishes the documentation site. Pa
 - sinks: `file_put_contents()`, recursive removal of the `file_download.temp_dir` directory, a multipart REST request that sends a fixture file (`restSendMultipartFields` in `src/Steps/Web/RestTrait.php`)
 
 ### S3 Commands and the Drupal backends
-- paths: `src/Steps/Web/CommandTrait.php`, `src/Backend/**`, `src/Steps/Drupal/**`
+- paths: `src/Steps/Web/CommandTrait.php`, `src/Backend/**`, `src/Steps/Drupal/**`, `src/Steps/Helper/Drupal/EntityLifecycleTrait.php`, `src/Steps/Helper/Drupal/QueryTrait.php`
 - reached by: P1, P3
 - input: the command of a step, the arguments of a Drush command, the log entries the site stored, the recipients, subject, body, headers and attachment names of the email it sent, and the field values it stored with the labels, account names and file URIs of the entities they reference, which the field assertions only compare or name in a failure message
 - invariants:
@@ -64,7 +64,7 @@ GitHub Actions tests every pull request and publishes the documentation site. Pa
 - sinks:
   - `proc_open()` with a shell in `commandExecute`, which runs a command that P3 writes
   - `Process::run()`
-  - Drupal's entity, configuration and state APIs. `TestmodeTrait` switches the site's test mode, which on Testmode 3 also applies the config overrides that the site owner declares in `settings.php`.
+  - Drupal's entity, configuration and state APIs. `TestmodeTrait` switches the site's test mode, which on Testmode 3 also applies the config overrides that the site owner declares in `settings.php`. A `@behat-steps-entity-cleanup:` tag that P3 writes makes the teardown delete every entity of the named type with an ID above the highest one before the scenario, including one that another user or a parallel run created on the site (A3) in the meantime.
 
 ### S4 HTTP clients and authentication
 - paths: `src/Extension/Http/**`, `src/Extension/Auth/**`, `src/Steps/Web/BasicAuthTrait.php`, `src/Steps/Web/RestTrait.php`
