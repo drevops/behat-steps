@@ -18,6 +18,10 @@ custom_edit_url: null
 >  Steps resolve the backend that can run Drush commands, not the first one in
 >  the scenario's order. They work in a scenario driven by any other backend
 >  as long as the suite lists a Drush-capable one.
+>  <br/><br/>
+>  A `{{ name }}` token naming a saved value stays in 1 word of the command. A
+>  value starting with `-` fails the step where Drush would read it as an
+>  option.
 
 ## Steps
 

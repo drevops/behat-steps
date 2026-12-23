@@ -402,7 +402,7 @@ Applies a timezone to the browser
 > Run local shell commands and assert on their result.
 
 <details>
-  <summary><code>public function commandExecute(string $command): array</code></summary>
+  <summary><code>public function commandExecute(string $command, array $environment = []): array</code></summary>
 
 <br/>
 Run a shell command and capture its result

@@ -428,8 +428,10 @@ When the browser time is reset
 >  Commands run through the system shell with the privileges of the process
 >  that runs the tests. The command string is passed to the shell verbatim and
 >  is subject to shell expansion, so untrusted input must never be
->  interpolated into it. That includes a `{{ name }}` token whose saved value
->  came from a page or a response the suite doesn't control.
+>  interpolated into it. The shell reads the value of a `{{ name }}` token
+>  naming a saved value from an environment variable, as 1 word, and doesn't
+>  run it as code. A command that evaluates its own arguments, such as
+>  `sh -c`, still does.
 
 
 ### CommandTrait options
@@ -1300,8 +1302,8 @@ Save an attribute of an element for later steps to use as a token
 <br/><br/>
 
 ```gherkin
-When I save the value of the attribute "href" of the element ".download" as "download_url"
-And I visit "{{ download_url }}"
+When I save the value of the attribute "data-id" of the element ".order" as "order_id"
+And I visit "/orders/{{ order_id }}"
 ```
 
 </details>
@@ -6563,6 +6565,10 @@ When the draggable views items of the view "draggableviews_demo" and the display
 >  Steps resolve the backend that can run Drush commands, not the first one in
 >  the scenario's order. They work in a scenario driven by any other backend
 >  as long as the suite lists a Drush-capable one.
+>  <br/><br/>
+>  A `{{ name }}` token naming a saved value stays in 1 word of the command. A
+>  value starting with `-` fails the step where Drush would read it as an
+>  option.
 
 
 <details>

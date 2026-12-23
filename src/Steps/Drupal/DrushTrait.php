@@ -7,8 +7,10 @@ namespace DrevOps\BehatSteps\Steps\Drupal;
 use Behat\Step\Then;
 use Behat\Step\When;
 use DrevOps\BehatSteps\Backend\Drupal\Capability\DrushCapabilityInterface;
+use DrevOps\BehatSteps\Extension\Call\Attribute\KeepSavedValueTokens;
 use DrevOps\BehatSteps\Steps\Exception\AssertionException;
 use DrevOps\BehatSteps\Steps\Helper\Drupal\StaticCacheTrait;
+use DrevOps\BehatSteps\Steps\Helper\Web\SavedValueTrait;
 
 /**
  * Run Drush commands and assert their output.
@@ -21,12 +23,17 @@ use DrevOps\BehatSteps\Steps\Helper\Drupal\StaticCacheTrait;
  * the scenario's order. They work in a scenario driven by any other backend
  * as long as the suite lists a Drush-capable one.
  *
+ * A `{{ name }}` token naming a saved value stays in 1 word of the command. A
+ * value starting with `-` fails the step where Drush would read it as an
+ * option.
+ *
  * @title Drush
  *
  * @phpstan-require-extends \DrevOps\BehatSteps\WebRawContext
  */
 trait DrushTrait {
 
+  use SavedValueTrait;
   use StaticCacheTrait;
 
   /**
@@ -53,8 +60,9 @@ trait DrushTrait {
    * @actor:person
    */
   #[When('I run the drush command :command')]
+  #[KeepSavedValueTokens]
   public function drushRun(string $command): void {
-    $this->drushRunExpectingSuccess($command);
+    $this->drushRunExpectingSuccess($this->drushQuoteSavedValues($command));
   }
 
   /**
@@ -72,8 +80,9 @@ trait DrushTrait {
    * @actor:person
    */
   #[When('I run the drush command :command with the arguments :arguments')]
+  #[KeepSavedValueTokens]
   public function drushRunWithArguments(string $command, string $arguments): void {
-    $this->drushRunExpectingSuccess($command, $arguments);
+    $this->drushRunExpectingSuccess($this->drushQuoteSavedValues($command), $this->drushQuoteSavedValues($arguments));
   }
 
   /**
@@ -89,8 +98,9 @@ trait DrushTrait {
    * @actor:person
    */
   #[When('I run the failing drush command :command')]
+  #[KeepSavedValueTokens]
   public function drushRunFailing(string $command): void {
-    $this->drushRunExpectingFailure($command);
+    $this->drushRunExpectingFailure($this->drushQuoteSavedValues($command));
   }
 
   /**
@@ -103,8 +113,9 @@ trait DrushTrait {
    * @actor:person
    */
   #[When('I run the failing drush command :command with the arguments :arguments')]
+  #[KeepSavedValueTokens]
   public function drushRunFailingWithArguments(string $command, string $arguments): void {
-    $this->drushRunExpectingFailure($command, $arguments);
+    $this->drushRunExpectingFailure($this->drushQuoteSavedValues($command), $this->drushQuoteSavedValues($arguments));
   }
 
   /**
@@ -265,6 +276,46 @@ trait DrushTrait {
     $this->drushOutput = $this->drushCombineOutput($result->output, $result->errorOutput);
 
     return $result->exitCode;
+  }
+
+  /**
+   * Replace the tokens naming saved values, each value kept in 1 word.
+   *
+   * @param string $command_line
+   *   The command line, with its tokens as written.
+   *
+   * @return string
+   *   The command line, with every value escaped for drushParseWords().
+   *
+   * @throws \RuntimeException
+   *   When a value starting with '-' would start a word.
+   */
+  protected function drushQuoteSavedValues(string $command_line): string {
+    $result = '';
+
+    foreach ($this->savedValueGetRegistry()->split($command_line) as $piece) {
+      $value = $piece['value'];
+
+      if ($value === NULL) {
+        $result .= $piece['text'];
+
+        continue;
+      }
+
+      if (str_starts_with($value, '-') && preg_match('/(^|\s)["\']*$/', $result) === 1) {
+        throw new \RuntimeException(sprintf('The saved value "%s" starts with "-", so Drush would read it as an option.', $value));
+      }
+
+      $escaped = $value === '' ? '""' : (string) preg_replace('/./s', '\\\\$0', $value);
+
+      $result .= match ($this->savedValueFindOpenQuote($result)) {
+        '"' => addcslashes($value, '"\\'),
+        "'" => "'" . $escaped . "'",
+        default => $escaped,
+      };
+    }
+
+    return $result;
   }
 
   /**
