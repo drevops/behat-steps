@@ -28,24 +28,24 @@
         "react-dom": "^19.3.1"
     },
     "devDependencies": {
-        "@axe-core/playwright": "^4.14.0",
-        "@babel/core": "^7.29.13",
-        "@babel/preset-env": "^7.29.7",
-        "@babel/preset-react": "^7.29.7",
+        "@axe-core/playwright": "^4.14.1",
+        "@babel/core": "^7.29.20",
+        "@babel/preset-env": "^7.29.20",
+        "@babel/preset-react": "^7.29.17",
         "@docusaurus/module-type-aliases": "3.10.2",
         "@docusaurus/types": "3.10.2",
-        "@playwright/test": "^1.65.0",
+        "@playwright/test": "^1.66.0",
         "@testing-library/dom": "^10.4.2",
         "@testing-library/jest-dom": "^8.0.0",
         "@testing-library/react": "^16.3.3",
         "babel-jest": "^30.5.2",
-        "cspell": "^10.4.1",
+        "cspell": "^10.7.0",
         "jest": "^30.5.2",
         "jest-environment-jsdom": "^30.5.2"
     },
     "overrides": {
         "@docusaurus/core": {
-            "tinypool": "^2.1.2"
+            "tinypool": "^2.2.0"
         },
         "@jest/reporters": {
             "glob": "^15.0.5"
@@ -60,10 +60,10 @@
             "css-what": "^8.1.0"
         },
         "copy-webpack-plugin": {
-            "serialize-javascript": "^7.1.3"
+            "serialize-javascript": "^7.1.5"
         },
         "css-minimizer-webpack-plugin": {
-            "serialize-javascript": "^7.1.3"
+            "serialize-javascript": "^7.1.5"
         },
         "css-select": {
             "css-what": "^8.1.0"
@@ -92,7 +92,7 @@
         },
         "test-exclude": {
             "glob": "^15.0.5",
-            "minimatch": "^11.0.8"
+            "minimatch": "^11.0.13"
         }
     },
     "browserslist": {
@@ -108,6 +108,6 @@
         ]
     },
     "engines": {
-        "node": ">=26.13.0"
+        "node": ">=26.15.0"
     }
 }
