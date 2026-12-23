@@ -159,7 +159,7 @@ class BrowserKitAdapter extends BrowserAdapterBase implements CookieCapabilityIn
 
     foreach ((array) $this->httpClient()->getInternalResponse()->getHeader('Set-Cookie', FALSE) as $header) {
       $parts = array_map(trim(...), explode(';', (string) $header));
-      $pair = (string) array_shift($parts);
+      $pair = array_shift($parts);
 
       if (str_starts_with($pair, $name . '=')) {
         $is_secure = in_array('secure', array_map(strtolower(...), $parts), TRUE);
