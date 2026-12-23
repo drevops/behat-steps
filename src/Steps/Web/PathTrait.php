@@ -8,6 +8,7 @@ use Behat\Mink\Exception\ExpectationException;
 use Behat\Step\Given;
 use Behat\Step\Then;
 use Behat\Step\When;
+use DrevOps\BehatSteps\Steps\Helper\Web\PageTrait;
 use DrevOps\BehatSteps\Steps\Helper\Web\RequestHeadersTrait;
 
 /**
@@ -23,6 +24,7 @@ use DrevOps\BehatSteps\Steps\Helper\Web\RequestHeadersTrait;
  */
 trait PathTrait {
 
+  use PageTrait;
   use RequestHeadersTrait;
 
   /**
@@ -199,23 +201,7 @@ trait PathTrait {
    *   When the session holds no URL, or the URL cannot be parsed.
    */
   public function pathGetCurrent(): string {
-    $current_url = $this->getSession()->getCurrentUrl();
-
-    // @codeCoverageIgnoreStart
-    if ($current_url === '') {
-      throw new \RuntimeException('Current path is empty.');
-    }
-
-    // @codeCoverageIgnoreEnd
-    $current_path = parse_url($current_url, PHP_URL_PATH);
-
-    // @codeCoverageIgnoreStart
-    if ($current_path === FALSE) {
-      throw new \RuntimeException('Current path is not a valid URL.');
-    }
-
-    // @codeCoverageIgnoreEnd
-    return (string) $current_path;
+    return $this->pageGetPath();
   }
 
   /**
@@ -231,12 +217,7 @@ trait PathTrait {
    *   TRUE when the current URL is at the path.
    */
   public function pathIsCurrent(string $path): bool {
-    $current_path = $this->pathGetCurrent();
-
-    $normalized_current_path = ($current_path === '' || $current_path === '/') ? '<front>' : $current_path;
-    $normalized_path = ($path === '/' || $path === '<front>') ? '<front>' : $path;
-
-    return ltrim($normalized_current_path, '/') === ltrim($normalized_path, '/');
+    return $this->pageIsAtPath($path);
   }
 
   /**

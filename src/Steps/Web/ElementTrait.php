@@ -12,6 +12,7 @@ use Behat\Step\Then;
 use Behat\Step\When;
 use DrevOps\BehatSteps\Extension\Config\Option;
 use DrevOps\BehatSteps\Steps\Helper\Web\HeadingTrait;
+use DrevOps\BehatSteps\Steps\Helper\Web\PageTrait;
 use DrevOps\BehatSteps\Steps\Helper\Web\StringTrait;
 
 /**
@@ -31,6 +32,7 @@ use DrevOps\BehatSteps\Steps\Helper\Web\StringTrait;
 trait ElementTrait {
 
   use HeadingTrait;
+  use PageTrait;
   use StringTrait;
 
   /**
@@ -873,13 +875,7 @@ trait ElementTrait {
    *   The first visible element, or NULL when no matching element is visible.
    */
   public function elementFindVisible(string $selector): ?NodeElement {
-    foreach ($this->getSession()->getPage()->findAll('css', $selector) as $element) {
-      if ($element->isVisible()) {
-        return $element;
-      }
-    }
-
-    return NULL;
+    return $this->pageFindVisibleElement($selector);
   }
 
   /**

@@ -31,11 +31,12 @@ When no step says what a scenario needs, an AI coding agent can write a step of 
 | [ResponsiveTrait](#responsivetrait) | 7 | Test responsive layouts with viewport control. |
 | [RestTrait](#resttrait) | 4 | Test REST APIs with lightweight steps. |
 | [TableTrait](#tabletrait) | 10 | Interact with HTML table elements and assert their content. |
-| [WaitTrait](#waittrait) | 2 | Wait for a period of time or for AJAX to finish. |
+| [WaitTrait](#waittrait) | 8 | Wait for time to pass, AJAX to finish or the page to change. |
 | [XmlTrait](#xmltrait) | 9 | Assert XML responses with element and attribute checks. |
 | [FixtureDirectoryTrait](#fixturedirectorytrait) | 5 | Resolves fixture files in the directory Mink's `files_path` parameter names. |
 | [HeadingTrait](#headingtrait) | 1 | Finds a heading by its text within the page or an element of it. |
 | [JsonPathTrait](#jsonpathtrait) | 4 | Looks up values in decoded JSON with JSONPath expressions. |
+| [PageTrait](#pagetrait) | 3 | Reads the path and the visible elements of the page in the browser. |
 | [RequestHeadersTrait](#requestheaderstrait) | 1 | Holds the request headers shared by the traits that issue HTTP requests. |
 | [RestResponseTrait](#restresponsetrait) | 3 | Reads the last response of the REST session. |
 | [TableTransposeTrait](#tabletransposetrait) | 2 | Reads a vertical Gherkin table as 1 set of values per entity. |
@@ -1790,7 +1791,7 @@ Get the body rows from a table element
 
 [Source](src/Steps/Web/WaitTrait.php), [Steps](STEPS.md#waittrait)
 
-> Wait for a period of time or for AJAX to finish.
+> Wait for time to pass, AJAX to finish or the page to change.
 
 <details>
   <summary><code>public function waitForAjaxWithin(int $seconds): void</code></summary>
@@ -1802,11 +1803,69 @@ Wait for the AJAX calls to finish within a number of seconds
 </details>
 
 <details>
+  <summary><code>public function waitForElementToAppearWithin(string $selector, int $seconds): void</code></summary>
+
+<br/>
+Wait for an element to be visible within a number of seconds
+<br/><br/>
+
+</details>
+
+<details>
+  <summary><code>public function waitForElementToDisappearWithin(string $selector, int $seconds): void</code></summary>
+
+<br/>
+Wait for no matching element to be visible within a number of seconds
+<br/><br/>
+
+</details>
+
+<details>
+  <summary><code>public function waitForPathToBeWithin(string $path, int $seconds): void</code></summary>
+
+<br/>
+Wait for the page to be at a path within a number of seconds
+<br/><br/>
+
+</details>
+
+<details>
+  <summary><code>public function waitForTextToAppearWithin(string $text, int $seconds): void</code></summary>
+
+<br/>
+Wait for the page to show a text within a number of seconds
+<br/><br/>
+
+</details>
+
+<details>
   <summary><code>public function waitGetAjaxTimeout(): int</code></summary>
 
 <br/>
 Return the configured AJAX timeout, in seconds
 <br/><br/>
+
+</details>
+
+<details>
+  <summary><code>public function waitGetTimeout(): int</code></summary>
+
+<br/>
+Return the configured timeout for an element, a text or a path, in seconds
+<br/><br/>
+
+</details>
+
+<details>
+  <summary><code>public function waitUntil(callable $condition, int $seconds, string $failure): void</code></summary>
+
+<br/>
+Wait until a condition holds, for up to a number of seconds
+<br/><br/>
+
+```
+$this->waitUntil(fn(): bool => $this->cartCountItems() === 3, 10, 'The cart did not reach 3 items');
+```
 
 </details>
 
@@ -2001,6 +2060,39 @@ Get the value a JSONPath expression matches in decoded JSON
 
 <br/>
 Run a JSONPath expression against decoded JSON
+<br/><br/>
+
+</details>
+
+## PageTrait
+
+[Source](src/Steps/Helper/Web/PageTrait.php)
+
+> Reads the path and the visible elements of the page in the browser.
+
+<details>
+  <summary><code>public function pageFindVisibleElement(string $selector): ?NodeElement</code></summary>
+
+<br/>
+Find the first visible element on the page matching a CSS selector
+<br/><br/>
+
+</details>
+
+<details>
+  <summary><code>public function pageGetPath(): string</code></summary>
+
+<br/>
+Get the path of the page's URL
+<br/><br/>
+
+</details>
+
+<details>
+  <summary><code>public function pageIsAtPath(string $path): bool</code></summary>
+
+<br/>
+Check whether the page's URL is at a path
 <br/><br/>
 
 </details>

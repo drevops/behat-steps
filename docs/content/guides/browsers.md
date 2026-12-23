@@ -50,6 +50,7 @@ A few hooks and steps carry on when the browser lacks a capability, skipping or 
 
 - The JavaScript error check of [JavaScript errors](../web-steps/javascript.md) doesn't run on a browser that can't run JavaScript, so a BrowserKit scenario never fails for it.
 - The `@disable-form-validation` tag and the `the browser validation for the form :selector is disabled` step of [Form fields](../web-steps/field.md) change nothing on a browser that can't run JavaScript, because that browser doesn't validate forms either.
+- The [Waits](../web-steps/wait.md) steps that wait for an element, a text or a path check the page once on a browser that can't run JavaScript, because the page never changes by itself there. An element in the markup counts as visible, even when CSS hides it.
 - `I fill in the WYSIWYG field :field with :value`, also of [Form fields](../web-steps/field.md), sets the field's value directly on a browser that can't run JavaScript, rather than through its editor.
 - The `X-Config-No-Override` header of [Config overrides](../drupal-steps/config-override.md) isn't sent on a browser that can't set request headers.
 

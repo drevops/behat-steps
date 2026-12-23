@@ -99,7 +99,7 @@ $profile = (new Profile('default', ['autoload' => ['%paths.base%/tests/behat/boo
       'entity' => ['enabled' => TRUE],
       'javascript' => ['enabled' => TRUE, 'fail_on_errors' => TRUE],
       'watchdog' => ['enabled' => TRUE, 'fail_on_errors' => TRUE],
-      'wait' => ['ajax_timeout' => 5],
+      'wait' => ['ajax_timeout' => 5, 'timeout' => 5],
       'message' => [
         'selectors' => [
           'default' => '.messages',
