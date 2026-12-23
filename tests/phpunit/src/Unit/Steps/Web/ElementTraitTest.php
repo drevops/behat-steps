@@ -127,7 +127,7 @@ class ElementTraitTest extends UnitTestCase {
    *
    * @param string $content
    *   The text of the page.
-   * @param array<int, array<int, string>> $rows
+   * @param array<int, list<string>> $rows
    *   The rows of the table.
    * @param class-string<\Throwable>|null $expected_exception
    *   The expected exception class, or NULL when the assertion passes.
