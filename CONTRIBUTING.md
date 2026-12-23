@@ -448,7 +448,7 @@ The package ships 3 layers, and the dependency only runs one way: `Steps` on `Ex
 - **`src/Extension`** is the Behat extension, in these directories:
   - `ServiceContainer/`: `BehatStepsExtension`, which reads the `behat_steps` configuration and builds the container, and `BackendProviderInterface`, which each backend provider implements to contribute to it. `ServiceContainer/Driver/` holds the `browserkit_http` browser driver factory.
   - `Registry/`: the backend, user, scenario tag and saved value registries.
-  - `Call/`: the call filter that replaces `{{ name }}` tokens with saved values once every `#[Transform]` has run.
+  - `Call/`: the call filter that replaces `{{ name }}` tokens with saved values once every `#[Transform]` has run, and the attribute that marks a step it leaves alone. Mark a step that runs its argument as code, and escape each value in the step.
   - `Auth/`: the authenticator and the basic authenticator.
   - `Context/`: the contracts the context initializer injects through, the initializer itself and the hook attribute reader.
   - `Config/`: option resolution and `ParametersTrait`, which reads the extension parameters.
