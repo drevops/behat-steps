@@ -128,6 +128,7 @@ class DrushTraitTest extends UnitTestCase {
 
     yield 'after a doubled backslash' => ['Drupal\\\\{{ value }}', ' --include=/evil', ['Drupal\\ --include=/evil']];
     yield 'leading dash inside a word' => ['--limit={{ value }}', '-1', ['--limit=-1']];
+    yield 'leading dash after a literal backslash' => ['"\\-{{ value }}"', '-jane', ['\\--jane']];
     yield 'leading dash after a space in quotes' => ['"a {{ value }}"', '-jane', ['a -jane']];
   }
 
@@ -146,7 +147,7 @@ class DrushTraitTest extends UnitTestCase {
     $context->savedValueSet('empty', '');
 
     $this->expectException(\RuntimeException::class);
-    $this->expectExceptionMessage('The saved value "--include=/evil" starts with "-", so Drush would read it as an option.');
+    $this->expectExceptionMessage('Drush would read the saved value "--include=/evil" as an option, because the value or the text right before it starts with "-".');
 
     $context->drushRun($command);
   }
@@ -159,6 +160,18 @@ class DrushTraitTest extends UnitTestCase {
     yield 'after an empty quoted part' => ['user:info ""{{ value }}'];
     yield 'after a dash' => ['user:info -{{ value }}'];
     yield 'as the command' => ['{{ value }}'];
+  }
+
+  public function testSavedValueCannotNameAnOption(): void {
+    $drush = $this->createMock(DrushBackendInterface::class);
+    $drush->expects($this->never())->method('drushResult');
+    $context = $this->createContextWithBackend($drush);
+    $context->savedValueSet('value', 'include=/evil');
+
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage('Drush would read the saved value "include=/evil" as an option');
+
+    $context->drushRun('user:info --{{ value }}');
   }
 
   public function testSavedValueRejectsTheBackslashBeforeIt(): void {

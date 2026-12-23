@@ -801,6 +801,10 @@ trait JsonTrait {
   /**
    * Get the scalar value a JSONPath expression matches.
    *
+   * An integer outside PHP's integer range is returned as a string, so it keeps
+   * every digit. It is returned as a rounded float when the expression filters
+   * on such an integer.
+   *
    * @param string $path
    *   The JSONPath expression.
    *
@@ -811,7 +815,18 @@ trait JsonTrait {
    *   If the expression matches no value, more than 1, or an array or object.
    */
   public function jsonGetScalar(string $path): mixed {
-    return $this->jsonPathGetScalar($this->jsonEnsureData(), $path);
+    $value = $this->jsonPathGetScalar($this->jsonEnsureData(), $path);
+
+    if (!is_float($value) || abs($value) < PHP_INT_MAX) {
+      return $value;
+    }
+
+    $data = json_decode($this->jsonGetContent(), TRUE, flags: JSON_BIGINT_AS_STRING);
+    $matches = is_array($data) ? $this->jsonPathQuery($data, $path) : [];
+    $digits = $matches[0] ?? NULL;
+
+    // A filter compares these strings as text, so it can match another item.
+    return count($matches) === 1 && is_string($digits) && (float) $digits === $value ? $digits : $value;
   }
 
   /**

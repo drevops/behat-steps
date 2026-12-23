@@ -63,6 +63,9 @@ class SavedValueTraitTest extends UnitTestCase {
     yield 'open double quote' => ['echo "a b', TRUE, 'a b', '"'];
     yield 'open single quote' => ["echo 'a\\", TRUE, 'a\\', "'"];
     yield 'escaped quote' => ['echo \\"', TRUE, '"', NULL];
+    yield 'literal backslash in double quotes' => ['echo "\\-', TRUE, '\\-', '"'];
+    yield 'escaped dollar sign in double quotes' => ['echo "\\$', TRUE, '$', '"'];
+    yield 'literal backslash in double quotes without a shell' => ['echo "\\$', FALSE, '\\$', '"'];
     yield 'shell operator' => ['a;', TRUE, NULL, NULL];
     yield 'operator without a shell' => ['a;', FALSE, 'a;', NULL];
     yield 'shell comment' => ['a # "b', TRUE, NULL, '#'];
@@ -90,6 +93,8 @@ class SavedValueTraitTest extends UnitTestCase {
 
   public static function dataProviderParseWordFails(): \Iterator {
     yield 'trailing backslash' => ['echo \\', 'A backslash comes right before a "{{ name }}" token'];
+    yield 'trailing backslash in double quotes' => ['echo "\\', 'A backslash comes right before a "{{ name }}" token'];
+    yield 'dollar quote split by an escaped line break' => ["echo $\\\n'a'", 'A "$\'" quote comes before a "{{ name }}" token'];
     yield 'dollar quote' => ["echo \$'a'", 'A "$\'" quote comes before a "{{ name }}" token'];
   }
 

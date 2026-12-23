@@ -288,7 +288,7 @@ trait DrushTrait {
    *   The command line, with every value escaped for drushParseWords().
    *
    * @throws \RuntimeException
-   *   When a value starting with '-' would start an option.
+   *   When a value would become an option.
    */
   protected function drushQuoteSavedValues(string $command_line): string {
     $result = '';
@@ -309,8 +309,10 @@ trait DrushTrait {
       [$word, $quote] = $this->savedValueParseWord($pending, $word, $quote, FALSE);
       $pending = '';
 
-      if (str_starts_with($value, '-') && trim($word ?? '', '-') === '') {
-        throw new \RuntimeException(sprintf('The saved value "%s" starts with "-", so Drush would read it as an option.', $value));
+      $is_dashes = trim($word ?? '', '-') === '';
+
+      if ($value !== '' && $is_dashes && str_starts_with($word . $value, '-')) {
+        throw new \RuntimeException(sprintf('Drush would read the saved value "%s" as an option, because the value or the text right before it starts with "-".', $value));
       }
 
       $word .= $value;

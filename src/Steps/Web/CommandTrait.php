@@ -329,7 +329,7 @@ trait CommandTrait {
    *
    * @throws \RuntimeException
    *   When a token follows shell syntax that nests or evaluates text, or when a
-   *   value starting with '-' could start an option.
+   *   value could become an option or holds a NUL byte.
    */
   protected function commandBindSavedValues(string $command): array {
     $result = '';
@@ -351,8 +351,9 @@ trait CommandTrait {
       }
 
       // Quotes nest inside a substitution or an expansion, a here-document
-      // keeps them as text, and arithmetic evaluates a variable.
-      if (preg_match('/`|\$\(|\$\[|\(\(|<<|\$\{[^}]*\z/', $written) === 1) {
+      // keeps them as text, and arithmetic evaluates a variable. A shell joins
+      // lines at an escaped line break, so any of these can span 2 lines.
+      if (preg_match('/`|\$\(|\$\[|\(\(|<<|\$\{[^}]*\z/', str_replace("\\\n", '', $written)) === 1) {
         throw new \RuntimeException(sprintf('The token "%s" comes after a command substitution, shell arithmetic or a here-document, or inside "${ }", where the shell could split or evaluate the saved value. Move the token before it, or run the commands in separate steps.', $piece['text']));
       }
 
@@ -360,12 +361,17 @@ trait CommandTrait {
       $pending = '';
 
       if ($quote !== '#') {
-        // A variable right before the value can be empty or end in a space.
-        if (str_starts_with($value, '-') && preg_match('/(^|\$(\{[^}]*\}|\w+|[^\w{]))-*\z/', $word ?? '') === 1) {
-          throw new \RuntimeException(sprintf('The saved value "%s" starts with "-", so the command could read it as an option.', $value));
+        // Match dashes at the start of the word up to the value's first
+        // character. A variable before them can be empty or end in a space.
+        if ($value !== '' && preg_match('/(^|\$(\{[^}]*\}|\w+|[^\w{]))-+.?\z/s', $word . $value[0]) === 1) {
+          throw new \RuntimeException(sprintf('The command could read the saved value "%s" as an option, because the value or the text right before it starts with "-".', $value));
         }
 
         $word .= $value;
+      }
+
+      if (str_contains($value, "\0")) {
+        throw new \RuntimeException(sprintf('The value of the token "%s" holds a NUL byte, which a command cannot receive.', $piece['text']));
       }
 
       $name = 'BEHAT_STEPS_SAVED_VALUE_' . (count($environment) + 1);

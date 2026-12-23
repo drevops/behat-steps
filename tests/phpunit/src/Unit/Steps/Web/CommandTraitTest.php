@@ -130,7 +130,7 @@ class CommandTraitTest extends UnitTestCase {
     yield 'inside a parameter expansion' => ['echo "${prefix:-"{{ value }}"}"', 'a b', $nested];
     yield 'dollar quote' => ["echo \$'\\'' {{ value }}", 'a b', 'A "$\'" quote comes before a "{{ name }}" token'];
 
-    $option = 'The saved value "--output=/evil" starts with "-", so the command could read it as an option.';
+    $option = 'The command could read the saved value "--output=/evil" as an option';
     yield 'option, unquoted' => ['echo {{ value }}', '--output=/evil', $option];
     yield 'option, in double quotes' => ['echo "{{ value }}"', '--output=/evil', $option];
     yield 'option, in single quotes' => ["echo '{{ value }}'", '--output=/evil', $option];
@@ -144,7 +144,12 @@ class CommandTraitTest extends UnitTestCase {
     yield 'option, after an escaped line break' => ["echo \\\n{{ value }}", '--output=/evil', $option];
     yield 'option, after an operator' => ['true;{{ value }}', '--output=/evil', $option];
     yield 'option, after a comment' => ["# \"a\necho {{ value }}", '--output=/evil', $option];
-    yield 'negative number' => ['head {{ value }}', '-12', 'The saved value "-12" starts with "-"'];
+    yield 'negative number' => ['head {{ value }}', '-12', 'The command could read the saved value "-12" as an option'];
+    yield 'option name after 1 dash' => ['echo -{{ value }}', 'n', 'The command could read the saved value "n" as an option'];
+    yield 'option name after 2 dashes' => ['echo --{{ value }}', 'insecure', 'The command could read the saved value "insecure" as an option'];
+    yield 'option name after a variable and a dash' => ['echo $prefix-{{ value }}', 'n', 'The command could read the saved value "n" as an option'];
+    yield 'NUL byte' => ['echo {{ value }}', "a\0b", 'The value of the token "{{ value }}" holds a NUL byte, which a command cannot receive.'];
+    yield 'arithmetic split by an escaped line break' => ["echo \$\\\n[ {{ value }} ]", 'a b', $nested];
 
     yield 'backslash before the token' => ['echo \\{{ value }}', 'a b', 'A backslash comes right before a "{{ name }}" token'];
   }
@@ -172,7 +177,9 @@ class CommandTraitTest extends UnitTestCase {
     yield 'inside a word' => ["printf '<%s>' name={{ value }}", '--x', '<name=--x>'];
     yield 'inside an option' => ["printf '<%s>' --limit={{ value }}", '-1', '<--limit=-1>'];
     yield 'after a space in quotes' => ["printf '<%s>' \"a {{ value }}\"", '-jane', '<a -jane>'];
-    yield 'after a variable and text' => ["printf '<%s>' \"\${prefix}a{{ value }}\"", '-jane', '<a-jane>'];
+    yield 'after a variable and text' => ["unset prefix; printf '<%s>' \"\${prefix}a{{ value }}\"", '-jane', '<a-jane>'];
+    yield 'after a literal backslash in quotes' => ["printf '%s' \"\\-{{ value }}\"", '-x', '\\--x'];
+    yield 'empty value after a dash' => ["printf '%s' x -{{ value }}", '', 'x-'];
     yield 'in a comment' => ["printf a # {{ value }}", '--x', 'a'];
   }
 

@@ -23,6 +23,11 @@ use Symfony\Component\HttpClient\MockHttpClient;
 class JsonTraitTest extends UnitTestCase {
 
   /**
+   * The JSON the save tests read.
+   */
+  protected const string SAVED_JSON = '{"id": 42, "big_id": 9223372036854775809, "paid": true, "note": null, "items": [1, 2], "orders": [{"id": 9223372036854775809, "ref": "big"}, {"id": 5, "ref": "small"}], "large": 1e30}';
+
+  /**
    * A test implementation of JsonTrait.
    */
   protected JsonTraitTestImplementation $testObject;
@@ -261,6 +266,58 @@ class JsonTraitTest extends UnitTestCase {
       'path not contains' => ['jsonAssertPathNotContainsJson', ['$.user'], '{}', 'The JSON path "$.user" contains the given JSON, but it should not.'],
       'missing path' => ['jsonAssertPathNotEqualsJson', ['$.missing'], '{}', 'The JSON path "$.missing" was not found.'],
     ];
+  }
+
+  /**
+   * Tests the text a JSON scalar is saved as.
+   *
+   * @param string $path
+   *   The JSON path.
+   * @param string $expected
+   *   The expected saved value.
+   */
+  #[DataProvider('dataProviderSaveValue')]
+  public function testSaveValue(string $path, string $expected): void {
+    $this->testObject->jsonSetContent(new PyStringNode([self::SAVED_JSON], 1));
+
+    $this->testObject->jsonSaveValue($path, 'saved');
+
+    $this->assertSame($expected, $this->testObject->savedValueSubstitute('{{ saved }}'));
+  }
+
+  public static function dataProviderSaveValue(): \Iterator {
+    yield 'number' => ['$.id', '42'];
+    yield 'integer outside the native range' => ['$.big_id', '9223372036854775809'];
+    yield 'integer outside the native range in a list' => ['$.orders[0].id', '9223372036854775809'];
+    yield 'filter on an integer outside the native range' => ['$.orders[?(@.id > 100)].ref', 'big'];
+    yield 'integer a filter on itself selects' => ['$.orders[?(@.id > 100)].id', '9.2233720368548E+18'];
+    yield 'large float' => ['$.large', '1.0E+30'];
+    yield 'boolean' => ['$.paid', 'true'];
+    yield 'array item' => ['$.items[1]', '2'];
+  }
+
+  /**
+   * Tests that a path without a scalar value fails.
+   *
+   * @param string $path
+   *   The JSON path.
+   * @param string $expected_message
+   *   The expected failure message.
+   */
+  #[DataProvider('dataProviderSaveValueFails')]
+  public function testSaveValueFails(string $path, string $expected_message): void {
+    $this->testObject->jsonSetContent(new PyStringNode([self::SAVED_JSON], 1));
+
+    $this->expectException(ExpectationException::class);
+    $this->expectExceptionMessage($expected_message);
+
+    $this->testObject->jsonSaveValue($path, 'saved');
+  }
+
+  public static function dataProviderSaveValueFails(): \Iterator {
+    yield 'null' => ['$.note', 'The JSON path "$.note" is null, but a value is required.'];
+    yield 'array' => ['$.items', 'The JSON path "$.items" resolves to an array or object'];
+    yield 'missing' => ['$.missing', 'The JSON path "$.missing" was not found.'];
   }
 
 }

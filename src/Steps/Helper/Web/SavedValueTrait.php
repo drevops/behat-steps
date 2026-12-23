@@ -122,6 +122,13 @@ trait SavedValueTrait {
       }
 
       if ($char === '\\' && $quote !== "'") {
+        // Inside double quotes, a backslash escapes only these characters.
+        if ($quote === '"' && $i + 1 < $length && !str_contains($is_shell ? "$`\"\\\n" : '"\\', $text[$i + 1])) {
+          $word .= $char;
+
+          continue;
+        }
+
         $i++;
 
         if ($i === $length) {
@@ -143,7 +150,8 @@ trait SavedValueTrait {
         $word .= $char;
       }
       elseif ($char === '"' || $char === "'") {
-        if ($is_shell && $char === "'" && $i > 0 && $text[$i - 1] === '$') {
+        // A shell joins lines at an escaped line break, so it can split "$'".
+        if ($is_shell && $char === "'" && preg_match('/\$(\\\\\n)*\z/', substr($text, 0, $i)) === 1) {
           throw new \RuntimeException('A "$\'" quote comes before a "{{ name }}" token, and shells disagree on where it ends. Use another quote.');
         }
 
