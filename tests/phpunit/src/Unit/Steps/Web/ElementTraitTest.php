@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace DrevOps\BehatSteps\Tests\Unit\Steps\Web;
 
+use Behat\Gherkin\Node\TableNode;
 use Behat\Mink\Driver\DriverInterface;
 use Behat\Mink\Element\DocumentElement;
 use Behat\Mink\Element\NodeElement;
@@ -119,6 +120,52 @@ class ElementTraitTest extends UnitTestCase {
     $this->expectExceptionMessage('The attribute "alt" does not exist on the element "img".');
 
     $this->testObject->elementSaveAttribute('alt', 'img', 'alt_text');
+  }
+
+  /**
+   * Tests asserting the order of texts.
+   *
+   * @param string $content
+   *   The text of the page.
+   * @param array<int, list<string>> $rows
+   *   The rows of the table.
+   * @param class-string<\Throwable>|null $expected_exception
+   *   The expected exception class, or NULL when the assertion passes.
+   * @param string $expected_message
+   *   The expected exception message.
+   */
+  #[DataProvider('dataProviderAssertTextsExistInOrder')]
+  public function testAssertTextsExistInOrder(string $content, array $rows, ?string $expected_exception = NULL, string $expected_message = ''): void {
+    $this->page->method('getText')->willReturn($content);
+
+    if ($expected_exception === NULL) {
+      $this->expectNotToPerformAssertions();
+    }
+    else {
+      $this->expectException($expected_exception);
+      $this->expectExceptionMessage($expected_message);
+    }
+
+    $this->testObject->elementAssertTextsExistInOrder(new TableNode($rows));
+  }
+
+  public static function dataProviderAssertTextsExistInOrder(): array {
+    return [
+      'in order' => ['Alpha Bravo Charlie', [['Alpha'], ['Bravo'], ['Charlie']]],
+      '1 text' => ['Alpha Bravo', [['Bravo']]],
+      'other text in between' => ['Alpha x Bravo', [['Alpha'], ['Bravo']]],
+      'repeated' => ['Alpha Bravo Alpha', [['Alpha'], ['Bravo'], ['Alpha']]],
+      'whitespace on the page' => ["Alpha\n\tOne Bravo", [['Alpha One'], ['Bravo']]],
+      'multibyte' => ['Ābele Bērzs Ābele', [['Ābele'], ['Bērzs'], ['Ābele']]],
+      'repeated too few times' => ['Alpha Bravo', [['Alpha'], ['Alpha']], ExpectationException::class, 'The text "Alpha" was not found after the text "Alpha".'],
+      'overlapping' => ['Alpha One', [['Alpha One'], ['One']], ExpectationException::class, 'The text "One" was not found after the text "Alpha One".'],
+      'first out of place' => ['Charlie Bravo Alpha', [['Alpha'], ['Bravo'], ['Charlie']], ExpectationException::class, 'The text "Bravo" was not found after the text "Alpha".'],
+      'first missing' => ['Bravo', [['Alpha'], ['Bravo']], ExpectationException::class, 'The text "Alpha" was not found.'],
+      'later missing' => ['Alpha', [['Alpha'], ['Bravo']], ExpectationException::class, 'The text "Bravo" was not found.'],
+      'empty cell' => ['Alpha', [['Alpha'], ['']], \RuntimeException::class, 'The text in the row 2 of the table must not be empty.'],
+      'form feed cell' => ['Alpha', [["\f"]], \RuntimeException::class, 'The text in the row 1 of the table must not be empty.'],
+      '2 columns' => ['Alpha Bravo', [['Alpha', 'Bravo']], \RuntimeException::class, 'The table of texts must have 1 column, but 2 were given.'],
+    ];
   }
 
 }

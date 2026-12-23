@@ -3,6 +3,78 @@ Feature: Check that MetatagTrait works
   I want to provide tools to verify metatags on pages
   So that users can test SEO implementation
 
+  @phpserver
+  Scenario: Assert the page title in a browser without JavaScript
+    When I visit "http://cli:8888/headings.html"
+    Then the page title should be "Contact us & visit | Example"
+    And the page title should not be "Contact us"
+    And the page title should contain "Contact us"
+    And the page title should not contain "Icon title"
+
+  @javascript @phpserver
+  Scenario: Assert the page title in a JavaScript browser
+    When I visit "http://cli:8888/headings.html"
+    Then the page title should be "Contact us & visit | Example"
+    And the page title should not be "Contact us"
+    And the page title should contain "Contact us"
+    And the page title should not contain "Icon title"
+
+  @test-trait:MetatagTrait
+  Scenario: Assert "Then the page title should be :title" fails when the title differs
+    Given some behat configuration
+    And scenario steps tagged with "@phpserver":
+      """
+      When I visit "http://cli:8888/headings.html"
+      Then the page title should be "Contact us"
+      """
+    When I run "behat --no-colors"
+    Then it should fail with an error:
+      """
+      The page title is "Contact us & visit | Example", but expected "Contact us".
+      """
+
+  @test-trait:MetatagTrait
+  Scenario: Assert "Then the page title should not be :title" fails when the title matches
+    Given some behat configuration
+    And scenario steps tagged with "@phpserver":
+      """
+      When I visit "http://cli:8888/headings.html"
+      Then the page title should not be "Contact us & visit | Example"
+      """
+    When I run "behat --no-colors"
+    Then it should fail with an error:
+      """
+      The page title is "Contact us & visit | Example", but it should not be.
+      """
+
+  @test-trait:MetatagTrait
+  Scenario: Assert "Then the page title should contain :partial_title" fails when the title does not contain the value
+    Given some behat configuration
+    And scenario steps tagged with "@phpserver":
+      """
+      When I visit "http://cli:8888/headings.html"
+      Then the page title should contain "About"
+      """
+    When I run "behat --no-colors"
+    Then it should fail with an error:
+      """
+      The page title "Contact us & visit | Example" does not contain "About".
+      """
+
+  @test-trait:MetatagTrait
+  Scenario: Assert "Then the page title should not contain :partial_title" fails when the title contains the value
+    Given some behat configuration
+    And scenario steps tagged with "@phpserver":
+      """
+      When I visit "http://cli:8888/headings.html"
+      Then the page title should not contain "Example"
+      """
+    When I run "behat --no-colors"
+    Then it should fail with an error:
+      """
+      The page title "Contact us & visit | Example" contains "Example", but it should not.
+      """
+
   Scenario: Assert that "Then the meta tag with the following attributes should exist:" step works as expected
     When I visit "/"
     Then the meta tag with the following attributes should exist:

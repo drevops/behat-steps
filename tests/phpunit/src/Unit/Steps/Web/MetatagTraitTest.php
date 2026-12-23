@@ -5,6 +5,13 @@ declare(strict_types=1);
 namespace DrevOps\BehatSteps\Tests\Unit\Steps\Web;
 
 use Behat\Gherkin\Node\TableNode;
+use Behat\Mink\Driver\DriverInterface;
+use Behat\Mink\Element\DocumentElement;
+use Behat\Mink\Element\NodeElement;
+use Behat\Mink\Exception\ElementNotFoundException;
+use Behat\Mink\Exception\ExpectationException;
+use Behat\Mink\Mink;
+use Behat\Mink\Session;
 use DrevOps\BehatSteps\Steps\Web\MetatagTrait;
 use DrevOps\BehatSteps\Tests\UnitTestCase;
 use DrevOps\BehatSteps\WebRawContext;
@@ -213,6 +220,114 @@ class MetatagTraitTest extends UnitTestCase {
     yield 'an empty property' => [[['property', 'value'], [' ', 'x']], 'The properties table has a row with an empty property.'];
     yield 'a repeated property' => [[['property', 'value'], ['url', 'x'], ['url', 'y']], 'The property "url" appears more than once in the properties table.'];
     yield 'no rows' => [[['property', 'value']], 'The properties table must list at least 1 property.'];
+  }
+
+  /**
+   * Tests reading the page title from its markup.
+   *
+   * @param string $html
+   *   The markup inside the title element.
+   * @param string $expected
+   *   The expected title.
+   */
+  #[DataProvider('dataProviderGetTitle')]
+  public function testGetTitle(string $html, string $expected): void {
+    $element = $this->createStub(NodeElement::class);
+    $element->method('getHtml')->willReturn($html);
+
+    $this->assertSame($expected, $this->createObjectWithTitle($element)->metatagGetTitle());
+  }
+
+  public static function dataProviderGetTitle(): \Iterator {
+    yield 'plain text' => ['Contact us', 'Contact us'];
+    yield 'an entity' => ['Q&amp;A | &#039;Example&#039;', "Q&A | 'Example'"];
+    yield 'an escaped entity' => ['The &amp;lt; sign', 'The &lt; sign'];
+    yield 'whitespace' => ["\n  Contact\t us \n", 'Contact us'];
+    yield 'a non-breaking space entity' => ['Contact&nbsp;us', 'Contact us'];
+    yield 'a non-breaking space' => ["Contact\u{00A0}us", 'Contact us'];
+    yield 'control characters' => ["Contact\e[31m us\x07", 'Contact [31m us'];
+    yield 'an invalid byte' => ["Contact\xFF us", 'Contact? us'];
+    yield 'an empty title' => ['', ''];
+  }
+
+  /**
+   * Tests that a non-breaking space in the expected title matches a space.
+   *
+   * @param string $method
+   *   The step method.
+   * @param string|null $expected_message
+   *   The expected exception message, or NULL when the assertion passes.
+   */
+  #[DataProvider('dataProviderAssertTitleNormalizesTheExpectedValue')]
+  public function testAssertTitleNormalizesTheExpectedValue(string $method, ?string $expected_message): void {
+    $element = $this->createStub(NodeElement::class);
+    $element->method('getHtml')->willReturn('Contact&nbsp;us');
+
+    if ($expected_message === NULL) {
+      $this->expectNotToPerformAssertions();
+    }
+    else {
+      $this->expectException(ExpectationException::class);
+      $this->expectExceptionMessage($expected_message);
+    }
+
+    $this->createObjectWithTitle($element)->{$method}("Contact\u{00A0}us");
+  }
+
+  public static function dataProviderAssertTitleNormalizesTheExpectedValue(): \Iterator {
+    yield 'equals' => ['metatagAssertTitleEquals', NULL];
+    yield 'not equals' => ['metatagAssertTitleNotEquals', 'The page title is "Contact us", but it should not be.'];
+    yield 'contains' => ['metatagAssertTitleContains', NULL];
+    yield 'not contains' => ['metatagAssertTitleNotContains', 'The page title "Contact us" contains'];
+  }
+
+  /**
+   * Tests that a title step fails on a page without a title.
+   *
+   * @param string $method
+   *   The step method.
+   */
+  #[DataProvider('dataProviderAssertTitleThrowsWithoutTitle')]
+  public function testAssertTitleThrowsWithoutTitle(string $method): void {
+    $object = $this->createObjectWithTitle(NULL);
+
+    $this->expectException(ElementNotFoundException::class);
+    $this->expectExceptionMessage('Page title not found.');
+
+    $object->{$method}('Contact us');
+  }
+
+  public static function dataProviderAssertTitleThrowsWithoutTitle(): \Iterator {
+    yield 'equals' => ['metatagAssertTitleEquals'];
+    yield 'not equals' => ['metatagAssertTitleNotEquals'];
+    yield 'contains' => ['metatagAssertTitleContains'];
+    yield 'not contains' => ['metatagAssertTitleNotContains'];
+  }
+
+  /**
+   * Creates a test implementation whose page holds a title element.
+   *
+   * @param \Behat\Mink\Element\NodeElement|null $element
+   *   The title element, or NULL for a page without one.
+   *
+   * @return \DrevOps\BehatSteps\Tests\Unit\Steps\Web\MetatagTraitTestImplementation
+   *   The test implementation.
+   */
+  protected function createObjectWithTitle(?NodeElement $element): MetatagTraitTestImplementation {
+    $page = $this->createStub(DocumentElement::class);
+    $page->method('find')->willReturn($element);
+
+    $session = $this->createStub(Session::class);
+    $session->method('getPage')->willReturn($page);
+    $session->method('getDriver')->willReturn($this->createStub(DriverInterface::class));
+
+    $mink = new Mink(['default' => $session]);
+    $mink->setDefaultSessionName('default');
+
+    $object = new MetatagTraitTestImplementation(new MockResponse(''));
+    $object->setMink($mink);
+
+    return $object;
   }
 
 }
