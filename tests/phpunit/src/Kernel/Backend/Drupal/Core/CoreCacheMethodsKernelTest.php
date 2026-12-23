@@ -57,12 +57,15 @@ class CoreCacheMethodsKernelTest extends KernelTestBase {
   }
 
   public function testCacheClearStaticResetsStatics(): void {
+    // @phpstan-ignore function.deprecated
     $counter = &drupal_static('drupal_backend_test_counter');
     $counter = 7;
+    // @phpstan-ignore function.deprecated
     $this->assertSame(7, drupal_static('drupal_backend_test_counter'));
 
     $this->core->cacheClearStatic();
 
+    // @phpstan-ignore function.deprecated
     $this->assertNull(drupal_static('drupal_backend_test_counter'));
   }
 
