@@ -105,10 +105,7 @@ class ChromeAdapter extends BrowserAdapterBase implements ClockCapabilityInterfa
    * {@inheritdoc}
    */
   public function cookieDelete(string $name): void {
-    /** @var \DMore\ChromeDriver\ChromeDriver $driver */
-    $driver = $this->driver;
-
-    foreach ($driver->getCookies() as $cookie) {
+    foreach ($this->cookieLoadVisible() as $cookie) {
       if ($cookie['name'] === $name) {
         // A URL matches only the cookies of its exact host, so a cookie of a
         // parent domain is named by its own domain and path.
@@ -125,10 +122,7 @@ class ChromeAdapter extends BrowserAdapterBase implements ClockCapabilityInterfa
    * {@inheritdoc}
    */
   public function cookieFindAttributes(string $name): ?array {
-    /** @var \DMore\ChromeDriver\ChromeDriver $driver */
-    $driver = $this->driver;
-
-    foreach ($driver->getCookies() as $cookie) {
+    foreach ($this->cookieLoadVisible() as $cookie) {
       if ($cookie['name'] === $name) {
         return [
           'Secure' => (bool) $cookie['secure'],
@@ -140,6 +134,17 @@ class ChromeAdapter extends BrowserAdapterBase implements ClockCapabilityInterfa
     }
 
     return NULL;
+  }
+
+  /**
+   * Loads the cookies the open page can see.
+   *
+   * @return array<int, array<string, mixed>>
+   *   The cookies, as the protocol describes them.
+   */
+  protected function cookieLoadVisible(): array {
+    // Without a URL, the protocol adds the cookies of every iframe.
+    return $this->devToolsSend('Network.getCookies', ['urls' => [$this->driver->getCurrentUrl()]])['cookies'] ?? [];
   }
 
   /**

@@ -53,31 +53,38 @@ class ChromeAdapterTest extends UnitTestCase {
   }
 
   public function testCookieDeleteNamesTheDomainAndPathOfEachMatch(): void {
-    $deleted = [];
+    $sent = [];
     $page = $this->createStub(ChromePage::class);
-    $page->method('send')->willReturnCallback(static function (string $method, array $params) use (&$deleted): array {
-      $deleted[] = [$method, $params];
+    $page->method('send')->willReturnCallback(static function (string $method, array $params) use (&$sent): array {
+      $sent[] = [$method, $params];
 
-      return [];
+      return $method !== 'Network.getCookies' ? [] : [
+        'cookies' => [
+          ['name' => 'region', 'domain' => 'www.example.com', 'path' => '/'],
+          ['name' => 'other', 'domain' => 'www.example.com', 'path' => '/'],
+          ['name' => 'region', 'domain' => '.example.com', 'path' => '/page'],
+        ],
+      ];
     });
 
-    (new ChromeAdapter($this->createChromeDriver($page, [
-      ['name' => 'region', 'domain' => 'www.example.com', 'path' => '/'],
-      ['name' => 'other', 'domain' => 'www.example.com', 'path' => '/'],
-      ['name' => 'region', 'domain' => '.example.com', 'path' => '/page'],
-    ])))->cookieDelete('region');
+    (new ChromeAdapter($this->createChromeDriver($page)))->cookieDelete('region');
 
     $this->assertSame([
+      ['Network.getCookies', ['urls' => ['http://example.com/page']]],
       ['Network.deleteCookies', ['name' => 'region', 'domain' => 'www.example.com', 'path' => '/']],
       ['Network.deleteCookies', ['name' => 'region', 'domain' => '.example.com', 'path' => '/page']],
-    ], $deleted);
+    ], $sent);
   }
 
   public function testCookieFindAttributes(): void {
-    $adapter = new ChromeAdapter($this->createChromeDriver(NULL, [
-      ['name' => 'plain', 'secure' => FALSE, 'httpOnly' => FALSE],
-      ['name' => 'guarded', 'secure' => TRUE, 'httpOnly' => TRUE, 'sameSite' => 'Lax'],
-    ]));
+    $page = $this->createStub(ChromePage::class);
+    $page->method('send')->willReturn([
+      'cookies' => [
+        ['name' => 'plain', 'secure' => FALSE, 'httpOnly' => FALSE],
+        ['name' => 'guarded', 'secure' => TRUE, 'httpOnly' => TRUE, 'sameSite' => 'Lax'],
+      ],
+    ]);
+    $adapter = new ChromeAdapter($this->createChromeDriver($page));
 
     $this->assertSame(['Secure' => FALSE, 'HttpOnly' => FALSE, 'SameSite' => ''], $adapter->cookieFindAttributes('plain'));
     $this->assertSame(['Secure' => TRUE, 'HttpOnly' => TRUE, 'SameSite' => 'Lax'], $adapter->cookieFindAttributes('guarded'));
@@ -89,15 +96,12 @@ class ChromeAdapterTest extends UnitTestCase {
    *
    * @param \DMore\ChromeDriver\ChromePage|null $page
    *   The page connection, or NULL for a driver that has not started.
-   * @param array<int, array<string, mixed>> $cookies
-   *   The cookies the open page can see.
    *
    * @return \DMore\ChromeDriver\ChromeDriver
    *   The driver.
    */
-  protected function createChromeDriver(?ChromePage $page, array $cookies = []): ChromeDriver {
+  protected function createChromeDriver(?ChromePage $page): ChromeDriver {
     $driver = $this->createStub(ChromeDriver::class);
-    $driver->method('getCookies')->willReturn($cookies);
     $driver->method('getCurrentUrl')->willReturn('http://example.com/page');
     (new \ReflectionProperty(ChromeDriver::class, ChromeAdapter::PAGE_PROPERTY))->setValue($driver, $page);
 
