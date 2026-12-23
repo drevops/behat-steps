@@ -13,17 +13,17 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 /**
  * Sends a contact to the CRM named by the "my_crm.settings" config.
  */
-final class CrmContactForm extends FormBase {
+class CrmContactForm extends FormBase {
 
-  public function __construct(
-    private readonly ClientInterface $httpClient,
+  final public function __construct(
+    protected ClientInterface $httpClient,
   ) {}
 
   /**
    * {@inheritdoc}
    */
-  public static function create(ContainerInterface $container): self {
-    return new self(
+  public static function create(ContainerInterface $container): static {
+    return new static(
       $container->get('http_client'),
     );
   }
