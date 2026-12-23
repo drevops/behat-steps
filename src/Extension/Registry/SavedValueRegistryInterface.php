@@ -48,6 +48,18 @@ interface SavedValueRegistryInterface {
   public function substitute(string $text): string;
 
   /**
+   * Splits a string at its tokens.
+   *
+   * @param string $text
+   *   The text to split.
+   *
+   * @return array<int, array{text: string, value: string|null}>
+   *   The pieces in order. Their texts joined are the string itself, and
+   *   'value' is the saved value of a token naming one, NULL otherwise.
+   */
+  public function split(string $text): array;
+
+  /**
    * Drops every saved value and every reserved name.
    */
   public function clear(): void;

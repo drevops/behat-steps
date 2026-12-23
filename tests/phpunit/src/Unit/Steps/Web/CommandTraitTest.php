@@ -57,6 +57,54 @@ class CommandTraitTest extends UnitTestCase {
     $this->assertSame(" a\nb ", $this->testObject->savedValueSubstitute('{{ output }}'));
   }
 
+  /**
+   * Tests that the shell receives a saved value as data.
+   *
+   * @param string $command
+   *   The command, with a token naming the value.
+   * @param string $value
+   *   The saved value.
+   * @param string $expected
+   *   The standard output.
+   */
+  #[DataProvider('dataProviderSavedValueIsNotRunAsCode')]
+  public function testSavedValueIsNotRunAsCode(string $command, string $value, string $expected): void {
+    $this->testObject->savedValueSet('value', $value);
+
+    $this->testObject->commandRun($command);
+
+    $this->assertSame($expected, $this->testObject->testGetStdout());
+    $this->testObject->commandAssertSuccess();
+  }
+
+  public static function dataProviderSavedValueIsNotRunAsCode(): \Iterator {
+    $values = [
+      'separator' => '1; echo injected',
+      'substitution' => '$(echo injected) `echo injected`',
+      'single quote' => "'; echo injected; '",
+      'double quote' => '"; echo injected; "',
+      'several words' => 'a  b * $HOME',
+      'line break' => "a\necho injected",
+      'empty' => '',
+    ];
+
+    foreach ($values as $name => $value) {
+      yield $name . ', unquoted' => ["printf '<%s>' {{ value }}", $value, '<' . $value . '>'];
+      yield $name . ', in double quotes' => ['printf \'<%s>\' "a {{ value }} b"', $value, '<a ' . $value . ' b>'];
+      yield $name . ', in single quotes' => ["printf '<%s>' 'a {{ value }} b'", $value, '<a ' . $value . ' b>'];
+      yield $name . ', after an escaped quote' => ["printf '<%s>' \\'{{ value }}", $value, "<'" . $value . '>'];
+    }
+  }
+
+  public function testCommandWithSavedValueInheritsTheEnvironment(): void {
+    $this->testObject->savedValueSet('first', 'one');
+    $this->testObject->savedValueSet('second', 'two');
+
+    $this->testObject->commandRun("printf '%s|%s|%s|%s' {{ first }} {{ second }} '{{ other }}' \"\$PATH\"");
+
+    $this->assertSame('one|two|{{ other }}|' . getenv('PATH'), $this->testObject->testGetStdout());
+  }
+
   public function testSaveOutputRequiresCommand(): void {
     $this->expectException(\RuntimeException::class);
     $this->expectExceptionMessage('No command has been run.');

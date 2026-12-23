@@ -10,6 +10,7 @@ use Behat\Hook\AfterScenario;
 use Behat\Hook\BeforeScenario;
 use Behat\Step\Then;
 use Behat\Step\When;
+use DrevOps\BehatSteps\Extension\Call\Attribute\KeepSavedValueTokens;
 use DrevOps\BehatSteps\Extension\Config\Option;
 use DrevOps\BehatSteps\Steps\Exception\AssertionException;
 use DrevOps\BehatSteps\Steps\Helper\Web\SavedValueTrait;
@@ -27,8 +28,10 @@ use DrevOps\BehatSteps\Steps\Helper\Web\StringTrait;
  * Commands run through the system shell with the privileges of the process
  * that runs the tests. The command string is passed to the shell verbatim and
  * is subject to shell expansion, so untrusted input must never be
- * interpolated into it. That includes a `{{ name }}` token whose saved value
- * came from a page or a response the suite doesn't control.
+ * interpolated into it. The shell reads the value of a `{{ name }}` token
+ * naming a saved value from an environment variable, as 1 word, and doesn't
+ * run it as code. A command that evaluates its own arguments, such as
+ * `sh -c`, still does.
  *
  * @title Shell commands
  *
@@ -86,15 +89,18 @@ trait CommandTrait {
    * @actor:person
    */
   #[When('I run the command :command')]
+  #[KeepSavedValueTokens]
   public function commandRun(string $command): void {
     $this->commandResetState();
+
+    [$command, $environment] = $this->commandBindSavedValues($command);
 
     [
       'exit_code' => $this->commandExitCode,
       'duration' => $this->commandDuration,
       'stdout' => $this->commandStdout,
       'stderr' => $this->commandStderr,
-    ] = $this->commandExecute($command);
+    ] = $this->commandExecute($command, $environment);
   }
 
   /**
@@ -309,6 +315,41 @@ trait CommandTrait {
   }
 
   /**
+   * Replace the tokens naming saved values with environment variables.
+   *
+   * The shell expands a variable without parsing its value as code.
+   *
+   * @param string $command
+   *   The command, with its tokens as written.
+   *
+   * @return array{0: string, 1: array<string, string>}
+   *   The command to run, and the variables it reads keyed by name.
+   */
+  protected function commandBindSavedValues(string $command): array {
+    $result = '';
+    $environment = [];
+
+    foreach ($this->savedValueGetRegistry()->split($command) as $piece) {
+      if ($piece['value'] === NULL) {
+        $result .= $piece['text'];
+
+        continue;
+      }
+
+      $name = 'BEHAT_STEPS_SAVED_VALUE_' . (count($environment) + 1);
+      $environment[$name] = $piece['value'];
+
+      $result .= match ($this->savedValueFindOpenQuote($result)) {
+        '"' => '${' . $name . '}',
+        "'" => '\'"${' . $name . '}"\'',
+        default => '"${' . $name . '}"',
+      };
+    }
+
+    return [$result, $environment];
+  }
+
+  /**
    * Run a shell command and capture its result.
    *
    * Both output pipes are drained as the command runs, and a command running
@@ -316,6 +357,8 @@ trait CommandTrait {
    *
    * @param string $command
    *   The command, passed to the system shell verbatim.
+   * @param array<string, string> $environment
+   *   Environment variables set for the command, on top of the inherited ones.
    *
    * @return array{exit_code: int, duration: float, stdout: string, stderr: string}
    *   The exit code, the duration in seconds, the standard output and the
@@ -324,7 +367,7 @@ trait CommandTrait {
    * @throws \RuntimeException
    *   When the command cannot start, or runs longer than the timeout.
    */
-  public function commandExecute(string $command): array {
+  public function commandExecute(string $command, array $environment = []): array {
     $descriptors = [
       0 => ['pipe', 'r'],
       1 => ['pipe', 'w'],
@@ -332,7 +375,7 @@ trait CommandTrait {
     ];
 
     $started = microtime(TRUE);
-    $process = proc_open($command, $descriptors, $pipes);
+    $process = proc_open($command, $descriptors, $pipes, NULL, $environment === [] ? NULL : $environment + getenv());
 
     if (!is_resource($process)) {
       // @codeCoverageIgnoreStart

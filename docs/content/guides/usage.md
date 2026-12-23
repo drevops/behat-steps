@@ -173,6 +173,9 @@ These rules apply to every saved value:
 - The token resolves in step arguments, table cells and multi-line text.
 - The value lasts until the scenario ends. Saving under the same name again replaces it.
 - The value is inserted as plain text after every other token has resolved. A saved `[relative:-1 day]` stays as those characters, and a token inside another token, such as `[relative:{{ offset }}]`, doesn't resolve.
+- A saved value stays 1 word in `I run the command` and in the Drush steps, and the shell doesn't run it as code. A Drush step fails when a value starting with `-` would become an option.
+- Keep values you don't control out of commands that evaluate their arguments, such as `sh -c` and `drush php:eval`.
+- A saved URL can point to any host. Before you visit it or send a REST request to it, check its host, because the request carries the scenario's headers and credentials.
 - A name that `mapping.groups` configures is taken, so saving under it fails the step. Pick another name.
 - A `{{ name }}` token that matches no saved value and no mapping fails the step in an argument or a table cell. In multi-line text it stays as written.
 

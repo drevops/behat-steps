@@ -290,8 +290,8 @@ trait ElementTrait {
    * Save an attribute of an element for later steps to use as a token.
    *
    * @code
-   * When I save the value of the attribute "href" of the element ".download" as "download_url"
-   * And I visit "{{ download_url }}"
+   * When I save the value of the attribute "data-id" of the element ".order" as "order_id"
+   * And I visit "/orders/{{ order_id }}"
    * @endcode
    *
    * @actor:person

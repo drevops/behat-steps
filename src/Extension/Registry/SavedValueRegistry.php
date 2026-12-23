@@ -13,9 +13,9 @@ namespace DrevOps\BehatSteps\Extension\Registry;
 final class SavedValueRegistry implements SavedValueRegistryInterface {
 
   /**
-   * Matches 1 '{{ name }}' token, capturing the still-untrimmed name.
+   * Matches 1 '{{ name }}' token, capturing the whole token.
    */
-  protected const string TOKEN_REGEX = '/\{\{([^{}\r\n]+)\}\}/';
+  protected const string TOKEN_REGEX = '/(\{\{[^{}\r\n]+\}\})/';
 
   /**
    * Saved values, keyed by name.
@@ -68,9 +68,22 @@ final class SavedValueRegistry implements SavedValueRegistryInterface {
    * {@inheritdoc}
    */
   public function substitute(string $text): string {
-    $result = preg_replace_callback(self::TOKEN_REGEX, fn(array $matches): string => $this->values[trim($matches[1])] ?? $matches[0], $text);
+    return implode('', array_map(static fn(array $piece): string => $piece['value'] ?? $piece['text'], $this->split($text)));
+  }
 
-    return $result ?? $text;
+  /**
+   * {@inheritdoc}
+   */
+  public function split(string $text): array {
+    $pieces = [];
+
+    // A capturing split alternates literal text and tokens.
+    foreach (preg_split(self::TOKEN_REGEX, $text, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [$text] as $index => $piece) {
+      $value = $index % 2 === 1 ? $this->values[trim(substr($piece, 2, -2))] ?? NULL : NULL;
+      $pieces[] = ['text' => $piece, 'value' => $value];
+    }
+
+    return $pieces;
   }
 
   /**

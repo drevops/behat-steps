@@ -9,6 +9,7 @@ use Behat\Gherkin\Node\PyStringNode;
 use Behat\Gherkin\Node\TableNode;
 use Behat\Testwork\Call\Call;
 use Behat\Testwork\Call\Filter\CallFilter;
+use DrevOps\BehatSteps\Extension\Call\Attribute\KeepSavedValueTokens;
 use DrevOps\BehatSteps\Extension\Registry\SavedValueRegistryInterface;
 
 /**
@@ -41,6 +42,10 @@ final readonly class SavedValueFilter implements CallFilter {
    */
   public function filterCall(Call $call): Call {
     if (!$call instanceof DefinitionCall) {
+      return $call;
+    }
+
+    if ($call->getCallee()->getReflection()->getAttributes(KeepSavedValueTokens::class) !== []) {
       return $call;
     }
 

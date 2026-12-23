@@ -208,6 +208,16 @@ Feature: Check that CommandTrait works
       The duration must be 0 or greater, but "-1" was given.
       """
 
+  Scenario: Assert that the shell does not run a saved value as code
+    Given the response JSON is the following:
+      """
+      {"id": "42; echo $(echo injected)"}
+      """
+    When I save the value of the JSON path "$.id" as "order_id"
+    And I run the command "echo {{ order_id }} '{{ order_id }}'"
+    Then the command output should be "{{ order_id }} {{ order_id }}"
+    And the command output should contain "42; echo $(echo injected)"
+
   Scenario: Assert "When I save the command output as :name" saves the output without its trailing line break
     When I run the command "echo hello"
     And I save the command output as "greeting"

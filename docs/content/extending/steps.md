@@ -72,6 +72,8 @@ public function orderSaveId(string $name): void {
 
 `orderGetCurrentId()` stands for a method of your own that returns a string. [Reuse a value in later steps](../guides/usage.md#reuse-a-value-in-later-steps) covers how the `{{ name }}` token resolves.
 
+If a step of your own runs its argument as code, add the `#[KeepSavedValueTokens]` attribute from `DrevOps\BehatSteps\Extension\Call\Attribute` to it. The step then receives each token as written, so you can escape the value before you use it.
+
 ### A step that sends its own request
 
 [HTTP clients](../guides/http-clients.md) covers the 4 clients a step sends its own requests through.

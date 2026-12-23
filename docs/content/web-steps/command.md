@@ -20,8 +20,10 @@ custom_edit_url: null
 >  Commands run through the system shell with the privileges of the process
 >  that runs the tests. The command string is passed to the shell verbatim and
 >  is subject to shell expansion, so untrusted input must never be
->  interpolated into it. That includes a `{{ name }}` token whose saved value
->  came from a page or a response the suite doesn't control.
+>  interpolated into it. The shell reads the value of a `{{ name }}` token
+>  naming a saved value from an environment variable, as 1 word, and doesn't
+>  run it as code. A command that evaluates its own arguments, such as
+>  `sh -c`, still does.
 
 ## Options
 

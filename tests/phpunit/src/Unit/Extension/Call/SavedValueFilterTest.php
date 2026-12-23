@@ -14,6 +14,7 @@ use Behat\Testwork\Call\Call;
 use Behat\Testwork\Environment\Environment;
 use DrevOps\BehatSteps\Extension\Call\SavedValueFilter;
 use DrevOps\BehatSteps\Extension\Registry\SavedValueRegistry;
+use DrevOps\BehatSteps\Steps\Web\CommandTrait;
 use DrevOps\BehatSteps\Tests\UnitTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 
@@ -87,17 +88,27 @@ class SavedValueFilterTest extends UnitTestCase {
     $this->assertSame($call, $this->filter->filterCall($call));
   }
 
+  public function testMarkedStepReceivesItsTokensAsWritten(): void {
+    $call = $this->createCall(['echo {{ order_id }}'], new \ReflectionMethod(CommandTrait::class, 'commandRun'));
+
+    $this->assertSame($call, $this->filter->filterCall($call));
+  }
+
   /**
    * Builds the call Behat makes for a step.
    *
    * @param array<array-key, mixed> $arguments
    *   The step's arguments.
+   * @param \ReflectionFunctionAbstract|null $reflection
+   *   The step's method, or NULL for an unmarked one.
    */
-  protected function createCall(array $arguments): DefinitionCall {
+  protected function createCall(array $arguments, ?\ReflectionFunctionAbstract $reflection = NULL): DefinitionCall {
+    $definition = $this->createStub(Definition::class);
+    $definition->method('getReflection')->willReturn($reflection ?? new \ReflectionFunction(static function (): void {}));
     $step = new StepNode('When', 'I visit', [], 3, 'When');
     $feature = new FeatureNode('Feature', NULL, [], NULL, [], 'Feature', 'en', NULL, 1);
 
-    return new DefinitionCall($this->createStub(Environment::class), $feature, $step, $this->createStub(Definition::class), $arguments);
+    return new DefinitionCall($this->createStub(Environment::class), $feature, $step, $definition, $arguments);
   }
 
 }

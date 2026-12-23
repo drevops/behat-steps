@@ -85,4 +85,37 @@ trait SavedValueTrait {
     return $this->savedValueGetRegistry()->substitute($text);
   }
 
+  /**
+   * Find the quote character left open at the end of a command line.
+   *
+   * @param string $command_line
+   *   The command line, quoted as a POSIX shell reads it.
+   *
+   * @return string|null
+   *   The quote character, or NULL outside quotes.
+   */
+  protected function savedValueFindOpenQuote(string $command_line): ?string {
+    $quote = NULL;
+    $length = strlen($command_line);
+
+    for ($i = 0; $i < $length; $i++) {
+      $char = $command_line[$i];
+
+      if ($char === '\\' && $quote !== "'") {
+        $i++;
+
+        continue;
+      }
+
+      if ($char === $quote) {
+        $quote = NULL;
+      }
+      elseif ($quote === NULL && ($char === '"' || $char === "'")) {
+        $quote = $char;
+      }
+    }
+
+    return $quote;
+  }
+
 }
