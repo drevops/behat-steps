@@ -160,6 +160,8 @@ class CacheTraitTest extends UnitTestCase {
     yield 'only the page cache stores the page' => [['X-Drupal-Cache' => 'MISS', 'X-Drupal-Dynamic-Cache' => 'UNCACHEABLE (poor cacheability)'], TRUE, FALSE, 'The header "X-Drupal-Cache" is "MISS" and the header "X-Drupal-Dynamic-Cache" is "UNCACHEABLE (poor cacheability)".'];
     yield 'no cache stores the page' => [['X-Drupal-Cache' => 'UNCACHEABLE (request policy)', 'X-Drupal-Dynamic-Cache' => 'UNCACHEABLE (poor cacheability)'], FALSE, FALSE, 'The header "X-Drupal-Cache" is "UNCACHEABLE (request policy)" and the header "X-Drupal-Dynamic-Cache" is "UNCACHEABLE (poor cacheability)".'];
     yield 'only the page cache header' => [['X-Drupal-Cache' => 'HIT'], TRUE, TRUE, 'The header "X-Drupal-Cache" is "HIT".'];
+    yield 'control characters' => [['X-Drupal-Cache' => "UNCACHEABLE\e[2J\n(x)"], FALSE, FALSE, 'The header "X-Drupal-Cache" is "UNCACHEABLE [2J (x)".'];
+    yield 'a long value' => [['X-Drupal-Cache' => str_repeat('x', 300)], FALSE, FALSE, 'The header "X-Drupal-Cache" is "' . str_repeat('x', 200) . '".'];
     yield 'only the dynamic page cache header' => [['x-drupal-dynamic-cache' => ['MISS']], TRUE, FALSE, 'The header "X-Drupal-Dynamic-Cache" is "MISS".'];
   }
 

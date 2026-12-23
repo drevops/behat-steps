@@ -319,7 +319,10 @@ trait CacheTrait {
     $lines = [];
 
     foreach ($this->cacheGetPageHeaders() as $name => $value) {
-      $lines[] = sprintf('the header "%s" is "%s"', $name, $value);
+      // The site sends the value, so drop the control characters that could
+      // alter the terminal output.
+      $printable = trim((string) preg_replace('/[\p{Cc}\s]+/u', ' ', mb_scrub($value, 'UTF-8')));
+      $lines[] = sprintf('the header "%s" is "%s"', $name, mb_substr($printable, 0, 200));
     }
 
     return ucfirst(implode(' and ', $lines)) . '.';
