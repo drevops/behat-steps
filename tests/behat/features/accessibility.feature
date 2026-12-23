@@ -526,9 +526,9 @@ Feature: Check that AccessibilityTrait works
       """
       -> #shadow-host img
       """
-    And the output should not contain:
+    And a file matching ".logs/test_results/accessibility/junit-*.xml" should contain:
       """
-      -> .widget > img
+      [accepted] Reason: Replaced in the widget rebuild.
       """
 
   @test-trait:AccessibilityTrait @a11y-baseline
