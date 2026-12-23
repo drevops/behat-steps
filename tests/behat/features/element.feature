@@ -577,6 +577,166 @@ Feature: Check that ElementTrait works
       """
 
   @phpserver
+  Scenario: Assert "Then I should see the heading :heading with the level :level" works in a browser without JavaScript
+    When I visit "http://cli:8888/headings.html"
+    Then I should see the heading "Contact us" with the level 1
+    And I should see the heading "Team" with the level 2
+    And I should see the heading "Team" with the level 3
+    And I should see the heading "Email" with the level 4
+    And I should see the heading "Phone" with the level 3
+    And I should see the heading "Address" with the level 2
+
+  @phpserver
+  Scenario: Assert "Then I should see the following texts in order:" works in a browser without JavaScript
+    When I visit "http://cli:8888/headings.html"
+    Then I should see the following texts in order:
+      | Opening hours |
+      | Alpha         |
+      | Bravo         |
+      | Alpha         |
+      | Charlie Delta |
+
+  @javascript @phpserver
+  Scenario: Assert "Then I should see the heading :heading with the level :level" works in a JavaScript browser
+    When I visit "http://cli:8888/headings.html"
+    Then I should see the heading "Contact us" with the level 1
+    And I should see the heading "Team" with the level 2
+    And I should see the heading "Team" with the level 3
+    And I should see the heading "Email" with the level 4
+    And I should see the heading "Phone" with the level 3
+    And I should see the heading "Address" with the level 2
+
+  @javascript @phpserver
+  Scenario: Assert "Then I should see the following texts in order:" works in a JavaScript browser
+    When I visit "http://cli:8888/headings.html"
+    Then I should see the following texts in order:
+      | Opening hours |
+      | Alpha         |
+      | Bravo         |
+      | Alpha         |
+      | Charlie Delta |
+
+  @test-trait:ElementTrait
+  Scenario: Assert "Then I should see the heading :heading with the level :level" fails when the heading has another level
+    Given some behat configuration
+    And scenario steps tagged with "@phpserver":
+      """
+      When I visit "http://cli:8888/headings.html"
+      Then I should see the heading "Contact us" with the level 2
+      """
+    When I run "behat --no-colors"
+    Then it should fail with an error:
+      """
+      Heading with the level 2 with text "Contact us" not found.
+      """
+
+  @test-trait:ElementTrait
+  Scenario: Assert "Then I should see the heading :heading with the level :level" fails when "aria-level" replaces the level of the tag
+    Given some behat configuration
+    And scenario steps tagged with "@phpserver":
+      """
+      When I visit "http://cli:8888/headings.html"
+      Then I should see the heading "Email" with the level 2
+      """
+    When I run "behat --no-colors"
+    Then it should fail with an error:
+      """
+      Heading with the level 2 with text "Email" not found.
+      """
+
+  @test-trait:ElementTrait
+  Scenario: Assert "Then I should see the heading :heading with the level :level" fails when the element has no heading role
+    Given some behat configuration
+    And scenario steps tagged with "@phpserver":
+      """
+      When I visit "http://cli:8888/headings.html"
+      Then I should see the heading "Level without role" with the level 2
+      """
+    When I run "behat --no-colors"
+    Then it should fail with an error:
+      """
+      Heading with the level 2 with text "Level without role" not found.
+      """
+
+  @test-trait:ElementTrait
+  Scenario: Assert "Then I should see the heading :heading with the level :level" fails when the level is not a number
+    Given some behat configuration
+    And scenario steps tagged with "@phpserver":
+      """
+      When I visit "http://cli:8888/headings.html"
+      Then I should see the heading "Contact us" with the level "h1"
+      """
+    When I run "behat --no-colors"
+    Then it should fail with an exception:
+      """
+      The level must be an integer, but "h1" was given.
+      """
+
+  @test-trait:ElementTrait
+  Scenario: Assert "Then I should see the following texts in order:" fails when a text is out of place
+    Given some behat configuration
+    And scenario steps tagged with "@phpserver":
+      """
+      When I visit "http://cli:8888/headings.html"
+      Then I should see the following texts in order:
+        | Alpha         |
+        | Charlie Delta |
+        | Bravo         |
+      """
+    When I run "behat --no-colors"
+    Then it should fail with an error:
+      """
+      The text "Bravo" was not found after the text "Charlie Delta".
+      """
+
+  @test-trait:ElementTrait
+  Scenario: Assert "Then I should see the following texts in order:" fails when a text is missing
+    Given some behat configuration
+    And scenario steps tagged with "@phpserver":
+      """
+      When I visit "http://cli:8888/headings.html"
+      Then I should see the following texts in order:
+        | Alpha |
+        | Zulu  |
+      """
+    When I run "behat --no-colors"
+    Then it should fail with an error:
+      """
+      The text "Zulu" was not found.
+      """
+
+  @test-trait:ElementTrait
+  Scenario: Assert "Then I should see the following texts in order:" fails when a repeated text appears too few times
+    Given some behat configuration
+    And scenario steps tagged with "@phpserver":
+      """
+      When I visit "http://cli:8888/headings.html"
+      Then I should see the following texts in order:
+        | Bravo |
+        | Bravo |
+      """
+    When I run "behat --no-colors"
+    Then it should fail with an error:
+      """
+      The text "Bravo" was not found after the text "Bravo".
+      """
+
+  @test-trait:ElementTrait
+  Scenario: Assert "Then I should see the following texts in order:" fails when the table has 2 columns
+    Given some behat configuration
+    And scenario steps tagged with "@phpserver":
+      """
+      When I visit "http://cli:8888/headings.html"
+      Then I should see the following texts in order:
+        | Alpha | Bravo |
+      """
+    When I run "behat --no-colors"
+    Then it should fail with an exception:
+      """
+      The table of texts must have 1 column, but 2 were given.
+      """
+
+  @phpserver
   Scenario: Text appears after another text
     When I visit "http://cli:8888/elements.html"
     Then I should see the text "Copyright 2024" after the text "Welcome"

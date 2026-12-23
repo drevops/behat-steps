@@ -12,6 +12,7 @@ custom_edit_url: null
 
 >  Interact with HTML elements using CSS selectors and DOM attributes.
 >  - Assert element visibility, attribute values, and viewport positioning.
+>  - Assert headings, their levels and the order of texts on the page.
 >  - Execute JavaScript-based interactions with element state verification.
 >  - Answer browser dialogs, assert their messages and scroll the page.
 >  - Save the text or an attribute of an element for later steps.
@@ -264,6 +265,19 @@ Then I should not see the heading "Admin"
 </details>
 
 <details>
+  <summary><code>@Then I should see the heading :heading with the level :level</code></summary>
+
+<br/>
+Assert that a heading with the text and the level exists
+<br/><br/>
+
+```gherkin
+Then I should see the heading "Contact us" with the level 1
+```
+
+</details>
+
+<details>
   <summary><code>@Then I should see the button :button</code></summary>
 
 <br/>
@@ -337,6 +351,22 @@ Assert that one text string appears after another on the page
 
 ```gherkin
 Then I should see the text "Welcome" after the text "Home"
+```
+
+</details>
+
+<details>
+  <summary><code>@Then I should see the following texts in order:</code></summary>
+
+<br/>
+Assert that several texts appear on the page in the given order
+<br/><br/>
+
+```gherkin
+Then I should see the following texts in order:
+  | Alpha   |
+  | Bravo   |
+  | Charlie |
 ```
 
 </details>

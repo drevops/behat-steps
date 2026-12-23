@@ -16,6 +16,7 @@ use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 /**
  * Assert `<meta>` tags and head/SEO markup in page markup.
  *
+ * - Assert the page title.
  * - Assert presence and content of meta tags.
  * - Verify meta tag content is free of HTML markup.
  * - Assert canonical URL, robots directives and indexability.
@@ -40,6 +41,84 @@ trait MetatagTrait {
    * The JSON-LD property value that asserts the property is not empty.
    */
   protected const string METATAG_JSON_LD_NOT_EMPTY = '[not_empty]';
+
+  /**
+   * Assert that the page title equals a value.
+   *
+   * Reads the `<title>` element. Any run of whitespace counts as 1 space.
+   *
+   * @code
+   * Then the page title should be "Contact us | Example"
+   * @endcode
+   *
+   * @actor:system
+   */
+  #[Then('the page title should be :title')]
+  public function metatagAssertTitleEquals(string $title): void {
+    $actual = $this->metatagGetTitle();
+
+    if ($actual !== $this->stringNormalizeWhitespace($title)) {
+      throw new ExpectationException(sprintf('The page title is "%s", but expected "%s".', $actual, $title), $this->getSession()->getDriver());
+    }
+  }
+
+  /**
+   * Assert that the page title does not equal a value.
+   *
+   * Fails when the page has no title.
+   *
+   * @code
+   * Then the page title should not be "Page not found | Example"
+   * @endcode
+   *
+   * @actor:system
+   */
+  #[Then('the page title should not be :title')]
+  public function metatagAssertTitleNotEquals(string $title): void {
+    $actual = $this->metatagGetTitle();
+
+    if ($actual === $this->stringNormalizeWhitespace($title)) {
+      throw new ExpectationException(sprintf('The page title is "%s", but it should not be.', $actual), $this->getSession()->getDriver());
+    }
+  }
+
+  /**
+   * Assert that the page title contains a value.
+   *
+   * @code
+   * Then the page title should contain "Contact us"
+   * @endcode
+   *
+   * @actor:system
+   */
+  #[Then('the page title should contain :partial_title')]
+  public function metatagAssertTitleContains(string $partial_title): void {
+    $actual = $this->metatagGetTitle();
+
+    if (!str_contains($actual, $this->stringNormalizeWhitespace($partial_title))) {
+      throw new ExpectationException(sprintf('The page title "%s" does not contain "%s".', $actual, $partial_title), $this->getSession()->getDriver());
+    }
+  }
+
+  /**
+   * Assert that the page title does not contain a value.
+   *
+   * Fails when the page has no title.
+   *
+   * @code
+   * Then the page title should not contain "Error"
+   * @endcode
+   *
+   * @actor:system
+   */
+  #[Then('the page title should not contain :partial_title')]
+  public function metatagAssertTitleNotContains(string $partial_title): void {
+    $actual = $this->metatagGetTitle();
+
+    if (str_contains($actual, $this->stringNormalizeWhitespace($partial_title))) {
+      throw new ExpectationException(sprintf('The page title "%s" contains "%s", but it should not.', $actual, $partial_title), $this->getSession()->getDriver());
+    }
+  }
 
   /**
    * Assert that a meta tag with specific attributes and values exists.
@@ -414,6 +493,30 @@ trait MetatagTrait {
   #[Then('a :schema_type JSON-LD item with the following properties should exist:')]
   public function metatagAssertJsonLdItemExistsWithProperties(string $schema_type, TableNode $table): void {
     $this->metatagAssertJsonLdItemHasProperties($schema_type, $this->metatagParseJsonLdPropertyTable($table));
+  }
+
+  /**
+   * Get the title of the page.
+   *
+   * @return string
+   *   The text of the `<title>` element, with each run of whitespace collapsed
+   *   to 1 space.
+   *
+   * @throws \Behat\Mink\Exception\ElementNotFoundException
+   *   When the page has no title element.
+   */
+  public function metatagGetTitle(): string {
+    $element = $this->getSession()->getPage()->find('xpath', '//head/title');
+
+    if (!$element instanceof NodeElement) {
+      throw new ElementNotFoundException($this->getSession()->getDriver(), 'page title');
+    }
+
+    // WebDriver returns no text for an element that isn't rendered, so read
+    // the markup.
+    $title = html_entity_decode($element->getHtml(), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+    return $this->stringNormalizeWhitespace(str_replace("\u{00A0}", ' ', $title));
   }
 
   /**

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace DrevOps\BehatSteps\Steps\Web;
 
+use Behat\Gherkin\Node\TableNode;
 use Behat\Mink\Element\NodeElement;
 use Behat\Mink\Exception\ElementNotFoundException;
 use Behat\Mink\Exception\ExpectationException;
@@ -21,6 +22,7 @@ use DrevOps\BehatSteps\Steps\Helper\Web\StringTrait;
  * Interact with HTML elements using CSS selectors and DOM attributes.
  *
  * - Assert element visibility, attribute values, and viewport positioning.
+ * - Assert headings, their levels and the order of texts on the page.
  * - Execute JavaScript-based interactions with element state verification.
  * - Answer browser dialogs, assert their messages and scroll the page.
  * - Save the text or an attribute of an element for later steps.
@@ -342,6 +344,29 @@ trait ElementTrait {
   }
 
   /**
+   * Assert that a heading with the text and the level exists.
+   *
+   * Matches the text of the heading exactly. An `h1` to `h6` element has the
+   * level of its tag, unless its `aria-level` sets another. An element with the
+   * `heading` role counts too, at its `aria-level` or at the level 2 without
+   * one.
+   *
+   * @code
+   * Then I should see the heading "Contact us" with the level 1
+   * @endcode
+   *
+   * @actor:person
+   */
+  #[Then('I should see the heading :heading with the level :level')]
+  public function elementAssertHeadingExistsWithLevel(string $heading, string $level): void {
+    $level = $this->stringParseInteger($level, 'level', 1);
+
+    if (!$this->headingFindWithLevel($this->getSession()->getPage(), $heading, $level) instanceof NodeElement) {
+      throw new ElementNotFoundException($this->getSession()->getDriver(), sprintf('heading with the level %d', $level), 'text', $heading);
+    }
+  }
+
+  /**
    * Assert that a button exists.
    *
    * Matches by id, name, title, alt or value.
@@ -451,6 +476,30 @@ trait ElementTrait {
     if ($pos1 <= $pos2) {
       throw new ExpectationException(sprintf('The text "%s" appears before the text "%s".', $text1, $text2), $this->getSession()->getDriver());
     }
+  }
+
+  /**
+   * Assert that several texts appear on the page in the given order.
+   *
+   * The table has 1 column. Each text has to appear after the end of the one
+   * above it, with any other text in between, so a text listed twice has to
+   * appear twice. Any run of whitespace counts as 1 space.
+   *
+   * With a browser driver that doesn't run JavaScript, the page text starts
+   * with the page title, so a text in the title counts as the first one.
+   *
+   * @code
+   * Then I should see the following texts in order:
+   *   | Alpha   |
+   *   | Bravo   |
+   *   | Charlie |
+   * @endcode
+   *
+   * @actor:person
+   */
+  #[Then('I should see the following texts in order:')]
+  public function elementAssertTextsExistInOrder(TableNode $table): void {
+    $this->elementAssertTextsMatchOrder($this->elementParseTextTable($table));
   }
 
   /**
@@ -1087,6 +1136,65 @@ trait ElementTrait {
 
     // @codeCoverageIgnoreEnd
     return $position;
+  }
+
+  /**
+   * Assert that texts appear on the page in the order of the list.
+   *
+   * @param array<int, string> $texts
+   *   The texts. Any run of whitespace in them counts as 1 space.
+   *
+   * @throws \Behat\Mink\Exception\ExpectationException
+   *   When a text is missing or doesn't appear after the one before it.
+   */
+  public function elementAssertTextsMatchOrder(array $texts): void {
+    $content = $this->stringNormalizeWhitespace($this->getSession()->getPage()->getText());
+    $offset = 0;
+    $previous = NULL;
+
+    foreach ($texts as $text) {
+      $text = $this->stringNormalizeWhitespace($text);
+      $position = strpos($content, $text, $offset);
+
+      if ($position === FALSE) {
+        $message = $previous !== NULL && str_contains($content, $text) ? sprintf('The text "%s" was not found after the text "%s".', $text, $previous) : sprintf('The text "%s" was not found.', $text);
+
+        throw new ExpectationException($message, $this->getSession()->getDriver());
+      }
+
+      $offset = $position + strlen($text);
+      $previous = $text;
+    }
+  }
+
+  /**
+   * Parse a table of 1 column into a list of texts.
+   *
+   * @param \Behat\Gherkin\Node\TableNode $table
+   *   The table, with 1 text per row and no header.
+   *
+   * @return array<int, string>
+   *   The texts.
+   *
+   * @throws \RuntimeException
+   *   When the table has several columns or an empty cell.
+   */
+  protected function elementParseTextTable(TableNode $table): array {
+    $texts = [];
+
+    foreach ($table->getRows() as $index => $row) {
+      if (count($row) !== 1) {
+        throw new \RuntimeException(sprintf('The table of texts must have 1 column, but %d were given.', count($row)));
+      }
+
+      if (trim($row[0]) === '') {
+        throw new \RuntimeException(sprintf('The text in the row %d of the table must not be empty.', $index + 1));
+      }
+
+      $texts[] = $row[0];
+    }
+
+    return $texts;
   }
 
   /**

@@ -15,7 +15,7 @@ When no step says what a scenario needs, an AI coding agent can write a step of 
 | [DateTrait](#datetrait) | 3 | Convert relative date expressions into timestamps or formatted dates. |
 | [DiagnosticsTrait](#diagnosticstrait) | 12 | Append on-failure diagnostics to the failure message of any failed step. |
 | [DropzoneTrait](#dropzonetrait) | 1 | Simulate a real multi-file drag-and-drop gesture onto a Dropzone target. |
-| [ElementTrait](#elementtrait) | 10 | Interact with HTML elements using CSS selectors and DOM attributes. |
+| [ElementTrait](#elementtrait) | 11 | Interact with HTML elements using CSS selectors and DOM attributes. |
 | [FieldTrait](#fieldtrait) | 14 | Manipulate form fields and verify widget functionality. |
 | [FileDownloadTrait](#filedownloadtrait) | 8 | Test file download functionality with content verification. |
 | [IframeTrait](#iframetrait) | 1 | Switch between iframes and the root document. |
@@ -23,7 +23,7 @@ When no step says what a scenario needs, an AI coding agent can write a step of 
 | [JsonTrait](#jsontrait) | 10 | Assert JSON responses with path, document and schema checks. |
 | [MappingTrait](#mappingtrait) | 3 | Replace `{{ Key }}` tokens in step arguments and table cells. |
 | [MessageTrait](#messagetrait) | 3 | Assert status, error, warning and success messages rendered on the page. |
-| [MetatagTrait](#metatagtrait) | 16 | Assert `<meta>` tags and head/SEO markup in page markup. |
+| [MetatagTrait](#metatagtrait) | 17 | Assert `<meta>` tags and head/SEO markup in page markup. |
 | [ModalTrait](#modaltrait) | 9 | Interact with and assert modals. |
 | [PageHealthTrait](#pagehealthtrait) | 4 | Check a site for broken pages, redirects, crawler rules and images. |
 | [PathTrait](#pathtrait) | 4 | Navigate and verify paths with URL validation. |
@@ -36,7 +36,7 @@ When no step says what a scenario needs, an AI coding agent can write a step of 
 | [XmlTrait](#xmltrait) | 9 | Assert XML responses with element and attribute checks. |
 | [DialogTrait](#dialogtrait) | 6 | Answers the browser dialogs of a page and records their messages. |
 | [FixtureDirectoryTrait](#fixturedirectorytrait) | 5 | Resolves fixture files in the directory Mink's `files_path` parameter names. |
-| [HeadingTrait](#headingtrait) | 1 | Finds a heading by its text within the page or an element of it. |
+| [HeadingTrait](#headingtrait) | 2 | Finds a heading by its text within the page or an element of it. |
 | [JsonPathTrait](#jsonpathtrait) | 4 | Looks up values in decoded JSON with JSONPath expressions. |
 | [PageFetchTrait](#pagefetchtrait) | 1 | Requests pages as the scenario's visitor and reads how they respond. |
 | [PageTrait](#pagetrait) | 3 | Reads the path and the visible elements of the page in the browser. |
@@ -724,6 +724,15 @@ Drop files on a target element in a single native drop event
 > Interact with HTML elements using CSS selectors and DOM attributes.
 
 <details>
+  <summary><code>public function elementAssertTextsMatchOrder(array $texts): void</code></summary>
+
+<br/>
+Assert that texts appear on the page in the order of the list
+<br/><br/>
+
+</details>
+
+<details>
   <summary><code>public function elementExecuteJs(string $selector, string $script)</code></summary>
 
 <br/>
@@ -1351,6 +1360,15 @@ The Twitter Card tags required by "the Twitter Card tags should be valid"
 
 <br/>
 Get the robots meta tag directives as lower-cased tokens
+<br/><br/>
+
+</details>
+
+<details>
+  <summary><code>public function metatagGetTitle(): string</code></summary>
+
+<br/>
+Get the title of the page
 <br/><br/>
 
 </details>
@@ -2234,6 +2252,15 @@ Read a file in the fixtures directory
 
 <br/>
 Find a heading whose text matches exactly
+<br/><br/>
+
+</details>
+
+<details>
+  <summary><code>public function headingFindWithLevel(TraversableElement $container, string $heading, int $level): ?NodeElement</code></summary>
+
+<br/>
+Find a heading whose text matches exactly and whose level is the given one
 <br/><br/>
 
 </details>

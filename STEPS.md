@@ -1086,6 +1086,7 @@ When I drop the following files on the dropzone ".dropzone":
 
 >  Interact with HTML elements using CSS selectors and DOM attributes.
 >  - Assert element visibility, attribute values, and viewport positioning.
+>  - Assert headings, their levels and the order of texts on the page.
 >  - Execute JavaScript-based interactions with element state verification.
 >  - Answer browser dialogs, assert their messages and scroll the page.
 >  - Save the text or an attribute of an element for later steps.
@@ -1337,6 +1338,19 @@ Then I should not see the heading "Admin"
 </details>
 
 <details>
+  <summary><code>@Then I should see the heading :heading with the level :level</code></summary>
+
+<br/>
+Assert that a heading with the text and the level exists
+<br/><br/>
+
+```gherkin
+Then I should see the heading "Contact us" with the level 1
+```
+
+</details>
+
+<details>
   <summary><code>@Then I should see the button :button</code></summary>
 
 <br/>
@@ -1410,6 +1424,22 @@ Assert that one text string appears after another on the page
 
 ```gherkin
 Then I should see the text "Welcome" after the text "Home"
+```
+
+</details>
+
+<details>
+  <summary><code>@Then I should see the following texts in order:</code></summary>
+
+<br/>
+Assert that several texts appear on the page in the given order
+<br/><br/>
+
+```gherkin
+Then I should see the following texts in order:
+  | Alpha   |
+  | Bravo   |
+  | Charlie |
 ```
 
 </details>
@@ -3335,6 +3365,7 @@ Then I should not see the following warning messages:
 [Source](src/Steps/Web/MetatagTrait.php), [Example](tests/behat/features/metatag.feature)
 
 >  Assert `<meta>` tags and head/SEO markup in page markup.
+>  - Assert the page title.
 >  - Assert presence and content of meta tags.
 >  - Verify meta tag content is free of HTML markup.
 >  - Assert canonical URL, robots directives and indexability.
@@ -3342,6 +3373,58 @@ Then I should not see the following warning messages:
 >  - Assert Open Graph and Twitter Card completeness.
 >  - Assert schema.org JSON-LD items and their properties.
 
+
+<details>
+  <summary><code>@Then the page title should be :title</code></summary>
+
+<br/>
+Assert that the page title equals a value
+<br/><br/>
+
+```gherkin
+Then the page title should be "Contact us | Example"
+```
+
+</details>
+
+<details>
+  <summary><code>@Then the page title should not be :title</code></summary>
+
+<br/>
+Assert that the page title does not equal a value
+<br/><br/>
+
+```gherkin
+Then the page title should not be "Page not found | Example"
+```
+
+</details>
+
+<details>
+  <summary><code>@Then the page title should contain :partial_title</code></summary>
+
+<br/>
+Assert that the page title contains a value
+<br/><br/>
+
+```gherkin
+Then the page title should contain "Contact us"
+```
+
+</details>
+
+<details>
+  <summary><code>@Then the page title should not contain :partial_title</code></summary>
+
+<br/>
+Assert that the page title does not contain a value
+<br/><br/>
+
+```gherkin
+Then the page title should not contain "Error"
+```
+
+</details>
 
 <details>
   <summary><code>@Then the meta tag with the following attributes should exist:</code></summary>

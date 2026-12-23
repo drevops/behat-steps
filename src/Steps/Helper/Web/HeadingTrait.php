@@ -36,4 +36,61 @@ trait HeadingTrait {
     return NULL;
   }
 
+  /**
+   * Find a heading whose text matches exactly and whose level is the given one.
+   *
+   * Any `h1` to `h6` element and any element with the `heading` role counts,
+   * unless another role replaces it. A valid `aria-level` sets the level. An
+   * `h1` to `h6` element without one has the level of its tag, and any other
+   * element has the level 2, the ARIA default.
+   *
+   * @param \Behat\Mink\Element\TraversableElement $container
+   *   The element to search within, such as the page or a region.
+   * @param string $heading
+   *   The heading text. Whitespace around the element's text is ignored.
+   * @param int $level
+   *   The heading level.
+   *
+   * @return \Behat\Mink\Element\NodeElement|null
+   *   The first matching heading, or NULL when the container holds none.
+   */
+  public function headingFindWithLevel(TraversableElement $container, string $heading, int $level): ?NodeElement {
+    foreach ($container->findAll('css', 'h1, h2, h3, h4, h5, h6, [role~="heading"]') as $element) {
+      if (trim($element->getText()) === $heading && $this->headingResolveLevel($element) === $level) {
+        return $element;
+      }
+    }
+
+    return NULL;
+  }
+
+  /**
+   * Resolve the level of a heading from its tag, role and `aria-level`.
+   *
+   * @param \Behat\Mink\Element\NodeElement $element
+   *   The element.
+   *
+   * @return int|null
+   *   The level, or NULL when the element's role is not a heading.
+   */
+  protected function headingResolveLevel(NodeElement $element): ?int {
+    $is_native = preg_match('/^h([1-6])$/i', $element->getTagName(), $matches) === 1;
+    $role = strtolower(trim((string) $element->getAttribute('role')));
+
+    // The first role applies when the attribute lists several.
+    $role = (string) strtok($role, " \t\r\n\f");
+
+    if ($role !== 'heading' && !($is_native && $role === '')) {
+      return NULL;
+    }
+
+    $level = filter_var($element->getAttribute('aria-level'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+
+    if ($level !== FALSE) {
+      return $level;
+    }
+
+    return $is_native ? (int) $matches[1] : 2;
+  }
+
 }
