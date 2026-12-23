@@ -36,9 +36,9 @@ GitHub Actions tests every pull request and publishes the documentation site. Pa
 
 ## Surfaces
 ### S1 Response parsing and reports
-- paths: `src/Steps/Web/XmlTrait.php`, `src/Steps/Web/JsonTrait.php`, `src/Steps/Web/MetatagTrait.php`, `src/Steps/Web/AccessibilityTrait.php`, `src/Steps/Web/DiagnosticsTrait.php`
+- paths: `src/Steps/Web/XmlTrait.php`, `src/Steps/Web/JsonTrait.php`, `src/Steps/Web/MetatagTrait.php`, `src/Steps/Web/AccessibilityTrait.php`, `src/Steps/Web/DiagnosticsTrait.php`, `src/Steps/Web/WaitTrait.php`, `src/Steps/Helper/Web/PageTrait.php`
 - reached by: P1
-- input: response bodies, page markup and accessibility findings
+- input: response bodies, page markup, accessibility findings, and the page text, URL, element visibility and pending AJAX URLs a wait reads. A wait only compares those values or names them in a failure message.
 - invariants:
   - I1 Validating a response against a DTD resolves no external entity: the entity loader returns NULL and `LIBXML_NONET` is set. Enforced: `src/Steps/Web/XmlTrait.php` `xmlAssertResponseMatchesDtd`.
   - I2 Every value from a page is escaped before it enters the HTML or JUnit accessibility report. Enforced: `src/Steps/Web/AccessibilityTrait.php` `accessibilityRenderIssueList`, `accessibilityRenderJunit`, `accessibilityRenderAggregate`.
