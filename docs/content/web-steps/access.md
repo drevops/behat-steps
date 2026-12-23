@@ -1,7 +1,7 @@
 ---
 title: "Page access - Web steps"
 sidebar_label: "Page access"
-sidebar_position: 21
+sidebar_position: 22
 description: "Check which pages the visitor has access to."
 custom_edit_url: null
 ---

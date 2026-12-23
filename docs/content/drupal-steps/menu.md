@@ -1,7 +1,7 @@
 ---
 title: "Menus - Drupal steps"
 sidebar_label: "Menus"
-sidebar_position: 17
+sidebar_position: 18
 description: "Manage Drupal menus and menu links."
 custom_edit_url: null
 ---

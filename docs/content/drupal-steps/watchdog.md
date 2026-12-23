@@ -1,7 +1,7 @@
 ---
 title: "Watchdog - Drupal steps"
 sidebar_label: "Watchdog"
-sidebar_position: 28
+sidebar_position: 29
 description: "Assert Drupal does not trigger PHP errors during scenarios using Watchdog."
 custom_edit_url: null
 ---

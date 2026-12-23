@@ -15,9 +15,9 @@ The steps layer, `src/Steps`, is the part you use every day: the traits that hol
 
 The layer has 5 directories:
 
-- `src/Steps/Web` holds 33 step traits for any website.
-- `src/Steps/Drupal` holds 29 step traits for a Drupal site.
-- `src/Steps/Helper/Web` holds 17 helper traits. They cover browser dialogs, fixture directories, heading lookup, JavaScript error collection, JSON path lookup, last-step tracking, returns to a site the scenario left, page path and visible element reads, page status and redirect reads, the request header bag, REST response reads, `robots.txt` rules, saved values, sitemap reads, string shaping, table transposition and token replacement.
+- `src/Steps/Web` holds 34 step traits for any website.
+- `src/Steps/Drupal` holds 30 step traits for a Drupal site.
+- `src/Steps/Helper/Web` holds 18 helper traits. They cover browser dialogs, fixture directories, heading lookup, JavaScript error collection, JSON path lookup, last-step tracking, waiting for the page to change, returns to a site the scenario left, page path and visible element reads, page status and redirect reads, the request header bag, REST response reads, `robots.txt` rules, saved values, sitemap reads, string shaping, table transposition and token replacement.
 - `src/Steps/Helper/Drupal` holds 5 helper traits: the entity lifecycle, authentication, static caches, fixture files and entity lookups.
 - `src/Steps/Exception` holds `AssertionException`, which a trait that never uses the browser throws when an assertion fails.
 
@@ -48,7 +48,7 @@ A step reaches out in 1 of 3 ways, through methods of `WebRawContext` or Mink:
 The step traits fall into 3 groups by what they need to run:
 
 - `MessageTrait`, `MappingTrait`, `RegionTrait` and `BasicAuthTrait` under `Steps/Web` need the extension's configuration but no backend.
-- Every other trait under `Steps/Web` needs no configuration and no backend. The same is true of `BatchTrait`, `BigPipeTrait` and `ConfigOverrideTrait` under `Steps/Drupal`. `ConfigOverrideTrait` sets its `X-Config-No-Override` header on HTTP requests and passes it to every backend of the scenario that provides `RequestEnvironmentCapabilityInterface`. The trait still runs when the scenario has no such backend.
+- Every other trait under `Steps/Web` needs no configuration and no backend. The same is true of `BatchTrait`, `BigPipeTrait`, `ConfigOverrideTrait` and `MediaLibraryTrait` under `Steps/Drupal`. `ConfigOverrideTrait` sets its `X-Config-No-Override` header on HTTP requests and passes it to every backend of the scenario that provides `RequestEnvironmentCapabilityInterface`. The trait still runs when the scenario has no such backend.
 - Every other trait under `Steps/Drupal` resolves the capabilities it works through, so it runs on any backend that provides them.
 
 [What a trait needs from the backend](../../../CONTRIBUTING.md#what-a-trait-needs-from-the-backend) lists which trait uses which capability.

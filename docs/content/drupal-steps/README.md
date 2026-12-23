@@ -56,6 +56,7 @@ You can find a step in 3 ways:
 | [Files](file.md) | `Drupal\FileTrait` | Manage Drupal file entities with upload and storage operations. |
 | [Languages](language.md) | `Drupal\LanguageTrait` | Create the languages a scenario needs. |
 | [Media](media.md) | `Drupal\MediaTrait` | Manage Drupal media entities with type-specific field handling. |
+| [Media library](media-library.md) | `Drupal\MediaLibraryTrait` | Fill in media fields through the media library dialog. |
 | [Menus](menu.md) | `Drupal\MenuTrait` | Manage Drupal menus and menu links. |
 | [Modules](module.md) | `Drupal\ModuleTrait` | Enable and disable Drupal modules with automatic state restoration. |
 | [Paragraphs](paragraphs.md) | `Drupal\ParagraphsTrait` | Manage Drupal paragraphs entities with structured field data. |

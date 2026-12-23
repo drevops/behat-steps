@@ -1,7 +1,7 @@
 ---
 title: "Redirects - Drupal steps"
 sidebar_label: "Redirects"
-sidebar_position: 21
+sidebar_position: 22
 description: "Manage Drupal redirect entities provided by the contrib redirect module."
 custom_edit_url: null
 ---

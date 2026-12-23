@@ -1,7 +1,7 @@
 ---
 title: "JSON responses - Web steps"
 sidebar_label: "JSON responses"
-sidebar_position: 14
+sidebar_position: 15
 description: "Assert JSON responses with path, document and schema checks."
 custom_edit_url: null
 ---

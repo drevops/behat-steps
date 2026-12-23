@@ -38,7 +38,7 @@ A step never names a browser. It requests a capability, such as running JavaScri
 
 These steps and hooks need each capability:
 
-- Running the page's JavaScript: the AJAX waits, [Browser storage](../web-steps/storage.md), iframes, modals, browser dialogs, drag-and-drop uploads, the image check and some form widgets.
+- Running the page's JavaScript: the AJAX waits, [Browser storage](../web-steps/storage.md), iframes, modals, browser dialogs, drag-and-drop uploads, the [Autocomplete fields](../web-steps/autocomplete.md) and [Media library](../drupal-steps/media-library.md) steps, the image check and some form widgets.
 - Pressing keys: the [Keyboard](../web-steps/keyboard.md) steps.
 - Reading, setting and deleting cookies: the [Cookies](../web-steps/cookie.md) steps, and the detached [HTTP client](http-clients.md), which sends the visitor's cookies.
 - Setting request headers: the `X-Config-No-Override` header that [Config overrides](../drupal-steps/config-override.md) sends.
@@ -66,10 +66,12 @@ A few hooks and steps carry on when the browser lacks a capability, skipping or 
 - The JavaScript error check of [JavaScript errors](../web-steps/javascript.md) doesn't run on a browser that can't run JavaScript, so a BrowserKit scenario never fails for it.
 - The `@disable-form-validation` tag and the `the browser validation for the form :selector is disabled` step of [Form fields](../web-steps/field.md) change nothing on a browser that can't run JavaScript, because that browser doesn't validate forms either.
 - The [Waits](../web-steps/wait.md) steps that wait for an element, a text or a path check the page once on a browser that can't run JavaScript, because the page never changes by itself there. An element in the markup counts as visible, even when CSS hides it.
-- `I fill in the WYSIWYG field :field with :value`, also of [Form fields](../web-steps/field.md), sets the field's value directly on a browser that can't run JavaScript, rather than through its editor.
+- The WYSIWYG steps, also of [Form fields](../web-steps/field.md), fill and read the plain text area on a browser that can't run JavaScript, rather than the editor.
 - The `X-Config-No-Override` header of [Config overrides](../drupal-steps/config-override.md) isn't sent on a browser that can't set request headers.
 
 Selenium2 sends key presses as synthetic events, through a JavaScript library its browser driver bundles. Chrome sends real key events. Both work for the keyboard steps.
+
+The 2 also upload files differently. Selenium2 sends the file to the browser, wherever it runs. Chrome reads the file itself, so when Chrome runs in a container of its own, mount the fixtures directory there at the same path.
 
 ## How a scenario picks a browser
 

@@ -1,7 +1,7 @@
 ---
 title: "Basic authentication - Web steps"
 sidebar_label: "Basic authentication"
-sidebar_position: 2
+sidebar_position: 3
 description: "Keep HTTP basic authentication applied across session resets."
 custom_edit_url: null
 ---

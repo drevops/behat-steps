@@ -1,7 +1,7 @@
 ---
 title: "Form fields - Web steps"
 sidebar_label: "Form fields"
-sidebar_position: 11
+sidebar_position: 12
 description: "Manipulate form fields and verify widget functionality."
 custom_edit_url: null
 ---
@@ -12,6 +12,7 @@ custom_edit_url: null
 
 >  Manipulate form fields and verify widget functionality.
 >  - Set field values for various input types including selects and WYSIWYG.
+>  - Assert the content of a WYSIWYG field and append to it.
 >  - Assert field existence, state, and selected options.
 >  - Support for specialized widgets like color pickers and rich text editors.
 >  - Save the value of a field for later steps.
@@ -27,6 +28,7 @@ custom_edit_url: null
 | `field.enabled` | boolean | `TRUE` | `@behat-steps-skip:FieldTrait` | If `TRUE`, strips HTML5 validation after each step from every form of a `@disable-form-validation` scenario, and from the forms `the browser validation for the form :selector is disabled` names. If `FALSE`, the tag does nothing, and that step strips validation only from the page it runs on. |
 | `field.add_more_button_selectors` | map | `[...]` | - | The CSS selectors of the "Add another item" button of a multi-value field, tried in order within the field's wrapper. When none matches, the step looks for a submit input whose name contains `_add_more` or whose value contains `Add another`, or a button whose name contains `_add_more` or whose text contains `Add another`. |
 | `field.required_marker_selectors` | map | `[...]` | - | The CSS selectors that mark a field as required, checked on the field, on its label and inside the label. On the field and the label, only a class such as `.form-required` or an attribute such as `[required]` counts. A `*` in the label's text also marks the field as required. |
+| `field.wysiwyg_timeout` | integer | `5` | - | The longest time, in seconds, the WYSIWYG steps wait for the CKEditor 4 or CKEditor 5 editor of the field to load. A browser driver that cannot run JavaScript reads and fills the plain text area instead. |
 
 ## Steps
 
@@ -85,6 +87,19 @@ Set value for WYSIWYG field
 
 ```gherkin
 When I fill in the WYSIWYG field "edit-body-0-value" with "<p>This is a <strong>formatted</strong> paragraph.</p>"
+```
+
+</details>
+
+<details>
+  <summary><code>@When I append :value to the WYSIWYG field :field</code></summary>
+
+<br/>
+Append a value to the content of a WYSIWYG field
+<br/><br/>
+
+```gherkin
+When I append "<p>One more paragraph.</p>" to the WYSIWYG field "Body"
 ```
 
 </details>
@@ -277,6 +292,32 @@ Assert that a field is not empty
 
 ```gherkin
 Then the field "Name" should not be empty
+```
+
+</details>
+
+<details>
+  <summary><code>@Then the WYSIWYG field :field should contain :value</code></summary>
+
+<br/>
+Assert that the content of a WYSIWYG field contains a value
+<br/><br/>
+
+```gherkin
+Then the WYSIWYG field "Body" should contain "Welcome"
+```
+
+</details>
+
+<details>
+  <summary><code>@Then the WYSIWYG field :field should not contain :value</code></summary>
+
+<br/>
+Assert that the content of a WYSIWYG field does not contain a value
+<br/><br/>
+
+```gherkin
+Then the WYSIWYG field "Body" should not contain "Lorem ipsum"
 ```
 
 </details>

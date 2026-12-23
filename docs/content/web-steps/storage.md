@@ -1,7 +1,7 @@
 ---
 title: "Browser storage - Web steps"
 sidebar_label: "Browser storage"
-sidebar_position: 3
+sidebar_position: 4
 description: "Set, remove and assert the browser's local and session storage items."
 custom_edit_url: null
 ---

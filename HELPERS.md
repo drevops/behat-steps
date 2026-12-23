@@ -7,6 +7,7 @@ When no step says what a scenario needs, an AI coding agent can write a step of 
 | Class | Helpers | Description |
 | --- | --- | --- |
 | [AccessibilityTrait](#accessibilitytrait) | 29 | Assess accessibility of rendered pages. |
+| [AutocompleteTrait](#autocompletetrait) | 3 | Type in autocomplete fields and pick from their suggestions. |
 | [BasicAuthTrait](#basicauthtrait) | 1 | Keep HTTP basic authentication applied across session resets. |
 | [BrowserTimeTrait](#browsertimetrait) | 2 | Set the time and the timezone a page's JavaScript reads in the browser. |
 | [CommandTrait](#commandtrait) | 2 | Run local shell commands and assert on their result. |
@@ -16,7 +17,7 @@ When no step says what a scenario needs, an AI coding agent can write a step of 
 | [DiagnosticsTrait](#diagnosticstrait) | 12 | Append on-failure diagnostics to the failure message of any failed step. |
 | [DropzoneTrait](#dropzonetrait) | 1 | Simulate a real multi-file drag-and-drop gesture onto a Dropzone target. |
 | [ElementTrait](#elementtrait) | 11 | Interact with HTML elements using CSS selectors and DOM attributes. |
-| [FieldTrait](#fieldtrait) | 14 | Manipulate form fields and verify widget functionality. |
+| [FieldTrait](#fieldtrait) | 17 | Manipulate form fields and verify widget functionality. |
 | [FileDownloadTrait](#filedownloadtrait) | 8 | Test file download functionality with content verification. |
 | [IframeTrait](#iframetrait) | 1 | Switch between iframes and the root document. |
 | [JavascriptTrait](#javascripttrait) | 2 | Automatically detect JavaScript errors during test execution. |
@@ -40,6 +41,7 @@ When no step says what a scenario needs, an AI coding agent can write a step of 
 | [HeadingTrait](#headingtrait) | 2 | Finds a heading by its text within the page or an element of it. |
 | [JsonPathTrait](#jsonpathtrait) | 4 | Looks up values in decoded JSON with JSONPath expressions. |
 | [OriginTrait](#origintrait) | 2 | Reads the origin of the open page and returns to an origin at teardown. |
+| [PageChangeTrait](#pagechangetrait) | 2 | Waits for the page in the browser to change. |
 | [PageFetchTrait](#pagefetchtrait) | 1 | Requests pages as the scenario's visitor and reads how they respond. |
 | [PageTrait](#pagetrait) | 3 | Reads the path and the visible elements of the page in the browser. |
 | [RequestHeadersTrait](#requestheaderstrait) | 1 | Holds the request headers shared by the traits that issue HTTP requests. |
@@ -65,6 +67,7 @@ When no step says what a scenario needs, an AI coding agent can write a step of 
 | [Drupal\EmailTrait](#drupalemailtrait) | 12 | Test Drupal email functionality with content verification. |
 | [Drupal\EntityTrait](#drupalentitytrait) | 3 | Create entities of a type that has no dedicated trait, and reference them. |
 | [Drupal\FileTrait](#drupalfiletrait) | 6 | Manage Drupal file entities with upload and storage operations. |
+| [Drupal\MediaLibraryTrait](#drupalmedialibrarytrait) | 7 | Fill in media fields through the media library dialog. |
 | [Drupal\MediaTrait](#drupalmediatrait) | 5 | Manage Drupal media entities with type-specific field handling. |
 | [Drupal\MenuTrait](#drupalmenutrait) | 6 | Manage Drupal menus and menu links. |
 | [Drupal\ModuleTrait](#drupalmoduletrait) | 5 | Enable and disable Drupal modules with automatic state restoration. |
@@ -355,6 +358,39 @@ Render the per-URL section markup (1 `<section>` per visited URL)
 
 <br/>
 Execute the engine against the current page and return raw results
+<br/><br/>
+
+</details>
+
+## AutocompleteTrait
+
+[Source](src/Steps/Web/AutocompleteTrait.php), [Steps](STEPS.md#autocompletetrait)
+
+> Type in autocomplete fields and pick from their suggestions.
+
+<details>
+  <summary><code>public function autocompleteGetField(string $field): NodeElement</code></summary>
+
+<br/>
+Get an autocomplete field by its id, name, label or placeholder
+<br/><br/>
+
+</details>
+
+<details>
+  <summary><code>public function autocompleteGetSuggestion(string $suggestion, string $field): NodeElement</code></summary>
+
+<br/>
+Get a suggestion of an autocomplete field, waiting for it to appear
+<br/><br/>
+
+</details>
+
+<details>
+  <summary><code>public function autocompleteGetTimeout(): int</code></summary>
+
+<br/>
+Return the longest time to wait for a suggestion, in seconds
 <br/><br/>
 
 </details>
@@ -969,6 +1005,33 @@ Get an option of a select by its value or text
 
 <br/>
 Get the value of a field that holds a single value
+<br/><br/>
+
+</details>
+
+<details>
+  <summary><code>public function fieldGetWysiwyg(string $field): NodeElement</code></summary>
+
+<br/>
+Get a WYSIWYG field by its id, name, label, value or placeholder
+<br/><br/>
+
+</details>
+
+<details>
+  <summary><code>public function fieldGetWysiwygTimeout(): int</code></summary>
+
+<br/>
+Return the longest time to wait for a WYSIWYG editor to load, in seconds
+<br/><br/>
+
+</details>
+
+<details>
+  <summary><code>public function fieldGetWysiwygValue(NodeElement $element): string</code></summary>
+
+<br/>
+Get the value of a field that carries a WYSIWYG editor
 <br/><br/>
 
 </details>
@@ -2429,6 +2492,30 @@ Get the origin of the open page
 
 </details>
 
+## PageChangeTrait
+
+[Source](src/Steps/Helper/Web/PageChangeTrait.php)
+
+> Waits for the page in the browser to change.
+
+<details>
+  <summary><code>public function pageChangeWaitForAjax(int $seconds): void</code></summary>
+
+<br/>
+Wait for the AJAX calls to finish within a number of seconds
+<br/><br/>
+
+</details>
+
+<details>
+  <summary><code>public function pageChangeWaitUntil(callable $condition, int $seconds, string $failure): mixed</code></summary>
+
+<br/>
+Wait until a condition holds, for up to a number of seconds
+<br/><br/>
+
+</details>
+
 ## PageFetchTrait
 
 [Source](src/Steps/Helper/Web/PageFetchTrait.php)
@@ -3264,6 +3351,75 @@ Load multiple files with specified conditions
 
 <br/>
 Write an unmanaged file, creating its directory when it is missing
+<br/><br/>
+
+</details>
+
+## Drupal\MediaLibraryTrait
+
+[Source](src/Steps/Drupal/MediaLibraryTrait.php), [Steps](STEPS.md#drupalmedialibrarytrait)
+
+> Fill in media fields through the media library dialog.
+
+<details>
+  <summary><code>public function mediaLibraryApplySelection(string $field): void</code></summary>
+
+<br/>
+Insert the selected items of the open media library into its field
+<br/><br/>
+
+</details>
+
+<details>
+  <summary><code>public function mediaLibraryAttachFile(string $path, string $field): void</code></summary>
+
+<br/>
+Add a file to the open media library as a new media item
+<br/><br/>
+
+</details>
+
+<details>
+  <summary><code>public function mediaLibraryCountItems(string $field): int</code></summary>
+
+<br/>
+Count the media items a media library field holds
+<br/><br/>
+
+</details>
+
+<details>
+  <summary><code>public function mediaLibraryGetField(string $field): NodeElement</code></summary>
+
+<br/>
+Get a media library field by its label or ID
+<br/><br/>
+
+</details>
+
+<details>
+  <summary><code>public function mediaLibraryGetItem(string $name, string $field): NodeElement</code></summary>
+
+<br/>
+Get the element that selects an item in the open media library
+<br/><br/>
+
+</details>
+
+<details>
+  <summary><code>public function mediaLibraryGetTimeout(): int</code></summary>
+
+<br/>
+Return the longest time to wait for the media library, in seconds
+<br/><br/>
+
+</details>
+
+<details>
+  <summary><code>public function mediaLibraryOpen(string $field): void</code></summary>
+
+<br/>
+Open the media library dialog of a field
 <br/><br/>
 
 </details>

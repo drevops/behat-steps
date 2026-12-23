@@ -20,6 +20,7 @@ use DrevOps\BehatSteps\Steps\Drupal\EmailTrait;
 use DrevOps\BehatSteps\Steps\Drupal\EntityTrait;
 use DrevOps\BehatSteps\Steps\Drupal\FileTrait;
 use DrevOps\BehatSteps\Steps\Drupal\LanguageTrait;
+use DrevOps\BehatSteps\Steps\Drupal\MediaLibraryTrait;
 use DrevOps\BehatSteps\Steps\Drupal\MediaTrait;
 use DrevOps\BehatSteps\Steps\Drupal\MenuTrait;
 use DrevOps\BehatSteps\Steps\Drupal\ModuleTrait;
@@ -40,7 +41,7 @@ use DrevOps\BehatSteps\Steps\Drupal\WebformTrait;
  *
  * Extending this class is enough to write features against a Drupal site
  * without declaring a step. It is 'WebContext' plus every trait under
- * 'Steps\Drupal', so a Drupal project extends 1 class and gets all 58 step
+ * 'Steps\Drupal', so a Drupal project extends 1 class and gets all 64 step
  * traits.
  *
  * Each of those traits composes the helpers it needs, so the traits that
@@ -52,7 +53,7 @@ use DrevOps\BehatSteps\Steps\Drupal\WebformTrait;
  *
  * Composing all of them therefore costs a project nothing.
  *
- * Registering this context beside 'WebContext' is fatal, because the 29 web
+ * Registering this context beside 'WebContext' is fatal, because the 34 web
  * traits would register their steps twice. 'WebContext::assertOneContext()'
  * reports that rather than letting Behat name an arbitrary step.
  *
@@ -76,6 +77,7 @@ class DrupalContext extends WebContext implements UserAwareInterface {
   use EntityTrait;
   use FileTrait;
   use LanguageTrait;
+  use MediaLibraryTrait;
   use MediaTrait;
   use MenuTrait;
   use ModuleTrait;

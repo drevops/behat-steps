@@ -1,7 +1,7 @@
 ---
 title: "Queues - Drupal steps"
 sidebar_label: "Queues"
-sidebar_position: 20
+sidebar_position: 21
 description: "Manage and assert Drupal queue state."
 custom_edit_url: null
 ---

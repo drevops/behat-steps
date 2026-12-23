@@ -131,6 +131,46 @@ class FieldTraitTest extends UnitTestCase {
     $this->testObject->fieldFillMultiValue('Tags', new TableNode([['value'], ['Drupal'], ['Behat']]));
   }
 
+  #[DataProvider('dataProviderAssertWysiwygContains')]
+  public function testAssertWysiwygContains(mixed $content, string $value, bool $is_contained): void {
+    $field = $this->createStub(NodeElement::class);
+    $field->method('getValue')->willReturn($content);
+    $this->page->method('findField')->willReturn($field);
+
+    $passing = $is_contained ? 'fieldAssertWysiwygContains' : 'fieldAssertWysiwygNotContains';
+    $failing = $is_contained ? 'fieldAssertWysiwygNotContains' : 'fieldAssertWysiwygContains';
+
+    $this->testObject->{$passing}('Body', $value);
+
+    $this->expectException(ExpectationException::class);
+    $this->expectExceptionMessage(sprintf($is_contained ? 'The WYSIWYG field "Body" contains "%s", but it should not.' : 'The WYSIWYG field "Body" does not contain "%s", but it should.', $value));
+
+    $this->testObject->{$failing}('Body', $value);
+  }
+
+  public static function dataProviderAssertWysiwygContains(): array {
+    return [
+      'markup' => ['<p><strong>Welcome</strong> home</p>', '<strong>Welcome</strong>', TRUE],
+      'text across inline elements' => ['<p><strong>Wel</strong>come home</p>', 'Welcome home', TRUE],
+      'text across paragraphs' => ['<p>Welcome</p><p>home</p>', 'Welcome home', TRUE],
+      'paragraphs do not run together' => ['<p>Welcome</p><p>home</p>', 'Welcomehome', FALSE],
+      'entities' => ['<p>Fish &amp; chips&nbsp;shop</p>', 'Fish & chips shop', TRUE],
+      'plain text' => ['Welcome home', 'home', TRUE],
+      'letter case differs' => ['<p>Welcome</p>', 'welcome', FALSE],
+      'absent' => ['<p>Welcome</p>', 'Goodbye', FALSE],
+      'no value' => [NULL, 'Welcome', FALSE],
+    ];
+  }
+
+  public function testAppendWysiwygKeepsTheContent(): void {
+    $field = $this->createMock(NodeElement::class);
+    $field->method('getValue')->willReturn('<p>Welcome</p>');
+    $field->expects($this->once())->method('setValue')->with('<p>Welcome</p><p>home</p>');
+    $this->page->method('findField')->with('Body')->willReturn($field);
+
+    $this->testObject->fieldAppendWysiwyg('<p>home</p>', 'Body');
+  }
+
   /**
    * Tests that a value is quoted for XPath whatever quotes it holds.
    *

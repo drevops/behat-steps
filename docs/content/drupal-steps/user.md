@@ -1,7 +1,7 @@
 ---
 title: "Users - Drupal steps"
 sidebar_label: "Users"
-sidebar_position: 27
+sidebar_position: 28
 description: "Manage Drupal users with role and permission assignments."
 custom_edit_url: null
 ---

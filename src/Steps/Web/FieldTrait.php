@@ -20,6 +20,7 @@ use Behat\Step\When;
 use DrevOps\BehatSteps\Extension\Browser\Capability\JavascriptCapabilityInterface;
 use DrevOps\BehatSteps\Extension\Config\Option;
 use DrevOps\BehatSteps\Extension\Tag;
+use DrevOps\BehatSteps\Steps\Helper\Web\PageChangeTrait;
 use DrevOps\BehatSteps\Steps\Helper\Web\SavedValueTrait;
 use DrevOps\BehatSteps\Steps\Helper\Web\StringTrait;
 
@@ -27,6 +28,7 @@ use DrevOps\BehatSteps\Steps\Helper\Web\StringTrait;
  * Manipulate form fields and verify widget functionality.
  *
  * - Set field values for various input types including selects and WYSIWYG.
+ * - Assert the content of a WYSIWYG field and append to it.
  * - Assert field existence, state, and selected options.
  * - Support for specialized widgets like color pickers and rich text editors.
  * - Save the value of a field for later steps.
@@ -41,6 +43,7 @@ use DrevOps\BehatSteps\Steps\Helper\Web\StringTrait;
  */
 trait FieldTrait {
 
+  use PageChangeTrait;
   use SavedValueTrait;
   use StringTrait;
 
@@ -48,6 +51,21 @@ trait FieldTrait {
    * The tag that strips browser validation from every form of the scenario.
    */
   protected const string FIELD_DISABLE_FORM_VALIDATION_TAG = 'disable-form-validation';
+
+  /**
+   * Function returning the loaded CKEditor 4 or 5 instance of a field, or null.
+   */
+  protected const string FIELD_WYSIWYG_EDITOR_SCRIPT = <<<'JS'
+    (function (id) {
+      if (typeof CKEDITOR !== 'undefined' && CKEDITOR.instances && CKEDITOR.instances[id]) {
+        return CKEDITOR.instances[id].status === 'ready' ? CKEDITOR.instances[id] : null;
+      }
+      var field = document.getElementById(id);
+      var editor = field ? field.nextElementSibling : null;
+      var editable = editor ? editor.querySelector('.ck-editor__editable') : null;
+      return (editable && editable.ckeditorInstance) || null;
+    })
+    JS;
 
   /**
    * Registry of form selectors that should have validation disabled.
@@ -208,16 +226,28 @@ JS;
    */
   #[When('I fill in the WYSIWYG field :field with :value')]
   public function fieldFillWysiwyg(string $field, string $value): void {
-    $field = $this->stringFixStepArgument($field);
-    $value = $this->stringFixStepArgument($value);
+    $element = $this->fieldGetWysiwyg($this->stringFixStepArgument($field));
 
-    $element = $this->getSession()->getPage()->findField($field);
+    $this->fieldSetWysiwygValue($element, $this->stringFixStepArgument($value));
+  }
 
-    if ($element === NULL) {
-      throw new ElementNotFoundException($this->getSession()->getDriver(), 'form field', 'id|name|label|value|placeholder', $field);
-    }
+  /**
+   * Append a value to the content of a WYSIWYG field.
+   *
+   * The value goes after the markup the field already holds, so a value
+   * without a block element starts a new paragraph in CKEditor 5.
+   *
+   * @code
+   * When I append "<p>One more paragraph.</p>" to the WYSIWYG field "Body"
+   * @endcode
+   *
+   * @actor:person
+   */
+  #[When('I append :value to the WYSIWYG field :field')]
+  public function fieldAppendWysiwyg(string $value, string $field): void {
+    $element = $this->fieldGetWysiwyg($this->stringFixStepArgument($field));
 
-    $this->fieldSetWysiwygValue($element, $value);
+    $this->fieldSetWysiwygValue($element, $this->fieldGetWysiwygValue($element) . $this->stringFixStepArgument($value));
   }
 
   /**
@@ -495,6 +525,44 @@ JS;
 
     if ($value === NULL || $value === '') {
       throw new ExpectationException(sprintf('The field "%s" is empty, but it should not be.', $field), $this->getSession()->getDriver());
+    }
+  }
+
+  /**
+   * Assert that the content of a WYSIWYG field contains a value.
+   *
+   * The value is looked for in the markup and in the text a reader sees, so
+   * both "<strong>Welcome</strong>" and "Welcome to the site" match
+   * "<p><strong>Welcome</strong> to the site</p>".
+   *
+   * @code
+   * Then the WYSIWYG field "Body" should contain "Welcome"
+   * @endcode
+   *
+   * @actor:system
+   */
+  #[Then('the WYSIWYG field :field should contain :value')]
+  public function fieldAssertWysiwygContains(string $field, string $value): void {
+    if (!$this->fieldIsInWysiwyg($field, $value)) {
+      throw new ExpectationException(sprintf('The WYSIWYG field "%s" does not contain "%s", but it should.', $field, $value), $this->getSession()->getDriver());
+    }
+  }
+
+  /**
+   * Assert that the content of a WYSIWYG field does not contain a value.
+   *
+   * The value must be absent from the markup and from the text a reader sees.
+   *
+   * @code
+   * Then the WYSIWYG field "Body" should not contain "Lorem ipsum"
+   * @endcode
+   *
+   * @actor:system
+   */
+  #[Then('the WYSIWYG field :field should not contain :value')]
+  public function fieldAssertWysiwygNotContains(string $field, string $value): void {
+    if ($this->fieldIsInWysiwyg($field, $value)) {
+      throw new ExpectationException(sprintf('The WYSIWYG field "%s" contains "%s", but it should not.', $field, $value), $this->getSession()->getDriver());
     }
   }
 
@@ -841,11 +909,33 @@ JS;
   }
 
   /**
+   * Get a WYSIWYG field by its id, name, label, value or placeholder.
+   *
+   * @param string $field
+   *   The id, name, label, value or placeholder of the field.
+   *
+   * @return \Behat\Mink\Element\NodeElement
+   *   The field the editor is attached to.
+   *
+   * @throws \Behat\Mink\Exception\ElementNotFoundException
+   *   When the page has no such field.
+   */
+  public function fieldGetWysiwyg(string $field): NodeElement {
+    $element = $this->getSession()->getPage()->findField($field);
+
+    if ($element === NULL) {
+      throw new ElementNotFoundException($this->getSession()->getDriver(), 'form field', 'id|name|label|value|placeholder', $field);
+    }
+
+    return $element;
+  }
+
+  /**
    * Set the value of a field that carries a WYSIWYG editor.
    *
-   * A JavaScript-capable browser driver fills the CKEditor 4 or CKEditor 5
-   * instance attached to the field; any other one sets the field value
-   * directly.
+   * A JavaScript-capable browser driver waits for the CKEditor 4 or CKEditor 5
+   * instance attached to the field and fills it; any other one sets the field
+   * value directly.
    *
    * @param \Behat\Mink\Element\NodeElement $element
    *   The field the editor is attached to.
@@ -854,6 +944,8 @@ JS;
    *
    * @throws \RuntimeException
    *   When the field has no ID for the editor to be found by.
+   * @throws \Behat\Mink\Exception\ExpectationException
+   *   When the field has no loaded editor after the configured timeout.
    */
   public function fieldSetWysiwygValue(NodeElement $element, string $value): void {
     if (!$this->browserDriverHas(JavascriptCapabilityInterface::class)) {
@@ -861,42 +953,99 @@ JS;
       return;
     }
 
-    $driver = $this->getSession()->getDriver();
+    $this->getSession()->executeScript(sprintf('%s.setData(%s);', $this->fieldWaitForWysiwygEditor($element), json_encode($value, JSON_UNESCAPED_SLASHES)));
+  }
 
-    $element_id = $element->getAttribute('id');
+  /**
+   * Get the value of a field that carries a WYSIWYG editor.
+   *
+   * A JavaScript-capable browser driver waits for the CKEditor 4 or CKEditor 5
+   * instance attached to the field and reads it; any other one reads the field
+   * value directly.
+   *
+   * @param \Behat\Mink\Element\NodeElement $element
+   *   The field the editor is attached to.
+   *
+   * @return string
+   *   The value, as markup.
+   *
+   * @throws \RuntimeException
+   *   When the field has no ID for the editor to be found by.
+   * @throws \Behat\Mink\Exception\ExpectationException
+   *   When the field has no loaded editor after the configured timeout.
+   */
+  public function fieldGetWysiwygValue(NodeElement $element): string {
+    if (!$this->browserDriverHas(JavascriptCapabilityInterface::class)) {
+      $value = $element->getValue();
 
-    if ($element_id === NULL || $element_id === '') {
+      return is_string($value) ? $value : '';
+    }
+
+    return (string) $this->getSession()->evaluateScript(sprintf('return %s.getData();', $this->fieldWaitForWysiwygEditor($element)));
+  }
+
+  /**
+   * Wait for the editor of a WYSIWYG field to load.
+   *
+   * @param \Behat\Mink\Element\NodeElement $element
+   *   The field the editor is attached to.
+   *
+   * @return string
+   *   A JavaScript expression for the editor instance.
+   *
+   * @throws \RuntimeException
+   *   When the field has no ID for the editor to be found by.
+   * @throws \Behat\Mink\Exception\ExpectationException
+   *   When the field has no loaded editor after the configured timeout.
+   */
+  protected function fieldWaitForWysiwygEditor(NodeElement $element): string {
+    $id = (string) $element->getAttribute('id');
+
+    if ($id === '') {
       throw new \RuntimeException('WYSIWYG field must have an ID attribute.');
     }
 
-    $element_id_js = json_encode($element_id, JSON_UNESCAPED_SLASHES);
-    $value_js = json_encode($value, JSON_UNESCAPED_SLASHES);
+    $editor = sprintf('%s(%s)', self::FIELD_WYSIWYG_EDITOR_SCRIPT, json_encode($id, JSON_UNESCAPED_SLASHES));
 
-    $parent_element = $element->getParent();
+    $this->pageChangeWaitUntil(fn(): bool => (bool) $this->getSession()->evaluateScript(sprintf('return %s !== null;', $editor)), $this->fieldGetWysiwygTimeout(), sprintf('The editor of the WYSIWYG field with the ID "%s" did not load', $id));
 
-    $is_ckeditor_4 = !empty($driver->find($parent_element->getXpath() . "/div[contains(@class,'cke')]"));
+    return $editor;
+  }
 
-    if ($is_ckeditor_4) {
-      $script = <<<JS
-        CKEDITOR.instances[{$element_id_js}].setData({$value_js});
-JS;
-    }
-    else {
-      $script = <<<JS
-        (function() {
-          const element = document.querySelector('#' + {$element_id_js})?.nextElementSibling.querySelector('.ck-editor__editable');
-          if (!element) {
-            throw new Error('CKEditor editable area not found for element with ID ' + {$element_id_js});
-          }
-          if (!element.ckeditorInstance) {
-            throw new Error('CKEditor instance not found for element with ID ' + {$element_id_js});
-          }
-          element.ckeditorInstance.setData({$value_js});
-        })();
-JS;
-    }
+  /**
+   * Check whether the markup or the text of a WYSIWYG field contains a value.
+   *
+   * @param string $field
+   *   The id, name, label, value or placeholder of the field, as a step
+   *   argument.
+   * @param string $value
+   *   The value to look for, as a step argument.
+   *
+   * @return bool
+   *   TRUE when the markup or the text contains the value.
+   */
+  protected function fieldIsInWysiwyg(string $field, string $value): bool {
+    $markup = $this->fieldGetWysiwygValue($this->fieldGetWysiwyg($this->stringFixStepArgument($field)));
+    $value = $this->stringFixStepArgument($value);
 
-    $this->getSession()->executeScript($script);
+    return str_contains($markup, $value) || str_contains($this->fieldExtractMarkupText($markup), $this->stringNormalizeWhitespace($value));
+  }
+
+  /**
+   * Extract the text a reader sees from markup.
+   *
+   * @param string $markup
+   *   The markup.
+   *
+   * @return string
+   *   The text, with every run of whitespace as 1 space.
+   */
+  protected function fieldExtractMarkupText(string $markup): string {
+    // Text on either side of a block boundary does not run together.
+    $spaced = (string) preg_replace('/<(?=\/?(?:address|blockquote|br|dd|div|dl|dt|figcaption|figure|h[1-6]|hr|li|ol|p|pre|table|td|th|tr|ul)\b)/i', ' <', $markup);
+    $text = html_entity_decode(strip_tags($spaced), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+    return $this->stringNormalizeWhitespace(str_replace("\u{00A0}", ' ', $text));
   }
 
   /**
@@ -1103,6 +1252,15 @@ JS;
   }
 
   /**
+   * Return the longest time to wait for a WYSIWYG editor to load, in seconds.
+   *
+   * Default: 5.
+   */
+  public function fieldGetWysiwygTimeout(): int {
+    return $this->getOptionInt('field', 'wysiwyg_timeout');
+  }
+
+  /**
    * Check if a given field element is marked as required.
    *
    * Checks the configured marker selectors against the field, then against
@@ -1299,6 +1457,7 @@ JS;
         description: 'The CSS selectors of the "Add another item" button of a multi-value field, tried in order within the field\'s wrapper. When none matches, the step looks for a submit input whose name contains `_add_more` or whose value contains `Add another`, or a button whose name contains `_add_more` or whose text contains `Add another`.'
       ),
       new Option('required_marker_selectors', default: ['.form-required', '[required]'], description: "The CSS selectors that mark a field as required, checked on the field, on its label and inside the label. On the field and the label, only a class such as `.form-required` or an attribute such as `[required]` counts. A `*` in the label's text also marks the field as required."),
+      new Option('wysiwyg_timeout', default: 5, description: 'The longest time, in seconds, the WYSIWYG steps wait for the CKEditor 4 or CKEditor 5 editor of the field to load. A browser driver that cannot run JavaScript reads and fills the plain text area instead.'),
     ];
   }
 

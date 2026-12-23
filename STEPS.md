@@ -8,6 +8,7 @@ When no step says what a scenario needs, an AI coding agent can write a step of 
 | --- | --- |
 | [AccessibilityTrait](#accessibilitytrait) | Assess accessibility of rendered pages. |
 | [AccessTrait](#accesstrait) | Check which pages the visitor has access to. |
+| [AutocompleteTrait](#autocompletetrait) | Type in autocomplete fields and pick from their suggestions. |
 | [BasicAuthTrait](#basicauthtrait) | Keep HTTP basic authentication applied across session resets. |
 | [BrowserTimeTrait](#browsertimetrait) | Set the time and the timezone a page's JavaScript reads in the browser. |
 | [CommandTrait](#commandtrait) | Run local shell commands and assert on their result. |
@@ -59,6 +60,7 @@ When no step says what a scenario needs, an AI coding agent can write a step of 
 | [Drupal\EntityTrait](#drupalentitytrait) | Create entities of a type that has no dedicated trait, and reference them. |
 | [Drupal\FileTrait](#drupalfiletrait) | Manage Drupal file entities with upload and storage operations. |
 | [Drupal\LanguageTrait](#drupallanguagetrait) | Create the languages a scenario needs. |
+| [Drupal\MediaLibraryTrait](#drupalmedialibrarytrait) | Fill in media fields through the media library dialog. |
 | [Drupal\MediaTrait](#drupalmediatrait) | Manage Drupal media entities with type-specific field handling. |
 | [Drupal\MenuTrait](#drupalmenutrait) | Manage Drupal menus and menu links. |
 | [Drupal\ModuleTrait](#drupalmoduletrait) | Enable and disable Drupal modules with automatic state restoration. |
@@ -310,6 +312,68 @@ Assert that the visitor has no access to any page in a table
 Then I should not have access to the following pages:
   | /admin/people |
   | /admin/config |
+```
+
+</details>
+
+## AutocompleteTrait
+
+[Source](src/Steps/Web/AutocompleteTrait.php), [Example](tests/behat/features/autocomplete.feature)
+
+>  Type in autocomplete fields and pick from their suggestions.
+>  - Type a value and leave the list of suggestions open.
+>  - Select a suggestion by its text.
+>  - Assert that a field offers a suggestion.
+>  
+>  The list of a field is the menu of its jQuery UI autocomplete, which Drupal
+>  uses, or the element its `aria-controls` or `aria-owns` attribute names. A
+>  suggestion of another field on the page never matches.
+>  <br/><br/>
+>  A step waits for a suggestion to appear, so no other wait is needed between
+>  typing and selecting.
+
+
+### AutocompleteTrait options
+
+| Option | Type | Default | Tag | Description |
+| --- | --- | --- | --- | --- |
+| `autocomplete.timeout` | integer | `5` | - | The longest time, in seconds, the autocomplete steps wait for a suggestion to appear. |
+
+<details>
+  <summary><code>@When I type :value in the autocomplete field :field</code></summary>
+
+<br/>
+Type a value in an autocomplete field and leave its suggestions open
+<br/><br/>
+
+```gherkin
+When I type "Lau" in the autocomplete field "Related article"
+```
+
+</details>
+
+<details>
+  <summary><code>@When I select the suggestion :suggestion in the autocomplete field :field</code></summary>
+
+<br/>
+Select a suggestion of an autocomplete field
+<br/><br/>
+
+```gherkin
+When I select the suggestion "Launch" in the autocomplete field "Related article"
+```
+
+</details>
+
+<details>
+  <summary><code>@Then I should see the suggestion :suggestion in the autocomplete field :field</code></summary>
+
+<br/>
+Assert that an autocomplete field shows a suggestion
+<br/><br/>
+
+```gherkin
+Then I should see the suggestion "Launch" in the autocomplete field "Related article"
 ```
 
 </details>
@@ -1875,6 +1939,7 @@ Then the element "#main-nav" should have 3 elements matching ".menu-item"
 
 >  Manipulate form fields and verify widget functionality.
 >  - Set field values for various input types including selects and WYSIWYG.
+>  - Assert the content of a WYSIWYG field and append to it.
 >  - Assert field existence, state, and selected options.
 >  - Support for specialized widgets like color pickers and rich text editors.
 >  - Save the value of a field for later steps.
@@ -1891,6 +1956,7 @@ Then the element "#main-nav" should have 3 elements matching ".menu-item"
 | `field.enabled` | boolean | `TRUE` | `@behat-steps-skip:FieldTrait` | If `TRUE`, strips HTML5 validation after each step from every form of a `@disable-form-validation` scenario, and from the forms `the browser validation for the form :selector is disabled` names. If `FALSE`, the tag does nothing, and that step strips validation only from the page it runs on. |
 | `field.add_more_button_selectors` | map | `[...]` | - | The CSS selectors of the "Add another item" button of a multi-value field, tried in order within the field's wrapper. When none matches, the step looks for a submit input whose name contains `_add_more` or whose value contains `Add another`, or a button whose name contains `_add_more` or whose text contains `Add another`. |
 | `field.required_marker_selectors` | map | `[...]` | - | The CSS selectors that mark a field as required, checked on the field, on its label and inside the label. On the field and the label, only a class such as `.form-required` or an attribute such as `[required]` counts. A `*` in the label's text also marks the field as required. |
+| `field.wysiwyg_timeout` | integer | `5` | - | The longest time, in seconds, the WYSIWYG steps wait for the CKEditor 4 or CKEditor 5 editor of the field to load. A browser driver that cannot run JavaScript reads and fills the plain text area instead. |
 
 <details>
   <summary><code>@Given the browser validation for the form :selector is disabled</code></summary>
@@ -1947,6 +2013,19 @@ Set value for WYSIWYG field
 
 ```gherkin
 When I fill in the WYSIWYG field "edit-body-0-value" with "<p>This is a <strong>formatted</strong> paragraph.</p>"
+```
+
+</details>
+
+<details>
+  <summary><code>@When I append :value to the WYSIWYG field :field</code></summary>
+
+<br/>
+Append a value to the content of a WYSIWYG field
+<br/><br/>
+
+```gherkin
+When I append "<p>One more paragraph.</p>" to the WYSIWYG field "Body"
 ```
 
 </details>
@@ -2139,6 +2218,32 @@ Assert that a field is not empty
 
 ```gherkin
 Then the field "Name" should not be empty
+```
+
+</details>
+
+<details>
+  <summary><code>@Then the WYSIWYG field :field should contain :value</code></summary>
+
+<br/>
+Assert that the content of a WYSIWYG field contains a value
+<br/><br/>
+
+```gherkin
+Then the WYSIWYG field "Body" should contain "Welcome"
+```
+
+</details>
+
+<details>
+  <summary><code>@Then the WYSIWYG field :field should not contain :value</code></summary>
+
+<br/>
+Assert that the content of a WYSIWYG field does not contain a value
+<br/><br/>
+
+```gherkin
+Then the WYSIWYG field "Body" should not contain "Lorem ipsum"
 ```
 
 </details>
@@ -7855,6 +7960,59 @@ Given the following languages exist:
   | langcode |
   | fr       |
   | de       |
+```
+
+</details>
+
+## Drupal\MediaLibraryTrait
+
+[Source](src/Steps/Drupal/MediaLibraryTrait.php), [Example](tests/behat/features/drupal_media_library.feature)
+
+>  Fill in media fields through the media library dialog.
+>  - Select an existing media item by its name.
+>  - Upload a file from the fixtures directory as a new media item.
+>  
+>  Each step opens the dialog, chooses or adds the item, inserts it and waits
+>  for the field to show it. When the field accepts several media types, every
+>  type is tried, starting with the one the dialog opens on.
+>  <br/><br/>
+>  An upload reads the file in the browser with the Chrome browser driver, so a
+>  browser on another machine or in another container needs the fixtures
+>  directory at the same path. Selenium2 sends the file to the browser.
+>  <br/><br/>
+>  An uploaded item is created by the site, so the scenario does not delete it.
+>  Tag the scenario with `@behat-steps-entity-cleanup:media` and
+>  `@behat-steps-entity-cleanup:file` to delete the item and its file.
+
+
+### Drupal\MediaLibraryTrait options
+
+| Option | Type | Default | Tag | Description |
+| --- | --- | --- | --- | --- |
+| `media_library.timeout` | integer | `10` | - | The longest time, in seconds, the media library steps wait for each request of the dialog, such as opening it, uploading a file or inserting the selection. |
+
+<details>
+  <summary><code>@When I select the media :name in the media library field :field</code></summary>
+
+<br/>
+Select an existing media item in a media library field
+<br/><br/>
+
+```gherkin
+When I select the media "Team photo" in the media library field "Image"
+```
+
+</details>
+
+<details>
+  <summary><code>@When I upload the file :file in the media library field :field</code></summary>
+
+<br/>
+Upload a file as a new media item in a media library field
+<br/><br/>
+
+```gherkin
+When I upload the file "photo.jpg" in the media library field "Image"
 ```
 
 </details>

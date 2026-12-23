@@ -9,6 +9,7 @@ dependencies:
     - field.field.node.article.comment
     - field.field.node.article.field_file
     - field.field.node.article.field_image
+    - field.field.node.article.field_media
     - field.field.node.article.field_tags
     - node.type.article
   module:
@@ -53,5 +54,6 @@ content:
 hidden:
   field_file: true
   field_image: true
+  field_media: true
   links: true
   search_api_excerpt: true
