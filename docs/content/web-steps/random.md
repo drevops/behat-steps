@@ -1,7 +1,7 @@
 ---
 title: "Random values - Web steps"
 sidebar_label: "Random values"
-sidebar_position: 22
+sidebar_position: 23
 description: "Replace random-value tokens in step arguments and table cells."
 custom_edit_url: null
 ---

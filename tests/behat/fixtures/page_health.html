@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Page Health Test Page</title>
+</head>
+<body>
+  <h1>Page Health Test Page</h1>
+  <img src="image.png" alt="Eager image">
+  <img alt="Hidden image without a source" style="display: none">
+  <img src="missing_hidden.png" alt="Hidden lazy image" loading="lazy" style="display: none">
+  <div style="height: 20000px"></div>
+  <img id="lazy" src="image.png?lazy=1" alt="Lazy image" loading="lazy" width="100" height="100">
+  <div style="height: 20000px"></div>
+  <img id="scripted" data-src="image.png?scripted=1" alt="Image a script loads" width="100" height="100">
+  <script>
+    new IntersectionObserver(function (entries, observer) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) {
+          entry.target.src = entry.target.getAttribute('data-src');
+          observer.unobserve(entry.target);
+        }
+      });
+    }).observe(document.getElementById('scripted'));
+  </script>
+</body>
+</html>

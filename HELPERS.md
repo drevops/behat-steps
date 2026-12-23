@@ -25,6 +25,7 @@ When no step says what a scenario needs, an AI coding agent can write a step of 
 | [MessageTrait](#messagetrait) | 3 | Assert status, error, warning and success messages rendered on the page. |
 | [MetatagTrait](#metatagtrait) | 16 | Assert `<meta>` tags and head/SEO markup in page markup. |
 | [ModalTrait](#modaltrait) | 9 | Interact with and assert modals. |
+| [PageHealthTrait](#pagehealthtrait) | 4 | Check a site for broken pages, redirects, crawler rules and images. |
 | [PathTrait](#pathtrait) | 4 | Navigate and verify paths with URL validation. |
 | [RandomTrait](#randomtrait) | 10 | Replace random-value tokens in step arguments and table cells. |
 | [RegionTrait](#regiontrait) | 4 | Interact with and assert against named page regions. |
@@ -39,6 +40,8 @@ When no step says what a scenario needs, an AI coding agent can write a step of 
 | [PageTrait](#pagetrait) | 3 | Reads the path and the visible elements of the page in the browser. |
 | [RequestHeadersTrait](#requestheaderstrait) | 1 | Holds the request headers shared by the traits that issue HTTP requests. |
 | [RestResponseTrait](#restresponsetrait) | 3 | Reads the last response of the REST session. |
+| [RobotsTrait](#robotstrait) | 1 | Finds the "robots.txt" rule that applies to a path, as RFC 9309 defines it. |
+| [SitemapTrait](#sitemaptrait) | 1 | Reads the pages an XML sitemap or a sitemap index lists. |
 | [TableTransposeTrait](#tabletransposetrait) | 3 | Reads a vertical Gherkin table as 1 set of values per entity. |
 
 ## Index of Drupal helpers
@@ -1427,6 +1430,48 @@ Wait for the modal to appear within a number of seconds
 
 </details>
 
+## PageHealthTrait
+
+[Source](src/Steps/Web/PageHealthTrait.php), [Steps](STEPS.md#pagehealthtrait)
+
+> Check a site for broken pages, redirects, crawler rules and images.
+
+<details>
+  <summary><code>public function pageHealthAssertStatusCodeEquals(array $paths, int $code): void</code></summary>
+
+<br/>
+Assert that every path responds with a status code
+<br/><br/>
+
+</details>
+
+<details>
+  <summary><code>public function pageHealthGetCrawlerAccess(string $path, string $name): array</code></summary>
+
+<br/>
+Get whether `robots.txt` allows a path for a crawler, and why
+<br/><br/>
+
+</details>
+
+<details>
+  <summary><code>public function pageHealthGetImageTimeout(): int</code></summary>
+
+<br/>
+Return the longest time to wait for the images on the page, in seconds
+<br/><br/>
+
+</details>
+
+<details>
+  <summary><code>public function pageHealthGetUnloadedImages(int $seconds): array</code></summary>
+
+<br/>
+Get a line for each image on the page that is not loaded
+<br/><br/>
+
+</details>
+
 ## PathTrait
 
 [Source](src/Steps/Web/PathTrait.php), [Steps](STEPS.md#pathtrait)
@@ -2217,6 +2262,36 @@ Get the content of the last REST response
 
 <br/>
 Get the status code of the last REST response
+<br/><br/>
+
+</details>
+
+## RobotsTrait
+
+[Source](src/Steps/Helper/Web/RobotsTrait.php)
+
+> Finds the "robots.txt" rule that applies to a path, as RFC 9309 defines it.
+
+<details>
+  <summary><code>public function robotsFindRule(string $content, string $name, string $path): ?array</code></summary>
+
+<br/>
+Find the "robots.txt" rule that applies to a path for a crawler
+<br/><br/>
+
+</details>
+
+## SitemapTrait
+
+[Source](src/Steps/Helper/Web/SitemapTrait.php)
+
+> Reads the pages an XML sitemap or a sitemap index lists.
+
+<details>
+  <summary><code>public function sitemapGetPaths(string $path, ?int $max_depth = NULL, ?int $limit = NULL): array</code></summary>
+
+<br/>
+Return the paths of the pages a sitemap lists
 <br/><br/>
 
 </details>

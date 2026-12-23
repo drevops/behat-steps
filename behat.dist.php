@@ -112,6 +112,7 @@ $profile = (new Profile('default', ['autoload' => ['%paths.base%/tests/behat/boo
       'javascript' => ['enabled' => TRUE, 'fail_on_errors' => TRUE],
       'watchdog' => ['enabled' => TRUE, 'fail_on_errors' => TRUE],
       'wait' => ['ajax_timeout' => 5, 'timeout' => 5],
+      'page_health' => ['image_timeout' => 10],
       'message' => [
         'selectors' => [
           'default' => '.messages',

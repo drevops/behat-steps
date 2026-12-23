@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This is a fixture document used to test PageHealthTrait.
+
+It lists a working page, a missing page, a path that redirects when a scenario
+creates that redirect, and another missing page.
+-->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>https://www.example.com/sites/default/files/page_health.html</loc>
+  </url>
+  <url>
+    <loc>https://www.example.com/sites/default/files/page_health_missing1.html</loc>
+  </url>
+  <url>
+    <loc>https://www.example.com/page-health-moved</loc>
+  </url>
+  <url>
+    <loc>https://www.example.com/sites/default/files/page_health_missing2.html</loc>
+  </url>
+</urlset>

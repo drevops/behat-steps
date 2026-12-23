@@ -37,12 +37,13 @@ GitHub Actions tests every pull request and publishes the documentation site. Pa
 
 ## Surfaces
 ### S1 Response parsing and reports
-- paths: `src/Steps/Web/XmlTrait.php`, `src/Steps/Web/JsonTrait.php`, `src/Steps/Web/MetatagTrait.php`, `src/Steps/Web/AccessibilityTrait.php`, `src/Steps/Web/DiagnosticsTrait.php`, `src/Steps/Web/WaitTrait.php`, `src/Steps/Helper/Web/PageTrait.php`, `src/Steps/Helper/Web/RestResponseTrait.php`
+- paths: `src/Steps/Web/XmlTrait.php`, `src/Steps/Web/JsonTrait.php`, `src/Steps/Web/MetatagTrait.php`, `src/Steps/Web/AccessibilityTrait.php`, `src/Steps/Web/DiagnosticsTrait.php`, `src/Steps/Web/WaitTrait.php`, `src/Steps/Web/PageHealthTrait.php`, `src/Steps/Helper/Web/PageTrait.php`, `src/Steps/Helper/Web/RestResponseTrait.php`, `src/Steps/Helper/Web/RobotsTrait.php`, `src/Steps/Helper/Web/SitemapTrait.php`
 - reached by: P1
-- input: response bodies, page markup, accessibility findings, the YAML file of accepted violations that P3 names in `accessibility.baseline_file`, and the page text, URL, element visibility and pending AJAX URLs a wait reads. A wait only compares those values or names them in a failure message. A failed REST status or empty body assertion quotes up to 200 characters of the body, without control characters.
+- input: response bodies, page markup, accessibility findings, the YAML file of accepted violations that P3 names in `accessibility.baseline_file`, XML sitemaps, `robots.txt` rules, redirect locations and image sources, and the page text, URL, element visibility and pending AJAX URLs a wait reads. A wait only compares those values or names them in a failure message. A failed REST status or empty body assertion quotes up to 200 characters of the body, without control characters.
 - invariants:
   - I1 Validating a response against a DTD resolves no external entity: the entity loader returns NULL and `LIBXML_NONET` is set. Enforced: `src/Steps/Web/XmlTrait.php` `xmlAssertResponseMatchesDtd`.
   - I2 Every value from a page or from the accessibility baseline file is escaped before it enters the HTML or JUnit accessibility report. Enforced: `src/Steps/Web/AccessibilityTrait.php` `accessibilityRenderIssueList`, `accessibilityRenderJunit`, `accessibilityRenderAggregate`.
+  - I11 Reading a sitemap loads no network resource and substitutes no entity: `LIBXML_NONET` is set and `LIBXML_NOENT` isn't. Enforced: `src/Steps/Helper/Web/SitemapTrait.php` `sitemapParse`.
 - sinks: `DOMDocument::loadXML()`, `DOMDocument::loadHTML()`, report files
 
 ### S2 Files on the machine that runs the suite
@@ -67,7 +68,7 @@ GitHub Actions tests every pull request and publishes the documentation site. Pa
   - Drupal's entity, configuration and state APIs. `TestmodeTrait` switches the site's test mode, which on Testmode 3 also applies the config overrides that the site owner declares in `settings.php`.
 
 ### S4 HTTP clients and authentication
-- paths: `src/Extension/Http/**`, `src/Extension/Auth/**`, `src/Steps/Web/BasicAuthTrait.php`, `src/Steps/Web/RestTrait.php`
+- paths: `src/Extension/Http/**`, `src/Extension/Auth/**`, `src/Steps/Web/BasicAuthTrait.php`, `src/Steps/Web/RestTrait.php`, `src/Steps/Web/PageHealthTrait.php`, `src/Steps/Helper/Web/SitemapTrait.php`
 - reached by: P1
 - input: redirects and links the site returns
 - invariants:

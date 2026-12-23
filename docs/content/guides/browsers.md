@@ -38,7 +38,7 @@ A step never names a browser. It requests a capability, such as running JavaScri
 
 These steps and hooks need each capability:
 
-- Running the page's JavaScript: the AJAX waits, iframes, modals, drag-and-drop uploads and some form widgets.
+- Running the page's JavaScript: the AJAX waits, iframes, modals, drag-and-drop uploads, the image check and some form widgets.
 - Pressing keys: the [Keyboard](../web-steps/keyboard.md) steps.
 - Reading cookies: the [Cookies](../web-steps/cookie.md) steps, and the detached [HTTP client](http-clients.md), which sends the visitor's cookies.
 - Setting request headers: the `X-Config-No-Override` header that [Config overrides](../drupal-steps/config-override.md) sends.

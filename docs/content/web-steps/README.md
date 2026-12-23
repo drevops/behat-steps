@@ -55,6 +55,7 @@ You can find a step in 3 ways:
 | [Messages](message.md) | `MessageTrait` | Assert status, error, warning and success messages rendered on the page. |
 | [Meta tags](metatag.md) | `MetatagTrait` | Assert `<meta>` tags and head/SEO markup in page markup. |
 | [Modals](modal.md) | `ModalTrait` | Interact with and assert modals. |
+| [Page health](page-health.md) | `PageHealthTrait` | Check a site for broken pages, redirects, crawler rules and images. |
 | [Page regions](region.md) | `RegionTrait` | Interact with and assert against named page regions. |
 | [Paths](path.md) | `PathTrait` | Navigate and verify paths with URL validation. |
 | [Random values](random.md) | `RandomTrait` | Replace random-value tokens in step arguments and table cells. |

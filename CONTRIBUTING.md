@@ -457,7 +457,7 @@ The package ships 3 layers, and the dependency only runs one way: `Steps` on `Ex
   - `Hook/`, `Listener/`, `Selector/` and `Generator/`: the entity and user creation hooks, the per-scenario backend selection and skip-tag check, the `region` Mink selector and the starter-class generator.
   - `Drupal/`: what the extension needs for a Drupal site. `ServiceContainer/DrupalBackendProvider` adds the `drupal` and `drush` settings, the Drupal login text and selector defaults and the 2 backends' service definitions, and `Hook/` holds the node, term and language creation hooks.
 - **`src/Steps`** is the step vocabulary: the traits a context mixes in. Placement follows the subject. `Web/` holds the steps that mean something on any site. `Drupal/` holds the ones that only mean something on a Drupal site, whether they reach a backend or only drive the page. The directory a trait sits in names the context [STEPS.md](STEPS.md) groups it under. A project testing a site that isn't Drupal therefore extends `WebContext` and gets no step it can't use. `Helper/` holds the step-free traits a step trait and a context both compose, split the same way:
-  - `Web/`: fixture directories, heading lookup, JavaScript error collection, JSON path lookup, last-step tracking, page path and visible element reads, the request header bag, REST response reads, string shaping, table transposition and token replacement.
+  - `Web/`: fixture directories, heading lookup, JavaScript error collection, JSON path lookup, last-step tracking, page path and visible element reads, the request header bag, REST response reads, `robots.txt` rules, sitemap reads, string shaping, table transposition and token replacement.
   - `Drupal/`: the entity lifecycle, authentication, static caches, fixture files and entity lookups.
 
   The helper traits register no Gherkin, so composing one twice shares its state and registers no step twice. Every member carries its trait's prefix, so no name collides after flattening. `Exception/AssertionException` is what a trait without a Mink session throws.
@@ -591,7 +591,7 @@ A step that sends its own HTTP request picks 1 of 4 clients on `WebRawContext` b
 | --- | --- | --- |
 | Is the API response the REST, JSON and XML steps read | `httpRestSession()` | `RestTrait`, `JsonTrait`, `XmlTrait` |
 | Becomes the browser's page | `httpPageClient()` | None |
-| Belongs to the scenario's visitor, but isn't the page | `httpDetachedClient()` | `FileDownloadTrait`, the hreflang return-link check in `MetatagTrait`, the sitemap fetch in `AccessibilityTrait` |
+| Belongs to the scenario's visitor, but isn't the page | `httpDetachedClient()` | `FileDownloadTrait`, the hreflang return-link check in `MetatagTrait`, the sitemap fetch in `SitemapTrait`, the page, redirect and `robots.txt` checks in `PageHealthTrait` |
 | Carries nothing of the scenario | `httpBareClient()` | The engine fetch in `AccessibilityTrait` |
 
 Never build a client of your own, whether that's cURL, `file_get_contents()` over HTTP or a `new HttpBrowser()`. It wouldn't get the connection settings a project declares on its `browserkit_http` session. A suite on a staging site with a self-signed certificate would then pass on the page and fail on the download. A trait calling any of the 4 carries `@phpstan-require-extends \DrevOps\BehatSteps\WebRawContext`.
