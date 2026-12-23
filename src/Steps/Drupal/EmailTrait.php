@@ -916,7 +916,7 @@ trait EmailTrait {
   protected function emailExtractAddresses(string $recipients): array {
     // A quoted display name can contain a comma, so split only on the commas
     // outside quotes.
-    $entries = array_map(trim(...), (array) preg_split('/,(?=(?:[^"]*"[^"]*")*[^"]*$)/', $recipients));
+    $entries = array_map(trim(...), preg_split('/,(?=(?:[^"]*"[^"]*")*[^"]*$)/', $recipients) ?: []);
 
     preg_match_all('/<([^<>]+)>$/m', implode("\n", $entries), $matches);
 
