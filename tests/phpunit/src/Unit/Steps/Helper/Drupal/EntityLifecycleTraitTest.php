@@ -892,7 +892,7 @@ class EntityLifecycleTraitTest extends UnitTestCase {
 
   public function testTheCleanupTagLooksUpEntitiesAfterTheRegisteredOnesAreDeleted(): void {
     $calls = new \ArrayObject();
-    $backend = $this->createLookupBackend($calls);
+    $backend = $this->createLookupBackend($calls, TRUE);
 
     $context = $this->createContext($backend);
     $context->entityLifecycleBeforeScenario($this->createBeforeScenarioScope(['behat-steps-entity-cleanup:media']));
@@ -900,7 +900,7 @@ class EntityLifecycleTraitTest extends UnitTestCase {
 
     $context->entityLifecycleAfterScenario($this->createAfterScenarioScope(['behat-steps-entity-cleanup:media']));
 
-    $this->assertSame(['node:20', 'media:6'], $calls->getArrayCopy());
+    $this->assertSame(['node:20', 'find:media', 'media:6'], $calls->getArrayCopy());
   }
 
   public function testTheCleanupOptOutKeepsTheEntitiesOfTheCleanupTag(): void {
@@ -1240,11 +1240,13 @@ class EntityLifecycleTraitTest extends UnitTestCase {
    *
    * @param \ArrayObject<int, string> $deleted
    *   Collects each deleted node and media item as 'type:id'.
+   * @param bool $should_record_lookups
+   *   Collect each lookup as 'find:type' too.
    *
    * @return \DrevOps\BehatSteps\Backend\BackendInterface&\PHPUnit\Framework\MockObject\MockObject
    *   The backend double.
    */
-  protected function createLookupBackend(\ArrayObject $deleted): BackendInterface&MockObject {
+  protected function createLookupBackend(\ArrayObject $deleted, bool $should_record_lookups = FALSE): BackendInterface&MockObject {
     $id_keys = ['node' => 'nid', 'media' => 'mid', 'user' => 'uid'];
     $highest_ids = ['node' => 10, 'media' => 5, 'user' => 1];
     $new_ids = ['node' => ['11', '12'], 'media' => ['6'], 'user' => ['2']];
@@ -1259,7 +1261,13 @@ class EntityLifecycleTraitTest extends UnitTestCase {
     ]);
     $backend->method('getEntityIdKey')->willReturnCallback(static fn(string $entity_type): string => $id_keys[$entity_type]);
     $backend->method('getHighestEntityId')->willReturnCallback(static fn(string $entity_type): int => $highest_ids[$entity_type]);
-    $backend->method('findEntityIds')->willReturnCallback(static fn(string $entity_type, array $conditions): array => $conditions === [$id_keys[$entity_type] => ['>', $highest_ids[$entity_type]]] ? $new_ids[$entity_type] : []);
+    $backend->method('findEntityIds')->willReturnCallback(static function (string $entity_type, array $conditions) use ($deleted, $should_record_lookups, $id_keys, $highest_ids, $new_ids): array {
+      if ($should_record_lookups) {
+        $deleted->append('find:' . $entity_type);
+      }
+
+      return $conditions === [$id_keys[$entity_type] => ['>', $highest_ids[$entity_type]]] ? $new_ids[$entity_type] : [];
+    });
 
     $record = static function (EntityStub $stub) use ($deleted, $id_keys): void {
       $deleted->append($stub->getEntityType() . ':' . $stub->getValue($id_keys[$stub->getEntityType()]));

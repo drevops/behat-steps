@@ -134,7 +134,7 @@ Feature: Check that automatic entity cleanup works
     When I run "behat --no-colors"
     Then it should fail with an error:
       """
-      [TEST] Cleanup failed article
+      The "article" content with the title "[TEST] Cleanup failed article" should not exist, but it does
       """
     And the "article" content with the title "[TEST] Cleanup failed article" should not exist
 
