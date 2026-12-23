@@ -96,6 +96,70 @@ class CommandTraitTest extends UnitTestCase {
     }
   }
 
+  /**
+   * Tests that a command that can't take a saved value safely doesn't run.
+   *
+   * @param string $command
+   *   The command, with a token naming the value.
+   * @param string $value
+   *   The saved value.
+   * @param string $message
+   *   The start of the failure message.
+   */
+  #[DataProvider('dataProviderSavedValueIsRejected')]
+  public function testSavedValueIsRejected(string $command, string $value, string $message): void {
+    $this->testObject->savedValueSet('value', $value);
+    $this->testObject->savedValueSet('empty', '');
+
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage($message);
+
+    $this->testObject->commandRun($command);
+  }
+
+  public static function dataProviderSavedValueIsRejected(): \Iterator {
+    $nested = 'The token "{{ value }}" comes after a command substitution or shell arithmetic';
+    yield 'substitution in double quotes' => ['echo "$(printf %s {{ value }})"', 'a b', $nested];
+    yield 'quoted inside a substitution' => ['echo "$(printf %s "{{ value }}")"', 'a b', $nested];
+    yield 'backticks' => ['echo `printf %s {{ value }}`', 'a b', $nested];
+    yield 'arithmetic expansion' => ['echo $(( {{ value }} + 1 ))', 'a[$(echo injected >&2)]', $nested];
+    yield 'bracket arithmetic' => ['echo $[ {{ value }} + 1 ]', 'a[$(echo injected >&2)]', $nested];
+    yield 'arithmetic command' => ['(( {{ value }} ))', 'a[$(echo injected >&2)]', $nested];
+
+    $option = 'The saved value "--output=/evil" starts with "-", so the command would read it as an option.';
+    yield 'option, unquoted' => ['echo {{ value }}', '--output=/evil', $option];
+    yield 'option, in double quotes' => ['echo "{{ value }}"', '--output=/evil', $option];
+    yield 'option, in single quotes' => ["echo '{{ value }}'", '--output=/evil', $option];
+    yield 'option, after an empty value' => ['echo {{ empty }}{{ value }}', '--output=/evil', $option];
+
+    yield 'backslash before the token' => ['echo \\{{ value }}', 'a b', 'A backslash comes right before a "{{ name }}" token'];
+  }
+
+  /**
+   * Tests that a leading dash is kept where it can't start an option.
+   *
+   * @param string $command
+   *   The command, with a token naming the value.
+   * @param string $value
+   *   The saved value.
+   * @param string $expected
+   *   The standard output.
+   */
+  #[DataProvider('dataProviderSavedValueKeepsLeadingDash')]
+  public function testSavedValueKeepsLeadingDash(string $command, string $value, string $expected): void {
+    $this->testObject->savedValueSet('value', $value);
+
+    $this->testObject->commandRun($command);
+
+    $this->assertSame($expected, $this->testObject->testGetStdout());
+  }
+
+  public static function dataProviderSavedValueKeepsLeadingDash(): \Iterator {
+    yield 'negative integer' => ["printf '<%s>' {{ value }}", '-12', '<-12>'];
+    yield 'negative decimal' => ["printf '<%s>' {{ value }}", '-1.5', '<-1.5>'];
+    yield 'inside a word' => ["printf '<%s>' name={{ value }}", '--x', '<name=--x>'];
+  }
+
   public function testCommandWithSavedValueInheritsTheEnvironment(): void {
     $this->testObject->savedValueSet('first', 'one');
     $this->testObject->savedValueSet('second', 'two');

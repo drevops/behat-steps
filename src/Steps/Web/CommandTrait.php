@@ -31,7 +31,9 @@ use DrevOps\BehatSteps\Steps\Helper\Web\StringTrait;
  * interpolated into it. The shell reads the value of a `{{ name }}` token
  * naming a saved value from an environment variable, as 1 word, and doesn't
  * run it as code. A command that evaluates its own arguments, such as
- * `sh -c`, still does.
+ * `sh -c`, still does. The step fails for a token after a command
+ * substitution or shell arithmetic, and for a value that would become an
+ * option.
  *
  * @title Shell commands
  *
@@ -324,20 +326,41 @@ trait CommandTrait {
    *
    * @return array{0: string, 1: array<string, string>}
    *   The command to run, and the variables it reads keyed by name.
+   *
+   * @throws \RuntimeException
+   *   When a token follows a command substitution or shell arithmetic, or when
+   *   a value starting with '-' would start a word.
    */
   protected function commandBindSavedValues(string $command): array {
     $result = '';
+    $written = '';
+    $expanded = '';
     $environment = [];
 
     foreach ($this->savedValueGetRegistry()->split($command) as $piece) {
-      if ($piece['value'] === NULL) {
+      $value = $piece['value'];
+
+      if ($value === NULL) {
         $result .= $piece['text'];
+        $written .= $piece['text'];
+        $expanded .= $piece['text'];
 
         continue;
       }
 
+      // Quotes nest inside a substitution, and arithmetic evaluates a variable.
+      if (preg_match('/`|\$\(|\$\[|\(\(/', $written) === 1) {
+        throw new \RuntimeException(sprintf('The token "%s" comes after a command substitution or shell arithmetic, where the shell could split or evaluate the saved value. Move the token before it, or run the commands in separate steps.', $piece['text']));
+      }
+
+      // A negative number is a common operand, so it stays allowed.
+      if (preg_match('/^-(?!\d+(\.\d+)?\z)/', $value) === 1 && preg_match('/(^|[\s;|&()<>])["\']*$/', $expanded) === 1) {
+        throw new \RuntimeException(sprintf('The saved value "%s" starts with "-", so the command would read it as an option.', $value));
+      }
+
+      $expanded .= $value;
       $name = 'BEHAT_STEPS_SAVED_VALUE_' . (count($environment) + 1);
-      $environment[$name] = $piece['value'];
+      $environment[$name] = $value;
 
       $result .= match ($this->savedValueFindOpenQuote($result)) {
         '"' => '${' . $name . '}',

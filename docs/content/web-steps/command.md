@@ -23,7 +23,9 @@ custom_edit_url: null
 >  interpolated into it. The shell reads the value of a `{{ name }}` token
 >  naming a saved value from an environment variable, as 1 word, and doesn't
 >  run it as code. A command that evaluates its own arguments, such as
->  `sh -c`, still does.
+>  `sh -c`, still does. The step fails for a token after a command
+>  substitution or shell arithmetic, and for a value that would become an
+>  option.
 
 ## Options
 
