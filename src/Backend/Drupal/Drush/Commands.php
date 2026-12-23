@@ -909,7 +909,7 @@ class Commands implements CommandsInterface {
    *   The entries 'watchdog:show' prints, keyed by id.
    */
   protected function readLogEntries(int $count, ?int $severity = NULL): array {
-    $options = ['format' => 'json', 'count' => (string) $count, 'extended' => NULL];
+    $options = $this->getLogReadOptions($count);
 
     if ($severity !== NULL) {
       $options['severity-min'] = (string) $severity;
@@ -925,6 +925,19 @@ class Commands implements CommandsInterface {
     }
 
     return $entries;
+  }
+
+  /**
+   * Returns the 'watchdog:show' options that print whole messages as JSON.
+   *
+   * @param int $count
+   *   The most entries to read.
+   *
+   * @return array<string, string|null>
+   *   The options keyed by name.
+   */
+  protected function getLogReadOptions(int $count): array {
+    return ['format' => 'json', 'count' => (string) $count, 'extended' => NULL];
   }
 
   /**
