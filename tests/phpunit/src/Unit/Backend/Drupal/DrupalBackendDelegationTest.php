@@ -134,6 +134,8 @@ class DrupalBackendDelegationTest extends UnitTestCase {
     yield 'createUser' => ['createUser', [$user], 'createUser'];
     yield 'deleteUser' => ['deleteUser', [$user], 'deleteUser'];
     yield 'addUserRole' => ['addUserRole', [$user, 'admin'], 'addUserRole'];
+    yield 'roleHasPermission' => ['roleHasPermission', ['editor', 'access content'], 'roleHasPermission'];
+    yield 'userHasEntityAccess' => ['userHasEntityAccess', [$user, $entity, 'update'], 'userHasEntityAccess'];
     yield 'processBatch' => ['processBatch', [], 'processBatch'];
     yield 'cacheClear' => ['cacheClear', [], 'cacheClear'];
     yield 'cacheClearStatic' => ['cacheClearStatic', [], 'cacheClearStatic'];

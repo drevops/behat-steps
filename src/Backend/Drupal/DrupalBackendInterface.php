@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace DrevOps\BehatSteps\Backend\Drupal;
 
 use DrevOps\BehatSteps\Backend\BackendInterface;
+use DrevOps\BehatSteps\Backend\Capability\AccessCapabilityInterface;
 use DrevOps\BehatSteps\Backend\Capability\AuthenticationCapabilityInterface;
 use DrevOps\BehatSteps\Backend\Capability\CacheCapabilityInterface;
 use DrevOps\BehatSteps\Backend\Capability\ContentCapabilityInterface;
@@ -48,6 +49,7 @@ use DrevOps\BehatSteps\Backend\Drupal\Core\CoreInterface;
  */
 interface DrupalBackendInterface extends
   BackendInterface,
+  AccessCapabilityInterface,
   AuthenticationCapabilityInterface,
   BatchCapabilityInterface,
   BlockCapabilityInterface,

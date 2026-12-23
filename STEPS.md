@@ -7,6 +7,7 @@ When no step says what a scenario needs, an AI coding agent can write a step of 
 | Class | Description |
 | --- | --- |
 | [AccessibilityTrait](#accessibilitytrait) | Assess accessibility of rendered pages. |
+| [AccessTrait](#accesstrait) | Check which pages the visitor has access to. |
 | [BasicAuthTrait](#basicauthtrait) | Keep HTTP basic authentication applied across session resets. |
 | [BrowserTimeTrait](#browsertimetrait) | Set the time and the timezone a page's JavaScript reads in the browser. |
 | [CommandTrait](#commandtrait) | Run local shell commands and assert on their result. |
@@ -261,6 +262,53 @@ Assert that the current page passes accessibility checks for given tags
 
 ```gherkin
 Then the page should pass accessibility checks for the tags "wcag2a"
+```
+
+</details>
+
+## AccessTrait
+
+[Source](src/Steps/Web/AccessTrait.php), [Example](tests/behat/features/access.feature)
+
+>  Check which pages the visitor has access to.
+>  - Assert that the visitor has access to every page in a table.
+>  - Assert that the visitor has no access to any page in a table.
+>  
+>  Each page is requested with the visitor's cookies, so a step checks access
+>  as the user logged in, or as an anonymous visitor. The page in the browser
+>  stays where it was, and the steps work with every browser driver.
+>  <br/><br/>
+>  A status code from 200 to 299 means access, and only 403 means no access. A
+>  redirect is not followed, so a page that redirects fails both steps, such as
+>  one that sends an anonymous visitor to a login page.
+
+
+<details>
+  <summary><code>@Then I should have access to the following pages:</code></summary>
+
+<br/>
+Assert that the visitor has access to every page in a table
+<br/><br/>
+
+```gherkin
+Then I should have access to the following pages:
+  | /node/add/article |
+  | /admin/content    |
+```
+
+</details>
+
+<details>
+  <summary><code>@Then I should not have access to the following pages:</code></summary>
+
+<br/>
+Assert that the visitor has no access to any page in a table
+<br/><br/>
+
+```gherkin
+Then I should not have access to the following pages:
+  | /admin/people |
+  | /admin/config |
 ```
 
 </details>
@@ -8162,6 +8210,8 @@ When the system time is reset
 >  - Visit user profile pages for editing and deletion.
 >  - Log in through a one-time login link.
 >  - Assert user roles.
+>  - Assert whether a user can view, update or delete an entity.
+>  - Assert whether a role has a permission.
 >  - Assert user account status (active/inactive).
 
 
@@ -8567,6 +8617,84 @@ Assert that a user is not blocked
 
 ```gherkin
 Then the user "John" should not be blocked
+```
+
+</details>
+
+<details>
+  <summary><code>@Then the user :name should have the :operation access to the :content_type content with the title :title</code></summary>
+
+<br/>
+Assert that a user has access to content with the specified title
+<br/><br/>
+
+```gherkin
+Then the user "jane" should have the "update" access to the "article" content with the title "Launch"
+```
+
+</details>
+
+<details>
+  <summary><code>@Then the user :name should not have the :operation access to the :content_type content with the title :title</code></summary>
+
+<br/>
+Assert that a user has no access to content with the specified title
+<br/><br/>
+
+```gherkin
+Then the user "jane" should not have the "delete" access to the "article" content with the title "Launch"
+```
+
+</details>
+
+<details>
+  <summary><code>@Then the user :name should have the :operation access to the :entity_type entity with the label :label</code></summary>
+
+<br/>
+Assert that a user has access to an entity with the specified label
+<br/><br/>
+
+```gherkin
+Then the user "jane" should have the "update" access to the "media" entity with the label "Logo"
+```
+
+</details>
+
+<details>
+  <summary><code>@Then the user :name should not have the :operation access to the :entity_type entity with the label :label</code></summary>
+
+<br/>
+Assert that a user has no access to an entity with the specified label
+<br/><br/>
+
+```gherkin
+Then the user "jane" should not have the "delete" access to the "taxonomy_term" entity with the label "Jazz"
+```
+
+</details>
+
+<details>
+  <summary><code>@Then the role :role should have the permission :permission</code></summary>
+
+<br/>
+Assert that a role has a permission
+<br/><br/>
+
+```gherkin
+Then the role "editor" should have the permission "create article content"
+```
+
+</details>
+
+<details>
+  <summary><code>@Then the role :role should not have the permission :permission</code></summary>
+
+<br/>
+Assert that a role does not have a permission
+<br/><br/>
+
+```gherkin
+Then the role "editor" should not have the permission "administer users"
 ```
 
 </details>

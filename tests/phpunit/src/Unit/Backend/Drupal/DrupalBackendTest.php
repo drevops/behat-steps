@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace DrevOps\BehatSteps\Tests\Unit\Backend\Drupal;
 
 use DrevOps\BehatSteps\Backend\BackendInterface;
+use DrevOps\BehatSteps\Backend\Capability\AccessCapabilityInterface;
 use DrevOps\BehatSteps\Backend\Capability\AuthenticationCapabilityInterface;
 use DrevOps\BehatSteps\Backend\Capability\CacheCapabilityInterface;
 use DrevOps\BehatSteps\Backend\Capability\ContentCapabilityInterface;
@@ -82,6 +83,7 @@ class DrupalBackendTest extends UnitTestCase {
   }
 
   public static function dataProviderImplementsCapability(): \Iterator {
+    yield 'access' => [AccessCapabilityInterface::class];
     yield 'authentication' => [AuthenticationCapabilityInterface::class];
     yield 'batch' => [BatchCapabilityInterface::class];
     yield 'block' => [BlockCapabilityInterface::class];

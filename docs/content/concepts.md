@@ -59,7 +59,7 @@ Mink also ships `MinkContext`, a context with Mink's own basic steps, such as `I
 
 ### Steps, grouped in traits
 
-Behat Steps ships its step definitions as PHP traits, each holding the steps for 1 job, such as cookies, forms, links, content or users. 31 traits work on any website, and 29 only make sense on a Drupal site. [Web steps](web-steps/README.md) and [Drupal steps](drupal-steps/README.md) list every step with an example.
+Behat Steps ships its step definitions as PHP traits, each holding the steps for 1 job, such as cookies, forms, links, content or users. 32 traits work on any website, and 29 only make sense on a Drupal site. [Web steps](web-steps/README.md) and [Drupal steps](drupal-steps/README.md) list every step with an example.
 
 ### 3 contexts, each building on the last
 

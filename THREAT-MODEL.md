@@ -37,7 +37,7 @@ GitHub Actions tests every pull request and publishes the documentation site. Pa
 
 ## Surfaces
 ### S1 Response parsing and reports
-- paths: `src/Steps/Web/XmlTrait.php`, `src/Steps/Web/JsonTrait.php`, `src/Steps/Web/MetatagTrait.php`, `src/Steps/Web/AccessibilityTrait.php`, `src/Steps/Web/DiagnosticsTrait.php`, `src/Steps/Web/WaitTrait.php`, `src/Steps/Web/PageHealthTrait.php`, `src/Steps/Helper/Web/PageTrait.php`, `src/Steps/Helper/Web/RestResponseTrait.php`, `src/Steps/Helper/Web/RobotsTrait.php`, `src/Steps/Helper/Web/SitemapTrait.php`
+- paths: `src/Steps/Web/XmlTrait.php`, `src/Steps/Web/JsonTrait.php`, `src/Steps/Web/MetatagTrait.php`, `src/Steps/Web/AccessibilityTrait.php`, `src/Steps/Web/DiagnosticsTrait.php`, `src/Steps/Web/WaitTrait.php`, `src/Steps/Web/PageHealthTrait.php`, `src/Steps/Web/AccessTrait.php`, `src/Steps/Helper/Web/PageFetchTrait.php`, `src/Steps/Helper/Web/PageTrait.php`, `src/Steps/Helper/Web/RestResponseTrait.php`, `src/Steps/Helper/Web/RobotsTrait.php`, `src/Steps/Helper/Web/SitemapTrait.php`
 - reached by: P1
 - input: response bodies, page markup, accessibility findings, the YAML file of accepted violations that P3 names in `accessibility.baseline_file`, XML sitemaps, `robots.txt` rules, redirect locations and image sources, and the page text, URL, element visibility and pending AJAX URLs a wait reads. A wait only compares those values or names them in a failure message. A failed REST status or empty body assertion quotes up to 200 characters of the body, without control characters.
 - invariants:
@@ -68,7 +68,7 @@ GitHub Actions tests every pull request and publishes the documentation site. Pa
   - Drupal's entity, configuration and state APIs. `TestmodeTrait` switches the site's test mode, which on Testmode 3 also applies the config overrides that the site owner declares in `settings.php`.
 
 ### S4 HTTP clients and authentication
-- paths: `src/Extension/Http/**`, `src/Extension/Auth/**`, `src/Steps/Web/BasicAuthTrait.php`, `src/Steps/Web/RestTrait.php`, `src/Steps/Web/PageHealthTrait.php`, `src/Steps/Helper/Web/SitemapTrait.php`
+- paths: `src/Extension/Http/**`, `src/Extension/Auth/**`, `src/Steps/Web/BasicAuthTrait.php`, `src/Steps/Web/RestTrait.php`, `src/Steps/Web/PageHealthTrait.php`, `src/Steps/Web/AccessTrait.php`, `src/Steps/Helper/Web/PageFetchTrait.php`, `src/Steps/Helper/Web/SitemapTrait.php`
 - reached by: P1
 - input: redirects and links the site returns
 - invariants:

@@ -9,9 +9,11 @@ use Behat\Mink\Exception\ExpectationException;
 use Behat\Step\Given;
 use Behat\Step\Then;
 use Behat\Step\When;
+use DrevOps\BehatSteps\Backend\Capability\AccessCapabilityInterface;
 use DrevOps\BehatSteps\Backend\Capability\ContentCapabilityInterface;
 use DrevOps\BehatSteps\Backend\Capability\RoleCapabilityInterface;
 use DrevOps\BehatSteps\Backend\Capability\UserCapabilityInterface;
+use DrevOps\BehatSteps\Backend\Drupal\Capability\EntityDefinitionCapabilityInterface;
 use DrevOps\BehatSteps\Backend\Drupal\Capability\UserActivityCapabilityInterface;
 use DrevOps\BehatSteps\Backend\Entity\EntityStub;
 use DrevOps\BehatSteps\Backend\Entity\EntityStubInterface;
@@ -29,6 +31,8 @@ use DrevOps\BehatSteps\Steps\Helper\Web\TableTransposeTrait;
  * - Visit user profile pages for editing and deletion.
  * - Log in through a one-time login link.
  * - Assert user roles.
+ * - Assert whether a user can view, update or delete an entity.
+ * - Assert whether a role has a permission.
  * - Assert user account status (active/inactive).
  *
  * @title Users
@@ -41,6 +45,13 @@ trait UserTrait {
   use QueryTrait;
   use StringTrait;
   use TableTransposeTrait;
+
+  /**
+   * The operations the entity access steps accept.
+   *
+   * @var array<int, string>
+   */
+  protected const array USER_ACCESS_OPERATIONS = ['view', 'update', 'delete'];
 
   /**
    * Remove users specified in a table.
@@ -574,6 +585,161 @@ trait UserTrait {
     if (!$this->userIsActive($user)) {
       throw new ExpectationException(sprintf('The user "%s" is expected to not be blocked, but they are.', $name), $this->getSession()->getDriver());
     }
+  }
+
+  /**
+   * Assert that a user has access to content with the specified title.
+   *
+   * The site's access system answers, so no page is visited. The operation is
+   * `view`, `update` or `delete`. When several nodes share the title, the
+   * newest is checked.
+   *
+   * @code
+   * Then the user "jane" should have the "update" access to the "article" content with the title "Launch"
+   * @endcode
+   *
+   * @actor:system
+   */
+  #[Then('the user :name should have the :operation access to the :content_type content with the title :title')]
+  public function userAssertContentAccessAllowedWithTitle(string $name, string $operation, string $content_type, string $title): void {
+    if (!$this->userHasEntityAccess($name, $operation, 'node', $title, $content_type)) {
+      throw new ExpectationException(sprintf('The user "%s" does not have the "%s" access to the "%s" content with the title "%s", but they should.', $name, $operation, $content_type, $title), $this->getSession()->getDriver());
+    }
+  }
+
+  /**
+   * Assert that a user has no access to content with the specified title.
+   *
+   * @code
+   * Then the user "jane" should not have the "delete" access to the "article" content with the title "Launch"
+   * @endcode
+   *
+   * @actor:system
+   */
+  #[Then('the user :name should not have the :operation access to the :content_type content with the title :title')]
+  public function userAssertContentAccessNotAllowedWithTitle(string $name, string $operation, string $content_type, string $title): void {
+    if ($this->userHasEntityAccess($name, $operation, 'node', $title, $content_type)) {
+      throw new ExpectationException(sprintf('The user "%s" has the "%s" access to the "%s" content with the title "%s", but they should not.', $name, $operation, $content_type, $title), $this->getSession()->getDriver());
+    }
+  }
+
+  /**
+   * Assert that a user has access to an entity with the specified label.
+   *
+   * The site's access system answers, so no page is visited. The operation is
+   * `view`, `update` or `delete`. When several entities share the label, the
+   * newest is checked.
+   *
+   * @code
+   * Then the user "jane" should have the "update" access to the "media" entity with the label "Logo"
+   * @endcode
+   *
+   * @actor:system
+   */
+  #[Then('the user :name should have the :operation access to the :entity_type entity with the label :label')]
+  public function userAssertEntityAccessAllowedWithLabel(string $name, string $operation, string $entity_type, string $label): void {
+    if (!$this->userHasEntityAccess($name, $operation, $entity_type, $label)) {
+      throw new ExpectationException(sprintf('The user "%s" does not have the "%s" access to the "%s" entity with the label "%s", but they should.', $name, $operation, $entity_type, $label), $this->getSession()->getDriver());
+    }
+  }
+
+  /**
+   * Assert that a user has no access to an entity with the specified label.
+   *
+   * @code
+   * Then the user "jane" should not have the "delete" access to the "taxonomy_term" entity with the label "Jazz"
+   * @endcode
+   *
+   * @actor:system
+   */
+  #[Then('the user :name should not have the :operation access to the :entity_type entity with the label :label')]
+  public function userAssertEntityAccessNotAllowedWithLabel(string $name, string $operation, string $entity_type, string $label): void {
+    if ($this->userHasEntityAccess($name, $operation, $entity_type, $label)) {
+      throw new ExpectationException(sprintf('The user "%s" has the "%s" access to the "%s" entity with the label "%s", but they should not.', $name, $operation, $entity_type, $label), $this->getSession()->getDriver());
+    }
+  }
+
+  /**
+   * Assert that a role has a permission.
+   *
+   * The role and the permission are each given by machine name or label. An
+   * administrator role has every permission. A permission the site does not
+   * define fails the step.
+   *
+   * @code
+   * Then the role "editor" should have the permission "create article content"
+   * @endcode
+   *
+   * @actor:system
+   */
+  #[Then('the role :role should have the permission :permission')]
+  public function userAssertRoleHasPermission(string $role, string $permission): void {
+    if (!$this->backendFor(AccessCapabilityInterface::class)->roleHasPermission($role, $permission)) {
+      throw new ExpectationException(sprintf('The role "%s" does not have the permission "%s", but it should.', $role, $permission), $this->getSession()->getDriver());
+    }
+  }
+
+  /**
+   * Assert that a role does not have a permission.
+   *
+   * A permission the site does not define fails the step.
+   *
+   * @code
+   * Then the role "editor" should not have the permission "administer users"
+   * @endcode
+   *
+   * @actor:system
+   */
+  #[Then('the role :role should not have the permission :permission')]
+  public function userAssertRoleNotHasPermission(string $role, string $permission): void {
+    if ($this->backendFor(AccessCapabilityInterface::class)->roleHasPermission($role, $permission)) {
+      throw new ExpectationException(sprintf('The role "%s" has the permission "%s", but it should not.', $role, $permission), $this->getSession()->getDriver());
+    }
+  }
+
+  /**
+   * Check whether a user can perform an operation on an entity.
+   *
+   * @param string $name
+   *   The user name.
+   * @param string $operation
+   *   The operation: 'view', 'update' or 'delete'.
+   * @param string $entity_type
+   *   The entity type id.
+   * @param string $label
+   *   The label of the entity, such as the title of a node. When several
+   *   entities share it, the newest is checked.
+   * @param string|null $bundle
+   *   The bundle to restrict the lookup to, or NULL for every bundle.
+   *
+   * @return bool
+   *   TRUE when the user has access, FALSE otherwise.
+   *
+   * @throws \RuntimeException
+   *   When the operation is another one, or the user or the entity does not
+   *   exist.
+   */
+  public function userHasEntityAccess(string $name, string $operation, string $entity_type, string $label, ?string $bundle = NULL): bool {
+    $backend = $this->backendFor(AccessCapabilityInterface::class);
+
+    // The access system denies an operation it does not know, so a misspelled
+    // one would read as no access.
+    if (!in_array($operation, self::USER_ACCESS_OPERATIONS, TRUE)) {
+      throw new \RuntimeException(sprintf('The operation must be 1 of "%s", but "%s" was given.', implode('", "', self::USER_ACCESS_OPERATIONS), $operation));
+    }
+
+    $user = $this->userGetByName($name);
+    $id = $this->queryFindNewestEntityIdByLabel($entity_type, $label, $bundle);
+
+    if ($id === NULL) {
+      $noun = $bundle === NULL ? sprintf('"%s"', $entity_type) : sprintf('"%s" "%s"', $bundle, $entity_type);
+
+      throw new \RuntimeException(sprintf('The %s entity with the label "%s" does not exist.', $noun, $label));
+    }
+
+    $id_key = $this->backendFor(EntityDefinitionCapabilityInterface::class)->getEntityIdKey($entity_type);
+
+    return $backend->userHasEntityAccess($user, new EntityStub($entity_type, $bundle, [$id_key => $id]), $operation);
   }
 
   /**

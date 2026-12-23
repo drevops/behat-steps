@@ -2488,6 +2488,7 @@ function kind_placeholders(): array {
     'media_type',
     'method',
     'offset',
+    'operation',
     'paragraph_type',
     'parent_bundle',
     'parent_entity_type',

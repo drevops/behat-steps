@@ -7,6 +7,7 @@ namespace DrevOps\BehatSteps\Tests\Unit\Backend;
 use DrevOps\BehatSteps\Backend\BackendInterface;
 use DrevOps\BehatSteps\Backend\BlackboxBackend;
 use DrevOps\BehatSteps\Backend\BlackboxBackendInterface;
+use DrevOps\BehatSteps\Backend\Capability\AccessCapabilityInterface;
 use DrevOps\BehatSteps\Backend\Capability\AuthenticationCapabilityInterface;
 use DrevOps\BehatSteps\Backend\Capability\CacheCapabilityInterface;
 use DrevOps\BehatSteps\Backend\Capability\ContentCapabilityInterface;
@@ -90,6 +91,7 @@ class BlackboxBackendTest extends UnitTestCase {
   }
 
   public static function dataProviderDoesNotImplementCapability(): \Iterator {
+    yield 'access' => [AccessCapabilityInterface::class];
     yield 'authentication' => [AuthenticationCapabilityInterface::class];
     yield 'batch' => [BatchCapabilityInterface::class];
     yield 'block' => [BlockCapabilityInterface::class];

@@ -37,6 +37,7 @@ When no step says what a scenario needs, an AI coding agent can write a step of 
 | [FixtureDirectoryTrait](#fixturedirectorytrait) | 5 | Resolves fixture files in the directory Mink's `files_path` parameter names. |
 | [HeadingTrait](#headingtrait) | 1 | Finds a heading by its text within the page or an element of it. |
 | [JsonPathTrait](#jsonpathtrait) | 4 | Looks up values in decoded JSON with JSONPath expressions. |
+| [PageFetchTrait](#pagefetchtrait) | 1 | Requests pages as the scenario's visitor and reads how they respond. |
 | [PageTrait](#pagetrait) | 3 | Reads the path and the visible elements of the page in the browser. |
 | [RequestHeadersTrait](#requestheaderstrait) | 1 | Holds the request headers shared by the traits that issue HTTP requests. |
 | [RestResponseTrait](#restresponsetrait) | 3 | Reads the last response of the REST session. |
@@ -70,7 +71,7 @@ When no step says what a scenario needs, an AI coding agent can write a step of 
 | [Drupal\StateTrait](#drupalstatetrait) | 3 | Manage and assert Drupal State API values with automatic revert. |
 | [Drupal\TaxonomyTrait](#drupaltaxonomytrait) | 6 | Manage Drupal taxonomy terms with vocabulary organization. |
 | [Drupal\TestmodeTrait](#drupaltestmodetrait) | 2 | Configure Drupal Testmode module for controlled testing scenarios. |
-| [Drupal\UserTrait](#drupalusertrait) | 15 | Manage Drupal users with role and permission assignments. |
+| [Drupal\UserTrait](#drupalusertrait) | 16 | Manage Drupal users with role and permission assignments. |
 | [Drupal\WatchdogTrait](#drupalwatchdogtrait) | 3 | Assert Drupal does not trigger PHP errors during scenarios using Watchdog. |
 | [Drupal\WebformTrait](#drupalwebformtrait) | 4 | Manage Drupal webforms. |
 | [Drupal\AuthTrait](#drupalauthtrait) | 7 | Creates users and roles, logs them in, and removes them afterwards. |
@@ -2181,6 +2182,21 @@ Run a JSONPath expression against decoded JSON
 
 </details>
 
+## PageFetchTrait
+
+[Source](src/Steps/Helper/Web/PageFetchTrait.php)
+
+> Requests pages as the scenario's visitor and reads how they respond.
+
+<details>
+  <summary><code>public function pageFetchGetStatusFailures(array $paths, int $min, int $max): array</code></summary>
+
+<br/>
+Get a line for each path that responds with a status code out of a range
+<br/><br/>
+
+</details>
+
 ## PageTrait
 
 [Source](src/Steps/Helper/Web/PageTrait.php)
@@ -3462,6 +3478,15 @@ Check whether a user with the given email address exists
 
 <br/>
 Return the user with a name
+<br/><br/>
+
+</details>
+
+<details>
+  <summary><code>public function userHasEntityAccess(string $name, string $operation, string $entity_type, string $label, ?string $bundle = NULL): bool</code></summary>
+
+<br/>
+Check whether a user can perform an operation on an entity
 <br/><br/>
 
 </details>

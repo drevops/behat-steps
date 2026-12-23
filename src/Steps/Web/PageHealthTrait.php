@@ -8,11 +8,10 @@ use Behat\Mink\Exception\ExpectationException;
 use Behat\Step\Then;
 use DrevOps\BehatSteps\Extension\Browser\Capability\JavascriptCapabilityInterface;
 use DrevOps\BehatSteps\Extension\Config\Option;
+use DrevOps\BehatSteps\Steps\Helper\Web\PageFetchTrait;
 use DrevOps\BehatSteps\Steps\Helper\Web\RobotsTrait;
 use DrevOps\BehatSteps\Steps\Helper\Web\SitemapTrait;
 use DrevOps\BehatSteps\Steps\Helper\Web\StringTrait;
-use Symfony\Component\BrowserKit\Response;
-use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 
 /**
  * Check a site for broken pages, redirects, crawler rules and images.
@@ -32,14 +31,10 @@ use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
  */
 trait PageHealthTrait {
 
+  use PageFetchTrait;
   use RobotsTrait;
   use SitemapTrait;
   use StringTrait;
-
-  /**
-   * How long a request can go without receiving data, in seconds.
-   */
-  protected const int PAGE_HEALTH_REQUEST_TIMEOUT = 30;
 
   /**
    * Script collecting the images that are not loaded into a global variable.
@@ -162,14 +157,14 @@ trait PageHealthTrait {
   #[Then('the path :path should redirect to :destination with the status code :code')]
   public function pageHealthAssertRedirectEquals(string $path, string $destination, string $code): void {
     $code = $this->stringParseInteger($code, 'status code', 300);
-    $response = $this->pageHealthFetch($path);
-    $location = $this->pageHealthFindRedirect($response, $path);
+    $response = $this->pageFetchRequest($path);
+    $location = $this->pageFetchFindRedirect($response, $path);
 
     if ($location === NULL) {
       throw new ExpectationException(sprintf('The path "%s" responds with the status code %d and does not redirect, but it should redirect to "%s" with the status code %d.', $path, $response->getStatusCode(), $destination, $code), $this->getSession()->getDriver());
     }
 
-    if ($location !== $this->pageHealthNormalizeUrl($this->locatePath($destination)) || $response->getStatusCode() !== $code) {
+    if ($location !== $this->pageFetchNormalizeUrl($this->locatePath($destination)) || $response->getStatusCode() !== $code) {
       throw new ExpectationException(sprintf('The path "%s" redirects to "%s" with the status code %d, but it should redirect to "%s" with the status code %d.', $path, $location, $response->getStatusCode(), $destination, $code), $this->getSession()->getDriver());
     }
   }
@@ -258,18 +253,10 @@ trait PageHealthTrait {
    *   When a path responds with another status code or can't be fetched.
    */
   public function pageHealthAssertStatusCodeEquals(array $paths, int $code): void {
-    $failures = [];
-
-    foreach ($paths as $path) {
-      $failure = $this->pageHealthFindStatusCodeFailure($path, $code);
-
-      if ($failure !== NULL) {
-        $failures[] = '  ' . $failure;
-      }
-    }
+    $failures = $this->pageFetchGetStatusFailures($paths, $code, $code);
 
     if ($failures !== []) {
-      throw new ExpectationException(sprintf('%d of %d pages do not respond with the status code %d, but they should:', count($failures), count($paths), $code) . PHP_EOL . implode(PHP_EOL, $failures), $this->getSession()->getDriver());
+      throw new ExpectationException(sprintf('%d of %d pages do not respond with the status code %d, but they should:', count($failures), count($paths), $code) . PHP_EOL . '  ' . implode(PHP_EOL . '  ', $failures), $this->getSession()->getDriver());
     }
   }
 
@@ -292,10 +279,10 @@ trait PageHealthTrait {
    *   When the file can't be fetched or the site fails to serve it.
    */
   public function pageHealthGetCrawlerAccess(string $path, string $name): array {
-    $url = $this->pageHealthNormalizeUrl($this->locatePath($path));
-    $origin = $this->pageHealthExtractOrigin($url);
+    $url = $this->pageFetchNormalizeUrl($this->locatePath($path));
+    $origin = $this->pageFetchExtractOrigin($url);
     $robots_url = $origin . '/robots.txt';
-    $response = $this->pageHealthFetch($robots_url, 5);
+    $response = $this->pageFetchRequest($robots_url, 5);
     $status = $response->getStatusCode();
 
     if ($status >= 500 || ($status >= 300 && $status < 400)) {
@@ -379,190 +366,6 @@ trait PageHealthTrait {
     $source = mb_strimwidth($source, 0, 255, '...');
 
     return $is_broken ? sprintf('  The source "%s" failed to load.', $source) : sprintf('  The source "%s" did not load within %d second%s.', $source, $seconds, $seconds === 1 ? '' : 's');
-  }
-
-  /**
-   * Find what is wrong with the status code a path responds with.
-   *
-   * @param string $path
-   *   The path to request.
-   * @param int $code
-   *   The expected status code.
-   *
-   * @return string|null
-   *   A sentence naming the path and its response, or NULL when the path
-   *   responds with the expected status code.
-   */
-  protected function pageHealthFindStatusCodeFailure(string $path, int $code): ?string {
-    try {
-      $response = $this->pageHealthFetch($path);
-    }
-    catch (\RuntimeException $exception) {
-      return $exception->getMessage();
-    }
-
-    if ($response->getStatusCode() === $code) {
-      return NULL;
-    }
-
-    $location = $this->pageHealthFindRedirect($response, $path);
-
-    if ($location !== NULL) {
-      return sprintf('The path "%s" redirects to "%s" with the status code %d.', $path, $location, $response->getStatusCode());
-    }
-
-    return sprintf('The path "%s" responds with the status code %d.', $path, $response->getStatusCode());
-  }
-
-  /**
-   * Fetch a path through the detached client, leaving the page untouched.
-   *
-   * @param string $path
-   *   A path or an absolute URL.
-   * @param int $max_redirects
-   *   The most redirects to follow. By default the first response is returned.
-   *
-   * @return \Symfony\Component\BrowserKit\Response
-   *   The response.
-   *
-   * @throws \RuntimeException
-   *   When the request fails.
-   */
-  protected function pageHealthFetch(string $path, int $max_redirects = 0): Response {
-    $browser = $this->httpDetachedClient(['timeout' => self::PAGE_HEALTH_REQUEST_TIMEOUT]);
-    // BrowserKit follows no redirect at -1, and throws on the first one at 0.
-    $browser->setMaxRedirects($max_redirects > 0 ? $max_redirects : -1);
-
-    try {
-      $browser->request('GET', $this->locatePath($path));
-    }
-    catch (TransportExceptionInterface | \LogicException $exception) {
-      // BrowserKit throws a logic exception past the redirect limit.
-      throw new \RuntimeException(sprintf('Unable to fetch the path "%s": %s.', $path, rtrim($exception->getMessage(), '.')), 0, $exception);
-    }
-
-    return $browser->getInternalResponse();
-  }
-
-  /**
-   * Find the URL a response redirects to.
-   *
-   * @param \Symfony\Component\BrowserKit\Response $response
-   *   The response.
-   * @param string $path
-   *   The requested path or absolute URL, which a relative location resolves
-   *   against.
-   *
-   * @return string|null
-   *   The normalized absolute URL, or NULL when the response does not
-   *   redirect.
-   */
-  protected function pageHealthFindRedirect(Response $response, string $path): ?string {
-    $location = $response->getHeader('Location');
-    $status = $response->getStatusCode();
-
-    if ($status < 300 || $status >= 400 || !is_string($location) || $location === '') {
-      return NULL;
-    }
-
-    if (preg_match('/^[a-z][a-z0-9+.-]*:/i', $location) === 1) {
-      return $this->pageHealthNormalizeUrl($location);
-    }
-
-    $url = $this->pageHealthNormalizeUrl($this->locatePath($path));
-    $origin = $this->pageHealthExtractOrigin($url);
-
-    if (str_starts_with($location, '//')) {
-      return $this->pageHealthNormalizeUrl(parse_url($url, PHP_URL_SCHEME) . ':' . $location);
-    }
-
-    if (str_starts_with($location, '#')) {
-      return explode('#', $url)[0] . $location;
-    }
-
-    $base_path = (string) parse_url($url, PHP_URL_PATH);
-    $path_length = strcspn($location, '?#');
-    $location_path = substr($location, 0, $path_length);
-
-    if ($location_path === '') {
-      $location_path = $base_path;
-    }
-    elseif (!str_starts_with($location_path, '/')) {
-      $location_path = substr($base_path, 0, (int) strrpos($base_path, '/') + 1) . $location_path;
-    }
-
-    return $origin . $this->pageHealthNormalizePath($location_path) . substr($location, $path_length);
-  }
-
-  /**
-   * Resolve the `.` and `..` segments of an absolute path.
-   *
-   * @param string $path
-   *   The path, starting with a slash.
-   *
-   * @return string
-   *   The path without dot segments.
-   */
-  protected function pageHealthNormalizePath(string $path): string {
-    $segments = [];
-    $parts = explode('/', substr($path, 1));
-
-    foreach ($parts as $part) {
-      if ($part === '..') {
-        array_pop($segments);
-      }
-      elseif ($part !== '.') {
-        $segments[] = $part;
-      }
-    }
-
-    // A path ending in a dot segment names a directory.
-    if ($segments !== [] && in_array(end($parts), ['.', '..'], TRUE)) {
-      $segments[] = '';
-    }
-
-    return '/' . implode('/', $segments);
-  }
-
-  /**
-   * Normalize an absolute URL for comparison.
-   *
-   * The scheme and the host take lower case, credentials and a default port
-   * are dropped, and an empty path becomes `/`.
-   *
-   * @param string $url
-   *   The absolute URL.
-   *
-   * @return string
-   *   The normalized URL, or the URL unchanged when it names no host.
-   */
-  protected function pageHealthNormalizeUrl(string $url): string {
-    $parts = parse_url($url);
-
-    if ($parts === FALSE || !isset($parts['scheme'], $parts['host'])) {
-      return $url;
-    }
-
-    $scheme = strtolower($parts['scheme']);
-    $default_port = ['http' => 80, 'https' => 443][$scheme] ?? NULL;
-    $port = isset($parts['port']) && $parts['port'] !== $default_port ? ':' . $parts['port'] : '';
-    $query = isset($parts['query']) ? '?' . $parts['query'] : '';
-    $fragment = isset($parts['fragment']) ? '#' . $parts['fragment'] : '';
-
-    return $scheme . '://' . strtolower($parts['host']) . $port . ($parts['path'] ?? '/') . $query . $fragment;
-  }
-
-  /**
-   * Extract the scheme, host and port of a normalized URL.
-   *
-   * @param string $url
-   *   The normalized absolute URL.
-   *
-   * @return string
-   *   The origin, without a trailing slash.
-   */
-  protected function pageHealthExtractOrigin(string $url): string {
-    return (string) preg_replace('#^([a-z][a-z0-9+.-]*://[^/?\#]+).*$#s', '$1', $url);
   }
 
   /**

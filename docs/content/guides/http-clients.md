@@ -13,6 +13,7 @@ Most steps read the page the Mink session holds. A few send HTTP requests of the
 - `FileDownloadTrait` downloads a file.
 - `MetatagTrait` fetches the hreflang alternates of a page.
 - `AccessibilityTrait` fetches its engine script and the XML sitemap its sitemap steps read.
+- `AccessTrait` requests the pages its steps list, to read the status code of each.
 - `PageHealthTrait` fetches an XML sitemap and its pages, the paths its redirect step checks and `robots.txt`.
 - `RestTrait` sends API requests, and the JSON and XML steps read their responses.
 
@@ -34,7 +35,7 @@ Each client starts from a different state, and its response goes to a different 
 | --- | --- | --- | --- | --- |
 | REST | `httpRestSession()` | A Mink session of its own, with no cookies and the `base_url` basic-auth credentials, or its own options when declared | Stays in the REST session for the REST, JSON and XML steps | `RestTrait`, `JsonTrait`, `XmlTrait` |
 | Page | `httpPageClient()` | The Mink session's own browser, with its cookies, history and credentials | Becomes the page | None |
-| Detached | `httpDetachedClient()` | A fresh browser holding the scenario's identity: the session's cookies, the headers steps set, the basic-auth credentials | Stays inside the step | `FileDownloadTrait`, `PageHealthTrait`, the hreflang return-link check in `MetatagTrait` and the sitemap fetch in `AccessibilityTrait` |
+| Detached | `httpDetachedClient()` | A fresh browser holding the scenario's identity: the session's cookies, the headers steps set, the basic-auth credentials | Stays inside the step | `AccessTrait`, `FileDownloadTrait`, `PageHealthTrait`, the hreflang return-link check in `MetatagTrait` and the sitemap fetch in `AccessibilityTrait` |
 | Bare | `httpBareClient()` | A fresh browser with an empty cookie jar | Stays inside the step | The engine fetch in `AccessibilityTrait` |
 
 `httpRestSession()` returns a Mink session, and the other 3 return BrowserKit's `AbstractBrowser`. Each one sends a request with the same `request()` call, from a different starting state:

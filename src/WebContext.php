@@ -8,6 +8,7 @@ use Behat\Behat\Context\Environment\ContextEnvironment;
 use Behat\Hook\BeforeSuite;
 use Behat\Testwork\Hook\Scope\BeforeSuiteScope;
 use DrevOps\BehatSteps\Steps\Web\AccessibilityTrait;
+use DrevOps\BehatSteps\Steps\Web\AccessTrait;
 use DrevOps\BehatSteps\Steps\Web\BasicAuthTrait;
 use DrevOps\BehatSteps\Steps\Web\BrowserTimeTrait;
 use DrevOps\BehatSteps\Steps\Web\CommandTrait;
@@ -60,6 +61,7 @@ use DrevOps\BehatSteps\Steps\Web\XmlTrait;
 class WebContext extends WebRawContext {
 
   use AccessibilityTrait;
+  use AccessTrait;
   use BasicAuthTrait;
   use BrowserTimeTrait;
   use CommandTrait;

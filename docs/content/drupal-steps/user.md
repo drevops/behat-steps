@@ -16,6 +16,8 @@ custom_edit_url: null
 >  - Visit user profile pages for editing and deletion.
 >  - Log in through a one-time login link.
 >  - Assert user roles.
+>  - Assert whether a user can view, update or delete an entity.
+>  - Assert whether a role has a permission.
 >  - Assert user account status (active/inactive).
 
 ## Prerequisites
@@ -422,6 +424,84 @@ Assert that a user is not blocked
 
 ```gherkin
 Then the user "John" should not be blocked
+```
+
+</details>
+
+<details>
+  <summary><code>@Then the user :name should have the :operation access to the :content_type content with the title :title</code></summary>
+
+<br/>
+Assert that a user has access to content with the specified title
+<br/><br/>
+
+```gherkin
+Then the user "jane" should have the "update" access to the "article" content with the title "Launch"
+```
+
+</details>
+
+<details>
+  <summary><code>@Then the user :name should not have the :operation access to the :content_type content with the title :title</code></summary>
+
+<br/>
+Assert that a user has no access to content with the specified title
+<br/><br/>
+
+```gherkin
+Then the user "jane" should not have the "delete" access to the "article" content with the title "Launch"
+```
+
+</details>
+
+<details>
+  <summary><code>@Then the user :name should have the :operation access to the :entity_type entity with the label :label</code></summary>
+
+<br/>
+Assert that a user has access to an entity with the specified label
+<br/><br/>
+
+```gherkin
+Then the user "jane" should have the "update" access to the "media" entity with the label "Logo"
+```
+
+</details>
+
+<details>
+  <summary><code>@Then the user :name should not have the :operation access to the :entity_type entity with the label :label</code></summary>
+
+<br/>
+Assert that a user has no access to an entity with the specified label
+<br/><br/>
+
+```gherkin
+Then the user "jane" should not have the "delete" access to the "taxonomy_term" entity with the label "Jazz"
+```
+
+</details>
+
+<details>
+  <summary><code>@Then the role :role should have the permission :permission</code></summary>
+
+<br/>
+Assert that a role has a permission
+<br/><br/>
+
+```gherkin
+Then the role "editor" should have the permission "create article content"
+```
+
+</details>
+
+<details>
+  <summary><code>@Then the role :role should not have the permission :permission</code></summary>
+
+<br/>
+Assert that a role does not have a permission
+<br/><br/>
+
+```gherkin
+Then the role "editor" should not have the permission "administer users"
 ```
 
 </details>

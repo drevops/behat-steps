@@ -25,7 +25,7 @@ So the same step runs in-process under `backends: [drupal, drush]` and over Drus
 
 ## The 3 backends
 
-- `drupal` is `Backend\Drupal\DrupalBackend`. It bootstraps Drupal inside the Behat process, calls Drupal's API through `Core` and provides 34 of the 35 capabilities.
+- `drupal` is `Backend\Drupal\DrupalBackend`. It bootstraps Drupal inside the Behat process, calls Drupal's API through `Core` and provides 35 of the 36 capabilities.
 - `drush` is `Backend\Drupal\DrushBackend`. It runs `drush` commands against the site and provides 14. It detects the Drush major and hands each capability to the commands for that major: `Drush\Commands` for Drush 13 and `Drush14\Commands` for Drush 14 and later. The `drush.commands` option replaces them.
 - `blackbox` is `Backend\BlackboxBackend`. It doesn't reach the site at all: it stands for a site you can only browse, and provides none.
 
@@ -37,7 +37,7 @@ The 1 capability the `drupal` backend lacks is `DrushCapabilityInterface`, which
 
 A capability is an interface, such as `CacheCapabilityInterface` or `UserCapabilityInterface`. A backend provides one by implementing it, so asking whether it does is an `instanceof` check, and a backend implements a capability only when it serves every method of it. Capabilities come in 2 groups:
 
-- The 11 capabilities any backend may provide sit in `src/Backend/Capability`: authentication, cache, content, creation aliases, cron, entity lookups, languages, mail, the request environment, roles and users.
+- The 12 capabilities any backend may provide sit in `src/Backend/Capability`: access checks, authentication, cache, content, creation aliases, cron, entity lookups, languages, mail, the request environment, roles and users.
 - The 24 that only a Drupal backend provides sit in `src/Backend/Drupal/Capability`, such as blocks, config, files, the log, modules, nodes, queues, the State API, terms and workflows.
 
 `BackendInterface` itself declares only 3 methods: `bootstrap()`, `isBootstrapped()` and `getRandom()`, the random value generator steps use for test data. Everything else a backend can do is a capability, so a backend for another kind of site starts from very little and adds what it can serve.

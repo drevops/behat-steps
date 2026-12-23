@@ -590,6 +590,20 @@ class DrupalBackend implements DrupalBackendInterface, CreationAliasCapabilityIn
   /**
    * {@inheritdoc}
    */
+  public function roleHasPermission(string $role, string $permission): bool {
+    return $this->getCore()->roleHasPermission($role, $permission);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function userHasEntityAccess(EntityStubInterface $user, EntityStubInterface $entity, string $operation): bool {
+    return $this->getCore()->userHasEntityAccess($user, $entity, $operation);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
   public function createUser(EntityStubInterface $stub): EntityStubInterface {
     return $this->getCore()->createUser($stub);
   }
