@@ -2,7 +2,7 @@
 title: "Caches and cron - Drupal steps"
 sidebar_label: "Caches and cron"
 sidebar_position: 4
-description: "Invalidate Drupal caches and run cron from within a scenario."
+description: "Invalidate Drupal caches, check page caching and run cron."
 custom_edit_url: null
 ---
 
@@ -10,10 +10,18 @@ custom_edit_url: null
 
 `DrevOps\BehatSteps\Steps\Drupal\CacheTrait` - [Source](../../../src/Steps/Drupal/CacheTrait.php), [Example](../../../tests/behat/features/drupal_cache.feature), [Helpers](../../../HELPERS.md#drupalcachetrait)
 
->  Invalidate Drupal caches and run cron from within a scenario.
+>  Invalidate Drupal caches, check page caching and run cron.
 >  - Clear every cache bin, or target a single path, a path pattern, or the
 >  render cache.
+>  - Invalidate cache tags.
+>  - Assert that a page is cacheable, and that it came from the cache.
 >  - Run cron, which also flushes the caches cron itself invalidates.
+>  
+>  The page assertions read the `X-Drupal-Cache` header of the internal page
+>  cache, which serves anonymous visitors, and the `X-Drupal-Dynamic-Cache`
+>  header of the dynamic page cache, which serves logged-in users too. They
+>  need a browser driver that can read response headers. The headers of a CDN
+>  or a reverse proxy are not read.
 
 ## Prerequisites
 
@@ -95,6 +103,21 @@ Given the render cache has been cleared
 </details>
 
 <details>
+  <summary><code>@Given the following cache tags have been invalidated:</code></summary>
+
+<br/>
+Invalidate cache tags
+<br/><br/>
+
+```gherkin
+Given the following cache tags have been invalidated:
+  | node_list |
+  | node:12   |
+```
+
+</details>
+
+<details>
   <summary><code>@When cron runs</code></summary>
 
 <br/>
@@ -103,6 +126,58 @@ Run cron
 
 ```gherkin
 When cron runs
+```
+
+</details>
+
+<details>
+  <summary><code>@Then the page should be cacheable</code></summary>
+
+<br/>
+Assert that the page is cacheable
+<br/><br/>
+
+```gherkin
+Then the page should be cacheable
+```
+
+</details>
+
+<details>
+  <summary><code>@Then the page should not be cacheable</code></summary>
+
+<br/>
+Assert that the page is not cacheable
+<br/><br/>
+
+```gherkin
+Then the page should not be cacheable
+```
+
+</details>
+
+<details>
+  <summary><code>@Then the page should be served from the cache</code></summary>
+
+<br/>
+Assert that the page was served from the cache
+<br/><br/>
+
+```gherkin
+Then the page should be served from the cache
+```
+
+</details>
+
+<details>
+  <summary><code>@Then the page should not be served from the cache</code></summary>
+
+<br/>
+Assert that the page was not served from the cache
+<br/><br/>
+
+```gherkin
+Then the page should not be served from the cache
 ```
 
 </details>

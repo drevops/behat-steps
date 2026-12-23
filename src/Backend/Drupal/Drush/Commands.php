@@ -776,7 +776,13 @@ class Commands implements CommandsInterface {
       return;
     }
 
-    $this->drush('cache:tags', [implode(',', $tags)]);
+    $argument = implode(',', $tags);
+
+    if (str_starts_with($argument, '-')) {
+      throw new \RuntimeException(sprintf('Drush would read the cache tag "%s" as an option, because it starts with "-".', reset($tags)));
+    }
+
+    $this->drush('cache:tags', [$argument]);
   }
 
   /**

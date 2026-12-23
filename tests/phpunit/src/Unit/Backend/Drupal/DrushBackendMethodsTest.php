@@ -1256,6 +1256,21 @@ class DrushBackendMethodsTest extends UnitTestCase {
     $this->assertSame([['node_list,rendered']], array_column($backend->invocations, 'arguments'));
   }
 
+  public function testCacheInvalidateTagsRejectsAnOption(): void {
+    $backend = $this->createBackend();
+    $message = NULL;
+
+    try {
+      $backend->cacheInvalidateTags(['--simulate', 'rendered']);
+    }
+    catch (\RuntimeException $exception) {
+      $message = $exception->getMessage();
+    }
+
+    $this->assertSame('Drush would read the cache tag "--simulate" as an option, because it starts with "-".', $message);
+    $this->assertSame([], $backend->invocations);
+  }
+
   public function testCacheInvalidateTagsWithNoTagsRunsNothing(): void {
     $backend = $this->createBackend();
 

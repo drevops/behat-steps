@@ -125,6 +125,16 @@ class CoreCacheMethodsKernelTest extends KernelTestBase {
     $this->assertNotFalse(\Drupal::cache()->get('drupal_backend_test:untagged'));
   }
 
+  public function testCacheInvalidateTagsInvalidatesTheSameTagAgain(): void {
+    $count = static fn(): int => (int) \Drupal::database()->select('cachetags', 'c')->fields('c', ['invalidations'])->condition('tag', 'drupal_backend_test:tag')->execute()->fetchField();
+
+    $this->core->cacheInvalidateTags(['drupal_backend_test:tag']);
+    $this->assertSame(1, $count());
+
+    $this->core->cacheInvalidateTags(['drupal_backend_test:tag']);
+    $this->assertSame(2, $count());
+  }
+
   public function testCacheInvalidateTagsWithNoTagsInvalidatesNothing(): void {
     \Drupal::cache()->set('drupal_backend_test:tagged', 'value', CacheBackendInterface::CACHE_PERMANENT, ['drupal_backend_test:tag']);
 

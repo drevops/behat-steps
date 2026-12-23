@@ -47,7 +47,7 @@ When no step says what a scenario needs, an AI coding agent can write a step of 
 | [Drupal\BatchTrait](#drupalbatchtrait) | Wait for Drupal's Batch API to finish. |
 | [Drupal\BigPipeTrait](#drupalbigpipetrait) | Wait for Drupal BigPipe placeholders to be replaced on JavaScript scenarios. |
 | [Drupal\BlockTrait](#drupalblocktrait) | Manage Drupal blocks. |
-| [Drupal\CacheTrait](#drupalcachetrait) | Invalidate Drupal caches and run cron from within a scenario. |
+| [Drupal\CacheTrait](#drupalcachetrait) | Invalidate Drupal caches, check page caching and run cron. |
 | [Drupal\ConfigOverrideTrait](#drupalconfigoverridetrait) | Disable Drupal config overrides from settings.php during a scenario. |
 | [Drupal\ConfigTrait](#drupalconfigtrait) | Assert and set stored Drupal configuration values with automatic revert. |
 | [Drupal\ContentBlockTrait](#drupalcontentblocktrait) | Manage Drupal content blocks. |
@@ -6028,10 +6028,18 @@ Then the block "My block" in the region "content" should not exist
 
 [Source](src/Steps/Drupal/CacheTrait.php), [Example](tests/behat/features/drupal_cache.feature)
 
->  Invalidate Drupal caches and run cron from within a scenario.
+>  Invalidate Drupal caches, check page caching and run cron.
 >  - Clear every cache bin, or target a single path, a path pattern, or the
 >  render cache.
+>  - Invalidate cache tags.
+>  - Assert that a page is cacheable, and that it came from the cache.
 >  - Run cron, which also flushes the caches cron itself invalidates.
+>  
+>  The page assertions read the `X-Drupal-Cache` header of the internal page
+>  cache, which serves anonymous visitors, and the `X-Drupal-Dynamic-Cache`
+>  header of the dynamic page cache, which serves logged-in users too. They
+>  need a browser driver that can read response headers. The headers of a CDN
+>  or a reverse proxy are not read.
 
 
 ### Drupal\CacheTrait prerequisites
@@ -6112,6 +6120,21 @@ Given the render cache has been cleared
 </details>
 
 <details>
+  <summary><code>@Given the following cache tags have been invalidated:</code></summary>
+
+<br/>
+Invalidate cache tags
+<br/><br/>
+
+```gherkin
+Given the following cache tags have been invalidated:
+  | node_list |
+  | node:12   |
+```
+
+</details>
+
+<details>
   <summary><code>@When cron runs</code></summary>
 
 <br/>
@@ -6120,6 +6143,58 @@ Run cron
 
 ```gherkin
 When cron runs
+```
+
+</details>
+
+<details>
+  <summary><code>@Then the page should be cacheable</code></summary>
+
+<br/>
+Assert that the page is cacheable
+<br/><br/>
+
+```gherkin
+Then the page should be cacheable
+```
+
+</details>
+
+<details>
+  <summary><code>@Then the page should not be cacheable</code></summary>
+
+<br/>
+Assert that the page is not cacheable
+<br/><br/>
+
+```gherkin
+Then the page should not be cacheable
+```
+
+</details>
+
+<details>
+  <summary><code>@Then the page should be served from the cache</code></summary>
+
+<br/>
+Assert that the page was served from the cache
+<br/><br/>
+
+```gherkin
+Then the page should be served from the cache
+```
+
+</details>
+
+<details>
+  <summary><code>@Then the page should not be served from the cache</code></summary>
+
+<br/>
+Assert that the page was not served from the cache
+<br/><br/>
+
+```gherkin
+Then the page should not be served from the cache
 ```
 
 </details>

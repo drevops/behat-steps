@@ -1455,7 +1455,11 @@ class Core implements CoreInterface, AuthenticationCapabilityInterface, Creation
       return;
     }
 
-    \Drupal::service('cache_tags.invalidator')->invalidateTags($tags);
+    $invalidator = \Drupal::service('cache_tags.invalidator');
+    // Drupal skips a tag this process has already invalidated, even when
+    // another process has cached an entry with the tag since.
+    $invalidator->resetChecksums();
+    $invalidator->invalidateTags($tags);
   }
 
   /**

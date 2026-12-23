@@ -75,6 +75,156 @@ Feature: Check that CacheTrait works
     And I go to "/admin/reports/dblog"
     Then I should see "Cron run completed."
 
+  # The tag is invalidated twice, because Drupal skips a tag its process has
+  # already invalidated.
+  @cache-tags
+  Scenario: Assert "Given the following cache tags have been invalidated:" refreshes the page for an anonymous user on every invalidation
+    Given I am an anonymous user
+    When I go to "/node"
+    And I go to "/node"
+    Then the page should be served from the cache
+    And the page should be cacheable
+    When the following cache tags have been invalidated:
+      | node_list     |
+      | http_response |
+    And I go to "/node"
+    Then the page should not be served from the cache
+    And the page should be cacheable
+    When I go to "/node"
+    Then the page should be served from the cache
+    When the following cache tags have been invalidated:
+      | node_list     |
+      | http_response |
+    And I go to "/node"
+    Then the page should not be served from the cache
+
+  @cache-tags
+  Scenario: Assert "Given the following cache tags have been invalidated:" refreshes the page for a logged-in user
+    Given I am logged in as a user with the role "authenticated"
+    When I go to "/node"
+    And I go to "/node"
+    Then the response header "X-Drupal-Dynamic-Cache" should contain "HIT"
+    And the page should be served from the cache
+    And the page should be cacheable
+    When the following cache tags have been invalidated:
+      | node_list |
+    And I go to "/node"
+    Then the page should not be served from the cache
+    And the page should be cacheable
+
+  @cache-tags @backend:drush
+  Scenario: Assert "Given the following cache tags have been invalidated:" refreshes the page over Drush
+    Given I am an anonymous user
+    When I go to "/node"
+    And I go to "/node"
+    Then the page should be served from the cache
+    When the following cache tags have been invalidated:
+      | node_list     |
+      | http_response |
+    And I go to "/node"
+    Then the page should not be served from the cache
+
+  @cache-tags
+  Scenario: Assert "Then the page should not be cacheable" passes for an anonymous user
+    Given I am an anonymous user
+    When I go to "/session/token"
+    Then the page should not be cacheable
+    And the page should not be served from the cache
+
+  @cache-tags
+  Scenario: Assert "Then the page should not be cacheable" passes for a logged-in user
+    Given I am logged in as a user with the role "authenticated"
+    When I go to "/user/password"
+    Then the page should not be cacheable
+    And the page should not be served from the cache
+
+  @test-trait:Drupal\CacheTrait
+  Scenario: Assert invalidating an empty cache tag fails
+    Given some behat configuration
+    And scenario steps:
+      """
+      Given I go to "/"
+      And the following cache tags have been invalidated:
+        | node_list |
+        |           |
+      """
+    When I run "behat --no-colors"
+    Then it should fail with an exception:
+      """
+      The cache tag must not be empty.
+      """
+
+  @test-trait:Drupal\CacheTrait
+  Scenario: Assert "Then the page should be cacheable" fails for a page that is not
+    Given some behat configuration
+    And scenario steps:
+      """
+      When I go to "/session/token"
+      Then the page should be cacheable
+      """
+    When I run "behat --no-colors"
+    Then it should fail with an error:
+      """
+      is not cacheable, but it should be. The header "X-Drupal-Cache" is "UNCACHEABLE
+      """
+
+  @test-trait:Drupal\CacheTrait
+  Scenario: Assert "Then the page should not be cacheable" fails for a page that is
+    Given some behat configuration
+    And scenario steps:
+      """
+      When I go to "/node"
+      Then the page should not be cacheable
+      """
+    When I run "behat --no-colors"
+    Then it should fail with an error:
+      """
+      is cacheable, but it should not be. The header "X-Drupal-Cache" is
+      """
+
+  @test-trait:Drupal\CacheTrait
+  Scenario: Assert "Then the page should be served from the cache" fails for a page that was not
+    Given some behat configuration
+    And scenario steps:
+      """
+      When I go to "/session/token"
+      Then the page should be served from the cache
+      """
+    When I run "behat --no-colors"
+    Then it should fail with an error:
+      """
+      was not served from the cache, but it should be. The header "X-Drupal-Cache" is "UNCACHEABLE
+      """
+
+  @test-trait:Drupal\CacheTrait
+  Scenario: Assert "Then the page should not be served from the cache" fails for a page that was
+    Given some behat configuration
+    And scenario steps:
+      """
+      When I go to "/node"
+      And I go to "/node"
+      Then the page should not be served from the cache
+      """
+    When I run "behat --no-colors"
+    Then it should fail with an error:
+      """
+      was served from the cache, but it should not be. The header "X-Drupal-Cache" is "HIT"
+      """
+
+  @test-trait:Drupal\CacheTrait
+  Scenario: Assert "Then the page should be cacheable" fails without the page cache headers
+    Given some behat configuration
+    And scenario steps:
+      """
+      When I go to "/sites/default/files/elements.html"
+      Then the page should be cacheable
+      """
+    When I run "behat --no-colors"
+    Then it should fail with an error:
+      """
+      has neither the header "X-Drupal-Cache" nor the header "X-Drupal-Dynamic-Cache". Check that the module "page_cache" or "dynamic_page_cache" is enabled
+      """
+
   @test-trait:Drupal\CacheTrait
   Scenario: Assert clearing the page cache with an empty path fails
     Given some behat configuration
