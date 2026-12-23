@@ -77,6 +77,7 @@ class JsonTraitTest extends UnitTestCase {
         '{"odd key": 2, "it\'s": 2, "7": 2}',
         ['"$[\'odd key\']": expected 1, but got 2.', '"$[\'it\\\'s\']": expected 1, but got 2.', '"$[\'7\']": expected 1, but got 2.'],
       ],
+      'key with control characters' => ['{}', '{"a\\n\\u001b[31m": 1}', ['"$[\'a\\n\\033[31m\']": expected no value, but got 1.']],
       'long value cut' => ['1', '"' . str_repeat('a', 300) . '"', ['"$": expected 1, but got "' . str_repeat('a', 196) . '....']],
     ];
   }

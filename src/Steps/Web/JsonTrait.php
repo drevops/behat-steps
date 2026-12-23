@@ -1145,7 +1145,7 @@ trait JsonTrait {
       return sprintf('%s.%s', $path, $key);
     }
 
-    return sprintf("%s['%s']", $path, addcslashes((string) $key, "'\\"));
+    return sprintf("%s['%s']", $path, addcslashes((string) $key, "\0..\37\177'\\"));
   }
 
   /**
