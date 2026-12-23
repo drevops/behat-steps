@@ -16,7 +16,7 @@ When no step says what a scenario needs, an AI coding agent can write a step of 
 | [DiagnosticsTrait](#diagnosticstrait) | 12 | Append on-failure diagnostics to the failure message of any failed step. |
 | [DropzoneTrait](#dropzonetrait) | 1 | Simulate a real multi-file drag-and-drop gesture onto a Dropzone target. |
 | [ElementTrait](#elementtrait) | 10 | Interact with HTML elements using CSS selectors and DOM attributes. |
-| [FieldTrait](#fieldtrait) | 13 | Manipulate form fields and verify widget functionality. |
+| [FieldTrait](#fieldtrait) | 14 | Manipulate form fields and verify widget functionality. |
 | [FileDownloadTrait](#filedownloadtrait) | 8 | Test file download functionality with content verification. |
 | [IframeTrait](#iframetrait) | 1 | Switch between iframes and the root document. |
 | [JavascriptTrait](#javascripttrait) | 2 | Automatically detect JavaScript errors during test execution. |
@@ -43,6 +43,7 @@ When no step says what a scenario needs, an AI coding agent can write a step of 
 | [RequestHeadersTrait](#requestheaderstrait) | 1 | Holds the request headers shared by the traits that issue HTTP requests. |
 | [RestResponseTrait](#restresponsetrait) | 3 | Reads the last response of the REST session. |
 | [RobotsTrait](#robotstrait) | 1 | Finds the "robots.txt" rule that applies to a path, as RFC 9309 defines it. |
+| [SavedValueTrait](#savedvaluetrait) | 4 | Saves values that later steps use as `{{ name }}` tokens. |
 | [SitemapTrait](#sitemaptrait) | 1 | Reads the pages an XML sitemap or a sitemap index lists. |
 | [TableTransposeTrait](#tabletransposetrait) | 3 | Reads a vertical Gherkin table as 1 set of values per entity. |
 
@@ -912,6 +913,15 @@ Get a select by its id, name or label
 
 <br/>
 Get an option of a select by its value or text
+<br/><br/>
+
+</details>
+
+<details>
+  <summary><code>public function fieldGetValue(string $field): string</code></summary>
+
+<br/>
+Get the value of a field that holds a single value
 <br/><br/>
 
 </details>
@@ -2381,6 +2391,52 @@ Get the status code of the last REST response
 
 <br/>
 Find the "robots.txt" rule that applies to a path for a crawler
+<br/><br/>
+
+</details>
+
+## SavedValueTrait
+
+[Source](src/Steps/Helper/Web/SavedValueTrait.php)
+
+> Saves values that later steps use as `{{ name }}` tokens.
+
+<details>
+  <summary><code>public function savedValueExists(string $name): bool</code></summary>
+
+<br/>
+Whether the scenario has saved a value under a name
+<br/><br/>
+
+</details>
+
+<details>
+  <summary><code>public function savedValueGetRegistry(): SavedValueRegistryInterface</code></summary>
+
+<br/>
+Returns the saved value registry, creating a standalone one on first use
+<br/><br/>
+
+</details>
+
+<details>
+  <summary><code>public function savedValueSet(string $name, string $value): void</code></summary>
+
+<br/>
+Save a value for later steps to use as a `{{ name }}` token
+<br/><br/>
+
+```
+$this->savedValueSet('order_id', '42');
+```
+
+</details>
+
+<details>
+  <summary><code>public function savedValueSubstitute(string $text): string</code></summary>
+
+<br/>
+Substitute the tokens naming saved values in a string
 <br/><br/>
 
 </details>
