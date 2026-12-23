@@ -64,7 +64,7 @@ You can find a step in 3 ways:
 | [REST APIs](rest.md) | `RestTrait` | Test REST APIs with lightweight steps. |
 | [Shell commands](command.md) | `CommandTrait` | Run local shell commands and assert on their result. |
 | [Tables](table.md) | `TableTrait` | Interact with HTML table elements and assert their content. |
-| [Waits](wait.md) | `WaitTrait` | Wait for a period of time or for AJAX to finish. |
+| [Waits](wait.md) | `WaitTrait` | Wait for time to pass, AJAX to finish or the page to change. |
 | [XML responses](xml.md) | `XmlTrait` | Assert XML responses with element and attribute checks. |
 
 [//]: # (END_INDEX)

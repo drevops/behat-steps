@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Wait Test</title>
+</head>
+<body>
+    <h1>Wait Test Page</h1>
+
+    <button id="load" type="button">Load results</button>
+    <button id="redirect" type="button">Redirect</button>
+
+    <p id="spinner">Loading</p>
+    <p id="results" style="display: none">Results panel</p>
+    <p id="never" style="display: none">Never shown</p>
+    <p id="status"></p>
+
+    <script>
+        document.getElementById('load').addEventListener('click', function () {
+            setTimeout(function () {
+                document.getElementById('spinner').remove();
+                document.getElementById('results').style.display = 'block';
+                document.getElementById('status').textContent = 'Changes saved';
+            }, 1500);
+        });
+
+        document.getElementById('redirect').addEventListener('click', function () {
+            setTimeout(function () {
+                window.location.href = '/links.html';
+            }, 1500);
+        });
+    </script>
+</body>
+</html>
