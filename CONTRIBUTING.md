@@ -922,7 +922,7 @@ Every workflow sets `permissions: {}` at the top, so its token starts with no ac
 
 1 job, on PHP 8.4. It checks that `composer.json` is normalized. Then `ahoy lint` runs `composer validate`, `parallel-lint`, `phpcs`, `phpstan`, `rector --dry-run`, `gherkinlint`, [scripts/lint-layers.php](scripts/lint-layers.php) and [scripts/lint-traits.php](scripts/lint-traits.php), and `ahoy lint-docs` checks every page and region [docs.php](docs.php) generates for drift. Both are the commands you run locally, and the job passes only when both pass.
 
-The job provisions before it lints, because PHPStan needs the fixture. `ahoy lint` points the analyzer at the fixture with `DRUPAL_ROOT` and `DRUPAL_VENDOR_ROOT`, which `mglaman/phpstan-drupal` reads only with the patch [scripts/provision.php](scripts/provision.php) applies to it. Run `ahoy build` before `ahoy lint` on a fresh checkout, or PHPStan stops before it analyzes anything.
+The job provisions before it lints, because PHPStan needs the fixture. `ahoy lint` points the analyzer at the fixture with `DRUPAL_ROOT` and `DRUPAL_VENDOR_ROOT`, which `mglaman/phpstan-drupal` reads only with the patch [scripts/provision.php](scripts/provision.php) applies to it. `ahoy lint` also preloads `build/web/core/lib/Drupal.php` with `--autoload-file`. PHPStan needs `Drupal::VERSION` to set up 1 of the analyzer's rules, before the analyzer loads the fixture. Run `ahoy build` before `ahoy lint` on a fresh checkout, or PHPStan stops before it analyzes anything.
 
 ### Test matrix
 

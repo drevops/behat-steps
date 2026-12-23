@@ -116,7 +116,7 @@ commands:
       ahoy cli "composer validate --ansi" && \
       ahoy cli "vendor/bin/parallel-lint --colors --exclude vendor --exclude build --exclude .git --exclude .logs --exclude .artifacts --exclude docs/node_modules ." && \
       ahoy cli "vendor/bin/phpcs" && \
-      ahoy cli "DRUPAL_ROOT=build/web DRUPAL_VENDOR_ROOT=build/vendor vendor/bin/phpstan" && \
+      ahoy cli "DRUPAL_ROOT=build/web DRUPAL_VENDOR_ROOT=build/vendor vendor/bin/phpstan --autoload-file=build/web/core/lib/Drupal.php" && \
       ahoy cli "vendor/bin/rector --dry-run" && \
       ahoy cli "vendor/bin/gherkinlint lint tests/behat/features" && \
       ahoy cli "php scripts/lint-layers.php" && \
