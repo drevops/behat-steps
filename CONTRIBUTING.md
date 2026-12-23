@@ -844,7 +844,7 @@ The coverage report's output paths are declared in [phpunit.xml](phpunit.xml).
 
 ### Behat tests
 
-The Behat tests are the functional and integration tests of the traits. [FeatureContext.php](tests/behat/bootstrap/FeatureContext.php) extends `DrupalContext` and carries the test-only overrides, and the suite runs it on the pre-configured [fixture Drupal site](tests/behat/fixtures_drupal/d11) with the [test features](tests/behat/features). [behat.php](behat.php) registers `BehatCliContext`, `MinkContext`, `ScreenshotContext` and `PhpServerContext` beside it.
+The Behat tests are the functional and integration tests of the traits. [FeatureContext.php](tests/behat/bootstrap/FeatureContext.php) extends `DrupalContext` and carries the test-only overrides, and the suite runs it on the pre-configured [fixture Drupal site](tests/behat/fixtures_drupal/d11) with the [test features](tests/behat/features). [behat.php](behat.php) registers `BehatCliContext`, `MinkContext`, `ScreenshotContext`, `PhpServerContext` and `ApiServerContext` beside it.
 
 Run `ahoy build` to set up a fixture Drupal site in the `build` directory, then run the tests with these commands:
 
@@ -879,6 +879,8 @@ Scenario: Assert that a heading exists
 ```
 
 The server runs for the duration of a tagged scenario and serves `tests/behat/fixtures` at its root, so an edited fixture applies on the next run.
+
+Tag a scenario `@apiserver` when the fixture site has to call an external service. A mock API server then runs at `http://cli:8889`, and the scenario points the site at it with a config step, as [Mocking external services](docs/content/guides/mocking-services.md) describes.
 
 Drupal traits are tested through the fixture site, which receives a copy of the same directory in `build/web/sites/default/files` during provisioning. Run `ahoy copy-files` after editing a fixture that such a scenario reaches through a Drupal path.
 

@@ -59,12 +59,13 @@ In your project's root, run the following command:
 composer require --dev drevops/behat-steps:^4
 ```
 
-The command also installs Behat, Mink and the rest of what the steps run on. A few steps need a package of their own, which Behat Steps lists under `suggest` in its `composer.json`:
+The command also installs Behat, Mink and the rest of what the steps run on. Some suites need an extra package, which Behat Steps lists under `suggest` in its `composer.json`:
 
-<!-- cspell:ignore dmore justinrainbow lullabot softcreatr -->
+<!-- cspell:ignore dmore justinrainbow lullabot phpserver softcreatr -->
 
 - `softcreatr/jsonpath` and `justinrainbow/json-schema` for the JSON path and JSON schema steps.
 - `lullabot/mink-selenium2-driver` or `dmore/behat-chrome-extension` for `@javascript` scenarios, which drive a real browser.
+- `drevops/behat-phpserver` for scenarios that [mock the external services](https://behat-steps.drevops.com/guides/mocking-services) your site calls.
 
 Follow the [Quick start](https://behat-steps.drevops.com/quick-start) from here to a passing scenario. [Installation](https://behat-steps.drevops.com/installation) covers the optional dependencies and the JavaScript browser drivers. New to Behat? [Key concepts](https://behat-steps.drevops.com/concepts) explains its moving parts in plain words.
 

@@ -4,7 +4,7 @@ sidebar_position: 2
 description: Install Behat Steps with Composer, add the packages only some steps need, and set up a browser driver for scenarios that need JavaScript.
 ---
 
-<!-- cspell:ignore chromedp dmore justinrainbow lullabot softcreatr -->
+<!-- cspell:ignore chromedp dmore justinrainbow lullabot phpserver softcreatr -->
 
 # Installation
 
@@ -43,7 +43,7 @@ A few steps need 1 more package each, which [Optional dependencies](#optional-de
 
 ## Optional dependencies
 
-Behat Steps lists 4 packages under `suggest` in its `composer.json`, because only some steps need them. `composer suggests drevops/behat-steps` lists the ones your project doesn't have yet. Add the ones your suite needs to your project's `require-dev`:
+Behat Steps lists 5 packages under `suggest` in its `composer.json`, because only some suites need them. `composer suggests drevops/behat-steps` lists the ones your project doesn't have yet. Add the ones your suite needs to your project's `require-dev`:
 
 | Package | What needs it |
 | --- | --- |
@@ -51,6 +51,7 @@ Behat Steps lists 4 packages under `suggest` in its `composer.json`, because onl
 | `justinrainbow/json-schema` | The JSON schema steps of [JSON responses](web-steps/json.md), such as `Then the response should match the JSON schema in the file :filename` |
 | `lullabot/mink-selenium2-driver` | `@javascript` scenarios run through a Selenium server |
 | `dmore/behat-chrome-extension` | `@javascript` scenarios run in headless Chrome, with no Selenium server |
+| `drevops/behat-phpserver` | Scenarios that replace an external service with a mock API server, as [Mocking external services](guides/mocking-services.md) shows |
 
 The Selenium driver and the Chrome extension do the same job. For `@javascript` scenarios, install 1 of them, as [JavaScript browser drivers](#javascript-browser-drivers) describes. For a suite without `@javascript` scenarios, install neither. To use every JSON step, add both JSON packages:
 

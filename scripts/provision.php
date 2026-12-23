@@ -73,7 +73,6 @@ const PROVISION_LENIENT_PLUGIN = 'mglaman/composer-drupal-lenient';
  */
 const PROVISION_TEST_RUNNER_PACKAGES = [
   'alexskrypnyk/phpunit-helpers',
-  'drevops/behat-phpserver',
   'drevops/behat-screenshot',
   'dvdoug/behat-code-coverage',
 ];

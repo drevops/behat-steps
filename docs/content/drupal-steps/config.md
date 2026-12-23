@@ -32,6 +32,9 @@ custom_edit_url: null
 >  write and restored after the scenario. An existing object is reset to its
 >  original data, and an object that did not exist is deleted.
 >  <br/><br/>
+>  To point the site at a mock API server for a scenario, see
+>  [Mocking external services](https://behat-steps.drevops.com/guides/mocking-services).
+>  <br/><br/>
 >  Skip the revert with `@behat-steps-skip:ConfigTrait`.
 >  <br/><br/>
 >  ```
