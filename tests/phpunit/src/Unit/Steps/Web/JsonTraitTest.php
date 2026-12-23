@@ -1,0 +1,270 @@
+<?php
+
+declare(strict_types=1);
+
+namespace DrevOps\BehatSteps\Tests\Unit\Steps\Web;
+
+use Behat\Gherkin\Node\PyStringNode;
+use Behat\Mink\Driver\BrowserKitDriver;
+use Behat\Mink\Exception\ExpectationException;
+use Behat\Mink\Session;
+use DrevOps\BehatSteps\Steps\Web\JsonTrait;
+use DrevOps\BehatSteps\Tests\UnitTestCase;
+use DrevOps\BehatSteps\WebRawContext;
+use PHPUnit\Framework\Attributes\CoversTrait;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\BrowserKit\HttpBrowser;
+use Symfony\Component\HttpClient\MockHttpClient;
+
+/**
+ * Tests for JsonTrait.
+ */
+#[CoversTrait(JsonTrait::class)]
+class JsonTraitTest extends UnitTestCase {
+
+  /**
+   * A test implementation of JsonTrait.
+   */
+  protected JsonTraitTestImplementation $testObject;
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function setUp(): void {
+    parent::setUp();
+
+    $this->testObject = new JsonTraitTestImplementation();
+  }
+
+  /**
+   * Tests comparing whole values.
+   *
+   * @param string $expected
+   *   The expected JSON.
+   * @param string $actual
+   *   The actual JSON.
+   * @param list<string> $expected_differences
+   *   The differences.
+   */
+  #[DataProvider('dataProviderGetDifferences')]
+  public function testGetDifferences(string $expected, string $actual, array $expected_differences): void {
+    $this->assertSame($expected_differences, $this->testObject->jsonGetDifferences($this->testObject->jsonDecodeExpected($expected), $this->testObject->jsonDecodeLoose($actual)));
+  }
+
+  public static function dataProviderGetDifferences(): array {
+    return [
+      'equal' => ['{"a": 1, "b": [true, null]}', '{"a": 1, "b": [true, null]}', []],
+      'key order ignored' => ['{"a": 1, "b": 2}', '{"b": 2, "a": 1}', []],
+      'array order kept' => ['[1, 2]', '[2, 1]', ['"$[0]": expected 1, but got 2.', '"$[1]": expected 2, but got 1.']],
+      'scalar root' => ['42', '42', []],
+      'string and number' => ['{"a": "42"}', '{"a": 42}', ['"$.a": expected "42", but got 42.']],
+      'number and boolean' => ['{"a": 1}', '{"a": true}', ['"$.a": expected 1, but got true.']],
+      'null and false' => ['{"a": null}', '{"a": false}', ['"$.a": expected null, but got false.']],
+      'integer and float of the same value' => ['{"a": 1}', '{"a": 1.0}', []],
+      'different numbers' => ['{"a": 1}', '{"a": 1.5}', ['"$.a": expected 1, but got 1.5.']],
+      'empty object and empty array' => ['{"a": {}}', '{"a": []}', ['"$.a": expected {}, but got [].']],
+      'null and missing' => ['{"a": null}', '{}', ['"$.a": expected null, but it is missing.']],
+      'extra key' => ['{}', '{"a": "x/é"}', ['"$.a": expected no value, but got "x/é".']],
+      'short array' => ['[1, 2]', '[1]', ['"$[1]": expected 2, but it is missing.']],
+      'long array' => ['[1]', '[1, 2]', ['"$[1]": expected no value, but got 2.']],
+      'several nested' => [
+        '{"user": {"name": "Jane", "roles": ["editor"]}, "id": 1}',
+        '{"user": {"name": "John", "roles": ["admin"]}, "id": 1}',
+        ['"$.user.name": expected "Jane", but got "John".', '"$.user.roles[0]": expected "editor", but got "admin".'],
+      ],
+      'keys that need brackets' => [
+        '{"odd key": 1, "it\'s": 1, "7": 1}',
+        '{"odd key": 2, "it\'s": 2, "7": 2}',
+        ['"$[\'odd key\']": expected 1, but got 2.', '"$[\'it\\\'s\']": expected 1, but got 2.', '"$[\'7\']": expected 1, but got 2.'],
+      ],
+      'long value cut' => ['1', '"' . str_repeat('a', 300) . '"', ['"$": expected 1, but got "' . str_repeat('a', 196) . '....']],
+    ];
+  }
+
+  /**
+   * Tests comparing a part of a value.
+   *
+   * @param string $expected
+   *   The expected JSON.
+   * @param string $actual
+   *   The actual JSON.
+   * @param list<string> $expected_differences
+   *   The differences.
+   */
+  #[DataProvider('dataProviderGetDifferencesOfSubset')]
+  public function testGetDifferencesOfSubset(string $expected, string $actual, array $expected_differences): void {
+    $this->assertSame($expected_differences, $this->testObject->jsonGetDifferences($this->testObject->jsonDecodeExpected($expected), $this->testObject->jsonDecodeLoose($actual), TRUE, '$.x'));
+  }
+
+  public static function dataProviderGetDifferencesOfSubset(): array {
+    return [
+      'extra keys ignored' => ['{"a": {"b": 1}}', '{"a": {"b": 1, "c": 2}, "d": 3}', []],
+      'missing key' => ['{"a": {"b": 1}}', '{"a": {}}', ['"$.x.a.b": expected 1, but it is missing.']],
+      'items in any order' => ['[3, 1]', '[1, 2, 3]', []],
+      'partial item' => ['[{"sku": "A-1"}]', '[{"sku": "B-2"}, {"sku": "A-1", "price": 5}]', []],
+      'missing item' => ['[{"sku": "A-1"}]', '[{"sku": "B-2"}]', ['"$.x": expected an item matching {"sku":"A-1"}, but got [{"sku":"B-2"}].']],
+      'empty containers' => ['{"a": [], "b": {}}', '{"a": [1], "b": {"c": 1}}', []],
+      'repeated item held once' => ['["a", "a"]', '["a", "b"]', ['"$.x": expected another item matching "a", but got ["a","b"].']],
+      'repeated item held twice' => ['["a", "a"]', '["a", "b", "a"]', []],
+      'placeholder gives way to a value' => ['["@string@", "a"]', '["a", "b"]', []],
+      'placeholder with nothing left' => ['["@string@", "a"]', '["a", 1]', ['"$.x": expected another item matching "a", but got ["a",1].']],
+      'array and object' => ['[]', '{}', ['"$.x": expected [], but got {}.']],
+    ];
+  }
+
+  /**
+   * Tests the placeholders.
+   *
+   * @param string $placeholder
+   *   The placeholder, as written in JSON.
+   * @param string $actual
+   *   The actual JSON.
+   * @param bool $expected
+   *   Whether the placeholder matches.
+   */
+  #[DataProvider('dataProviderPlaceholders')]
+  public function testPlaceholders(string $placeholder, string $actual, bool $expected): void {
+    $differences = $this->testObject->jsonGetDifferences($this->testObject->jsonDecodeExpected($placeholder), $this->testObject->jsonDecodeLoose($actual));
+
+    $this->assertSame($expected, $differences === []);
+  }
+
+  public static function dataProviderPlaceholders(): array {
+    return [
+      'any string' => ['"@any@"', '"x"', TRUE],
+      'any null' => ['"@any@"', 'null', TRUE],
+      'any object' => ['"@any@"', '{"a": 1}', TRUE],
+      'string' => ['"@string@"', '""', TRUE],
+      'string not number' => ['"@string@"', '1', FALSE],
+      'integer' => ['"@integer@"', '-7', TRUE],
+      'integer with zero fraction' => ['"@integer@"', '7.0', TRUE],
+      'integer not decimal' => ['"@integer@"', '7.5', FALSE],
+      'integer not numeric string' => ['"@integer@"', '"7"', FALSE],
+      'number integer' => ['"@number@"', '7', TRUE],
+      'number decimal' => ['"@number@"', '7.5', TRUE],
+      'number not string' => ['"@number@"', '"7.5"', FALSE],
+      'boolean' => ['"@boolean@"', 'false', TRUE],
+      'boolean not null' => ['"@boolean@"', 'null', FALSE],
+      'array' => ['"@array@"', '[]', TRUE],
+      'array not object' => ['"@array@"', '{}', FALSE],
+      'object' => ['"@object@"', '{}', TRUE],
+      'object not array' => ['"@object@"', '[]', FALSE],
+      'pattern' => ['"@pattern:/^\\\\d+$/@"', '"123"', TRUE],
+      'pattern no match' => ['"@pattern:/^\\\\d+$/@"', '"12a"', FALSE],
+      'pattern not number' => ['"@pattern:/^\\\\d+$/@"', '123', FALSE],
+      'pattern with an at sign' => ['"@pattern:/^[a-z]+@example\\\\.com$/@"', '"jane@example.com"', TRUE],
+      'text shaped as a placeholder' => ['"@pattern:/^@any@$/@"', '"@any@"', TRUE],
+      'text around a placeholder is literal' => ['"id @any@"', '"id 5"', FALSE],
+      'email is literal' => ['"jane@example.com"', '"jane@example.com"', TRUE],
+    ];
+  }
+
+  /**
+   * Tests decoding invalid expected JSON.
+   *
+   * @param string $content
+   *   The expected JSON.
+   * @param string $expected_message
+   *   The exception message.
+   */
+  #[DataProvider('dataProviderDecodeExpectedThrows')]
+  public function testDecodeExpectedThrows(string $content, string $expected_message): void {
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage($expected_message);
+
+    $this->testObject->jsonDecodeExpected($content);
+  }
+
+  public static function dataProviderDecodeExpectedThrows(): array {
+    return [
+      'invalid JSON' => ['{broken', 'The expected JSON is not valid JSON: Syntax error.'],
+      'empty' => ['', 'The expected JSON is not valid JSON: Syntax error.'],
+      'unknown placeholder' => ['{"a": [{"b": "@strng@"}]}', 'The JSON placeholder "@strng@" is unknown. Use "@any@", "@string@", "@integer@", "@number@", "@boolean@", "@array@", "@object@" or "@pattern:/regex/@".'],
+      'placeholder in another case' => ['"@Any@"', 'The JSON placeholder "@Any@" is unknown.'],
+      'pattern without an expression' => ['"@pattern@"', 'The JSON placeholder "@pattern@" is unknown.'],
+      'type with an argument' => ['"@string:5@"', 'The JSON placeholder "@string:5@" is unknown.'],
+      'invalid pattern' => ['["@pattern:abc@"]', 'The regular expression "abc" is invalid.'],
+    ];
+  }
+
+  /**
+   * Tests getting a value with its JSON type.
+   *
+   * @param string $path
+   *   The JSONPath expression.
+   * @param string $expected
+   *   The value as JSON.
+   */
+  #[DataProvider('dataProviderGetTypedValue')]
+  public function testGetTypedValue(string $path, string $expected): void {
+    $this->testObject->jsonSetContent(new PyStringNode(['{"empty": {}, "list": [], "items": [{"id": 1, "meta": {}}, {"id": 2}]}'], 1));
+
+    $this->assertSame($expected, json_encode($this->testObject->jsonGetTypedValue($path)));
+  }
+
+  public static function dataProviderGetTypedValue(): array {
+    return [
+      'root' => ['$', '{"empty":{},"list":[],"items":[{"id":1,"meta":{}},{"id":2}]}'],
+      'empty object' => ['$.empty', '{}'],
+      'empty array' => ['$.list', '[]'],
+      'nested' => ['$.items[0]', '{"id":1,"meta":{}}'],
+      'filter' => ['$.items[?(@.id==2)]', '{"id":2}'],
+      'recursive' => ['$..meta', '{}'],
+    ];
+  }
+
+  /**
+   * Tests that each comparison step fails when its expectation is broken.
+   *
+   * @param string $method
+   *   The step method.
+   * @param list<string> $arguments
+   *   The arguments before the JSON.
+   * @param string $json
+   *   The JSON the step takes.
+   * @param string $expected_message
+   *   The exception message.
+   */
+  #[DataProvider('dataProviderComparisonStepsThrow')]
+  public function testComparisonStepsThrow(string $method, array $arguments, string $json, string $expected_message): void {
+    $this->testObject->jsonSetContent(new PyStringNode(['{"user": {"name": "John"}}'], 1));
+
+    $this->expectException(ExpectationException::class);
+    $this->expectExceptionMessage($expected_message);
+
+    $this->testObject->{$method}(...[...$arguments, new PyStringNode([$json], 1)]);
+  }
+
+  public static function dataProviderComparisonStepsThrow(): array {
+    $line = PHP_EOL . '- "$.user.name": expected "Jane", but got "John".';
+
+    return [
+      'response equals' => ['jsonAssertResponseEquals', [], '{"user": {"name": "Jane"}}', 'The response JSON differs from the expected JSON:' . $line],
+      'response not equals' => ['jsonAssertResponseNotEquals', [], '{"user": {"name": "John"}}', 'The response JSON equals the given JSON, but it should not.'],
+      'response contains' => ['jsonAssertResponseContains', [], '{"user": {"name": "Jane"}}', 'The response JSON does not contain the expected JSON:' . $line],
+      'response not contains' => ['jsonAssertResponseNotContains', [], '{"user": {}}', 'The response JSON contains the given JSON, but it should not.'],
+      'path equals' => ['jsonAssertPathEqualsJson', ['$.user'], '{"name": "Jane"}', 'The JSON path "$.user" differs from the expected JSON:' . $line],
+      'path not equals' => ['jsonAssertPathNotEqualsJson', ['$.user'], '{"name": "John"}', 'The JSON path "$.user" equals the given JSON, but it should not.'],
+      'path contains' => ['jsonAssertPathContainsJson', ['$.user'], '{"name": "Jane"}', 'The JSON path "$.user" does not contain the expected JSON:' . $line],
+      'path not contains' => ['jsonAssertPathNotContainsJson', ['$.user'], '{}', 'The JSON path "$.user" contains the given JSON, but it should not.'],
+      'missing path' => ['jsonAssertPathNotEqualsJson', ['$.missing'], '{}', 'The JSON path "$.missing" was not found.'],
+    ];
+  }
+
+}
+
+/**
+ * Test implementation of JsonTrait.
+ */
+class JsonTraitTestImplementation extends WebRawContext {
+
+  use JsonTrait;
+
+  /**
+   * {@inheritdoc}
+   */
+  public function httpRestSession(): Session {
+    return new Session(new BrowserKitDriver(new HttpBrowser(new MockHttpClient())));
+  }
+
+}

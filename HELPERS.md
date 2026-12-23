@@ -20,7 +20,7 @@ When no step says what a scenario needs, an AI coding agent can write a step of 
 | [FileDownloadTrait](#filedownloadtrait) | 8 | Test file download functionality with content verification. |
 | [IframeTrait](#iframetrait) | 1 | Switch between iframes and the root document. |
 | [JavascriptTrait](#javascripttrait) | 2 | Automatically detect JavaScript errors during test execution. |
-| [JsonTrait](#jsontrait) | 7 | Assert JSON responses with path and schema checks. |
+| [JsonTrait](#jsontrait) | 10 | Assert JSON responses with path, document and schema checks. |
 | [MappingTrait](#mappingtrait) | 3 | Replace `{{ Key }}` tokens in step arguments and table cells. |
 | [MessageTrait](#messagetrait) | 3 | Assert status, error, warning and success messages rendered on the page. |
 | [MetatagTrait](#metatagtrait) | 16 | Assert `<meta>` tags and head/SEO markup in page markup. |
@@ -1062,7 +1062,7 @@ Return TRUE if a scenario that collected a console error should fail
 
 [Source](src/Steps/Web/JsonTrait.php), [Steps](STEPS.md#jsontrait)
 
-> Assert JSON responses with path and schema checks.
+> Assert JSON responses with path, document and schema checks.
 
 <details>
   <summary><code>public function jsonAssertResponseMatchesSchema(string $schema_json): void</code></summary>
@@ -1078,6 +1078,15 @@ Assert that the response validates against a JSON schema
 
 <br/>
 Decode a JSON string into an array
+<br/><br/>
+
+</details>
+
+<details>
+  <summary><code>public function jsonDecodeExpected(string $content): mixed</code></summary>
+
+<br/>
+Decode the JSON a response is compared with
 <br/><br/>
 
 </details>
@@ -1101,10 +1110,28 @@ Get the response content, or the content a fixture step set in its place
 </details>
 
 <details>
+  <summary><code>public function jsonGetDifferences(mixed $expected, mixed $actual, bool $is_subset = FALSE, string $path = '$'): array</code></summary>
+
+<br/>
+Get the differences between an expected and an actual JSON value
+<br/><br/>
+
+</details>
+
+<details>
   <summary><code>public function jsonGetScalar(string $path): mixed</code></summary>
 
 <br/>
 Get the scalar value a JSONPath expression matches
+<br/><br/>
+
+</details>
+
+<details>
+  <summary><code>public function jsonGetTypedValue(string $path): mixed</code></summary>
+
+<br/>
+Get the value a JSONPath expression matches, with JSON objects as objects
 <br/><br/>
 
 </details>

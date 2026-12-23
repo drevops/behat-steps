@@ -20,7 +20,7 @@ When no step says what a scenario needs, an AI coding agent can write a step of 
 | [FileDownloadTrait](#filedownloadtrait) | Test file download functionality with content verification. |
 | [IframeTrait](#iframetrait) | Switch between iframes and the root document. |
 | [JavascriptTrait](#javascripttrait) | Automatically detect JavaScript errors during test execution. |
-| [JsonTrait](#jsontrait) | Assert JSON responses with path and schema checks. |
+| [JsonTrait](#jsontrait) | Assert JSON responses with path, document and schema checks. |
 | [KeyboardTrait](#keyboardtrait) | Simulate keyboard interactions in the browser. |
 | [LinkTrait](#linktrait) | Verify link elements with attribute and content assertions. |
 | [MappingTrait](#mappingtrait) | Replace `{{ Key }}` tokens in step arguments and table cells. |
@@ -2261,16 +2261,34 @@ When I switch to the root document
 
 [Source](src/Steps/Web/JsonTrait.php), [Example](tests/behat/features/json.feature)
 
->  Assert JSON responses with path and schema checks.
+>  Assert JSON responses with path, document and schema checks.
 >  - Assert response is valid JSON format.
 >  - Assert values at JSONPath expressions.
 >  - Assert JSONPath existence, type, and element counts.
+>  - Compare the response, or the value at a JSONPath, with a JSON document.
 >  - Validate the response against a JSON Schema.
 >  
 >  The steps read the response of the last REST request, so send one with
 >  `When I send a REST :method request to :url` first.
 >  <br/><br/>
 >  JSONPath expressions use the standard `$.path.to[0].value` syntax.
+>  <br/><br/>
+>  The steps that compare JSON are strict about types, so `"42"` and `42`
+>  differ, while `1` and `1.0` are the same number. A `should be` step compares
+>  everything: key order doesn't matter, array order does. A `should contain`
+>  step ignores the keys that aren't listed, and an array matches when it holds
+>  a separate item for each listed one, in any order.
+>  <br/><br/>
+>  A string in the expected JSON that is 1 of these placeholders matches a value
+>  that changes between runs:
+>  - `"@any@"` matches any value, `null` included.
+>  - `"@string@"`, `"@integer@"`, `"@number@"`, `"@boolean@"`, `"@array@"` and
+>  `"@object@"` match any value of that type.
+>  - `"@pattern:/^[a-z]+$/@"` matches a string against a regular expression.
+>  JSON needs each backslash doubled, as in `"@pattern:/^\\d+$/@"`.
+>  <br/><br/>
+>  Any other name between the `@` signs fails the step. To expect a text that
+>  reads like a placeholder, match it with a pattern: `"@pattern:/^@any@$/@"`.
 >  <br/><br/>
 >  The JSON path steps require the optional `softcreatr/jsonpath` package:
 >  `composer require --dev softcreatr/jsonpath`.
@@ -2506,6 +2524,134 @@ Assert that the array or object at a JSONPath has a number of elements
 ```gherkin
 Then the JSON path "$.items" should have "3" elements
 Then the JSON path "$.user" should have "2" elements
+```
+
+</details>
+
+<details>
+  <summary><code>@Then the response JSON should be:</code></summary>
+
+<br/>
+Assert that the response is the expected JSON
+<br/><br/>
+
+```gherkin
+Then the response JSON should be:
+  """
+  {"id": "@integer@", "name": "Jane", "roles": ["editor"]}
+  """
+```
+
+</details>
+
+<details>
+  <summary><code>@Then the response JSON should not be:</code></summary>
+
+<br/>
+Assert that the response is not the given JSON
+<br/><br/>
+
+```gherkin
+Then the response JSON should not be:
+  """
+  {"id": "@integer@", "name": "John", "roles": []}
+  """
+```
+
+</details>
+
+<details>
+  <summary><code>@Then the response JSON should contain:</code></summary>
+
+<br/>
+Assert that the response contains the expected JSON
+<br/><br/>
+
+```gherkin
+Then the response JSON should contain:
+  """
+  {"name": "Jane", "email": "@pattern:/@example\\.com$/@"}
+  """
+```
+
+</details>
+
+<details>
+  <summary><code>@Then the response JSON should not contain:</code></summary>
+
+<br/>
+Assert that the response does not contain the given JSON
+<br/><br/>
+
+```gherkin
+Then the response JSON should not contain:
+  """
+  {"roles": ["administrator"]}
+  """
+```
+
+</details>
+
+<details>
+  <summary><code>@Then the JSON path :path should be the following JSON:</code></summary>
+
+<br/>
+Assert that the value at a JSONPath is the expected JSON
+<br/><br/>
+
+```gherkin
+Then the JSON path "$.user" should be the following JSON:
+  """
+  {"id": "@any@", "roles": ["admin", "editor"]}
+  """
+```
+
+</details>
+
+<details>
+  <summary><code>@Then the JSON path :path should not be the following JSON:</code></summary>
+
+<br/>
+Assert that the value at a JSONPath is not the given JSON
+<br/><br/>
+
+```gherkin
+Then the JSON path "$.user.roles" should not be the following JSON:
+  """
+  []
+  """
+```
+
+</details>
+
+<details>
+  <summary><code>@Then the JSON path :path should contain the following JSON:</code></summary>
+
+<br/>
+Assert that the value at a JSONPath contains the expected JSON
+<br/><br/>
+
+```gherkin
+Then the JSON path "$.items" should contain the following JSON:
+  """
+  [{"sku": "A-1"}]
+  """
+```
+
+</details>
+
+<details>
+  <summary><code>@Then the JSON path :path should not contain the following JSON:</code></summary>
+
+<br/>
+Assert that the value at a JSONPath does not contain the given JSON
+<br/><br/>
+
+```gherkin
+Then the JSON path "$.items" should not contain the following JSON:
+  """
+  [{"sku": "B-2"}]
+  """
 ```
 
 </details>

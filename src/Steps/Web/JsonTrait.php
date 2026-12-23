@@ -20,17 +20,35 @@ use DrevOps\BehatSteps\Steps\Helper\Web\StringTrait;
 use JsonSchema\Validator;
 
 /**
- * Assert JSON responses with path and schema checks.
+ * Assert JSON responses with path, document and schema checks.
  *
  * - Assert response is valid JSON format.
  * - Assert values at JSONPath expressions.
  * - Assert JSONPath existence, type, and element counts.
+ * - Compare the response, or the value at a JSONPath, with a JSON document.
  * - Validate the response against a JSON Schema.
  *
  * The steps read the response of the last REST request, so send one with
  * `When I send a REST :method request to :url` first.
  *
  * JSONPath expressions use the standard `$.path.to[0].value` syntax.
+ *
+ * The steps that compare JSON are strict about types, so `"42"` and `42`
+ * differ, while `1` and `1.0` are the same number. A `should be` step compares
+ * everything: key order doesn't matter, array order does. A `should contain`
+ * step ignores the keys that aren't listed, and an array matches when it holds
+ * a separate item for each listed one, in any order.
+ *
+ * A string in the expected JSON that is 1 of these placeholders matches a value
+ * that changes between runs:
+ * - `"@any@"` matches any value, `null` included.
+ * - `"@string@"`, `"@integer@"`, `"@number@"`, `"@boolean@"`, `"@array@"` and
+ *   `"@object@"` match any value of that type.
+ * - `"@pattern:/^[a-z]+$/@"` matches a string against a regular expression.
+ *   JSON needs each backslash doubled, as in `"@pattern:/^\\d+$/@"`.
+ *
+ * Any other name between the `@` signs fails the step. To expect a text that
+ * reads like a placeholder, match it with a pattern: `"@pattern:/^@any@$/@"`.
  *
  * The JSON path steps require the optional `softcreatr/jsonpath` package:
  * `composer require --dev softcreatr/jsonpath`.
@@ -48,6 +66,18 @@ trait JsonTrait {
   use JsonPathTrait;
   use RestResponseTrait;
   use StringTrait;
+
+  /**
+   * Names of the placeholders that match any value or any value of 1 type.
+   *
+   * @var list<string>
+   */
+  protected const array JSON_PLACEHOLDER_TYPES = ['any', 'string', 'integer', 'number', 'boolean', 'array', 'object'];
+
+  /**
+   * The longest value a comparison failure prints, in characters.
+   */
+  protected const int JSON_VALUE_WIDTH = 200;
 
   /**
    * Decoded JSON data from the current response.
@@ -414,6 +444,188 @@ trait JsonTrait {
   }
 
   /**
+   * Assert that the response is the expected JSON.
+   *
+   * Key order is ignored and array order is not. Placeholders such as `@any@`
+   * match values that change between runs.
+   *
+   * @code
+   * Then the response JSON should be:
+   *   """
+   *   {"id": "@integer@", "name": "Jane", "roles": ["editor"]}
+   *   """
+   * @endcode
+   *
+   * @actor:system
+   */
+  #[Then('the response JSON should be:')]
+  public function jsonAssertResponseEquals(PyStringNode $json): void {
+    $expected = $this->jsonDecodeExpected($json->getRaw());
+    $differences = $this->jsonGetDifferences($expected, $this->jsonDecodeLoose($this->jsonGetContent()));
+
+    if ($differences !== []) {
+      throw new ExpectationException(sprintf('The response JSON differs from the expected JSON:%s', $this->jsonFormatDifferences($differences)), $this->httpRestSession()->getDriver());
+    }
+  }
+
+  /**
+   * Assert that the response is not the given JSON.
+   *
+   * @code
+   * Then the response JSON should not be:
+   *   """
+   *   {"id": "@integer@", "name": "John", "roles": []}
+   *   """
+   * @endcode
+   *
+   * @actor:system
+   */
+  #[Then('the response JSON should not be:')]
+  public function jsonAssertResponseNotEquals(PyStringNode $json): void {
+    $expected = $this->jsonDecodeExpected($json->getRaw());
+    $differences = $this->jsonGetDifferences($expected, $this->jsonDecodeLoose($this->jsonGetContent()));
+
+    if ($differences === []) {
+      throw new ExpectationException('The response JSON equals the given JSON, but it should not.', $this->httpRestSession()->getDriver());
+    }
+  }
+
+  /**
+   * Assert that the response contains the expected JSON.
+   *
+   * Keys that are not listed are ignored, and an array matches when it holds
+   * each listed item in any order.
+   *
+   * @code
+   * Then the response JSON should contain:
+   *   """
+   *   {"name": "Jane", "email": "@pattern:/@example\\.com$/@"}
+   *   """
+   * @endcode
+   *
+   * @actor:system
+   */
+  #[Then('the response JSON should contain:')]
+  public function jsonAssertResponseContains(PyStringNode $json): void {
+    $expected = $this->jsonDecodeExpected($json->getRaw());
+    $differences = $this->jsonGetDifferences($expected, $this->jsonDecodeLoose($this->jsonGetContent()), TRUE);
+
+    if ($differences !== []) {
+      throw new ExpectationException(sprintf('The response JSON does not contain the expected JSON:%s', $this->jsonFormatDifferences($differences)), $this->httpRestSession()->getDriver());
+    }
+  }
+
+  /**
+   * Assert that the response does not contain the given JSON.
+   *
+   * @code
+   * Then the response JSON should not contain:
+   *   """
+   *   {"roles": ["administrator"]}
+   *   """
+   * @endcode
+   *
+   * @actor:system
+   */
+  #[Then('the response JSON should not contain:')]
+  public function jsonAssertResponseNotContains(PyStringNode $json): void {
+    $expected = $this->jsonDecodeExpected($json->getRaw());
+    $differences = $this->jsonGetDifferences($expected, $this->jsonDecodeLoose($this->jsonGetContent()), TRUE);
+
+    if ($differences === []) {
+      throw new ExpectationException('The response JSON contains the given JSON, but it should not.', $this->httpRestSession()->getDriver());
+    }
+  }
+
+  /**
+   * Assert that the value at a JSONPath is the expected JSON.
+   *
+   * @code
+   * Then the JSON path "$.user" should be the following JSON:
+   *   """
+   *   {"id": "@any@", "roles": ["admin", "editor"]}
+   *   """
+   * @endcode
+   *
+   * @actor:system
+   */
+  #[Then('the JSON path :path should be the following JSON:')]
+  public function jsonAssertPathEqualsJson(string $path, PyStringNode $json): void {
+    $expected = $this->jsonDecodeExpected($json->getRaw());
+    $differences = $this->jsonGetDifferences($expected, $this->jsonGetTypedValue($path), FALSE, $path);
+
+    if ($differences !== []) {
+      throw new ExpectationException(sprintf('The JSON path "%s" differs from the expected JSON:%s', $path, $this->jsonFormatDifferences($differences)), $this->httpRestSession()->getDriver());
+    }
+  }
+
+  /**
+   * Assert that the value at a JSONPath is not the given JSON.
+   *
+   * @code
+   * Then the JSON path "$.user.roles" should not be the following JSON:
+   *   """
+   *   []
+   *   """
+   * @endcode
+   *
+   * @actor:system
+   */
+  #[Then('the JSON path :path should not be the following JSON:')]
+  public function jsonAssertPathNotEqualsJson(string $path, PyStringNode $json): void {
+    $expected = $this->jsonDecodeExpected($json->getRaw());
+    $differences = $this->jsonGetDifferences($expected, $this->jsonGetTypedValue($path), FALSE, $path);
+
+    if ($differences === []) {
+      throw new ExpectationException(sprintf('The JSON path "%s" equals the given JSON, but it should not.', $path), $this->httpRestSession()->getDriver());
+    }
+  }
+
+  /**
+   * Assert that the value at a JSONPath contains the expected JSON.
+   *
+   * @code
+   * Then the JSON path "$.items" should contain the following JSON:
+   *   """
+   *   [{"sku": "A-1"}]
+   *   """
+   * @endcode
+   *
+   * @actor:system
+   */
+  #[Then('the JSON path :path should contain the following JSON:')]
+  public function jsonAssertPathContainsJson(string $path, PyStringNode $json): void {
+    $expected = $this->jsonDecodeExpected($json->getRaw());
+    $differences = $this->jsonGetDifferences($expected, $this->jsonGetTypedValue($path), TRUE, $path);
+
+    if ($differences !== []) {
+      throw new ExpectationException(sprintf('The JSON path "%s" does not contain the expected JSON:%s', $path, $this->jsonFormatDifferences($differences)), $this->httpRestSession()->getDriver());
+    }
+  }
+
+  /**
+   * Assert that the value at a JSONPath does not contain the given JSON.
+   *
+   * @code
+   * Then the JSON path "$.items" should not contain the following JSON:
+   *   """
+   *   [{"sku": "B-2"}]
+   *   """
+   * @endcode
+   *
+   * @actor:system
+   */
+  #[Then('the JSON path :path should not contain the following JSON:')]
+  public function jsonAssertPathNotContainsJson(string $path, PyStringNode $json): void {
+    $expected = $this->jsonDecodeExpected($json->getRaw());
+    $differences = $this->jsonGetDifferences($expected, $this->jsonGetTypedValue($path), TRUE, $path);
+
+    if ($differences === []) {
+      throw new ExpectationException(sprintf('The JSON path "%s" contains the given JSON, but it should not.', $path), $this->httpRestSession()->getDriver());
+    }
+  }
+
+  /**
    * Assert that the response validates against an inline JSON Schema.
    *
    * @code
@@ -571,6 +783,397 @@ trait JsonTrait {
    */
   public function jsonGetScalar(string $path): mixed {
     return $this->jsonPathGetScalar($this->jsonEnsureData(), $path);
+  }
+
+  /**
+   * Get the value a JSONPath expression matches, with JSON objects as objects.
+   *
+   * Unlike jsonGetValue(), an empty JSON object and an empty JSON array come
+   * back as different values.
+   *
+   * @param string $path
+   *   The JSONPath expression.
+   *
+   * @return mixed
+   *   The matched value.
+   *
+   * @throws \Behat\Mink\Exception\ExpectationException
+   *   If the expression matches no value or more than 1.
+   */
+  public function jsonGetTypedValue(string $path): mixed {
+    // Fail on an unusable response the same way as the other path lookups.
+    $this->jsonEnsureData();
+
+    $document = $this->jsonDecodeLoose($this->jsonGetContent());
+
+    // The array cast below would hide whether the root is an object.
+    if ($path === '$') {
+      return $document;
+    }
+
+    return $this->jsonPathGetValue((array) $document, $path);
+  }
+
+  /**
+   * Decode the JSON a response is compared with.
+   *
+   * @param string $content
+   *   The JSON, with or without placeholders.
+   *
+   * @return mixed
+   *   The decoded value, with JSON objects as objects.
+   *
+   * @throws \RuntimeException
+   *   When the content is not valid JSON or holds an invalid placeholder.
+   */
+  public function jsonDecodeExpected(string $content): mixed {
+    $expected = json_decode($content);
+
+    if (json_last_error() !== JSON_ERROR_NONE) {
+      throw new \RuntimeException(sprintf('The expected JSON is not valid JSON: %s.', json_last_error_msg()));
+    }
+
+    $this->jsonCheckPlaceholders($expected);
+
+    return $expected;
+  }
+
+  /**
+   * Get the differences between an expected and an actual JSON value.
+   *
+   * Both values hold JSON objects as objects, as jsonDecodeExpected() and
+   * jsonDecodeLoose() return them.
+   *
+   * @param mixed $expected
+   *   The expected value. A string may be a placeholder.
+   * @param mixed $actual
+   *   The actual value.
+   * @param bool $is_subset
+   *   TRUE to ignore keys and array items that are not expected.
+   * @param string $path
+   *   The JSONPath of the values, which each difference starts with.
+   *
+   * @return list<string>
+   *   A sentence per path that differs, or an empty array when the values
+   *   match.
+   *
+   * @throws \RuntimeException
+   *   When the expected value holds an invalid placeholder.
+   */
+  public function jsonGetDifferences(mixed $expected, mixed $actual, bool $is_subset = FALSE, string $path = '$'): array {
+    if (is_array($expected) && is_array($actual)) {
+      return $is_subset ? $this->jsonGetItemDifferences($expected, $actual, $path) : $this->jsonGetMemberDifferences($expected, $actual, FALSE, $path);
+    }
+
+    if (is_object($expected) && is_object($actual)) {
+      return $this->jsonGetMemberDifferences($expected, $actual, $is_subset, $path);
+    }
+
+    if ($this->jsonIsMatch($expected, $actual)) {
+      return [];
+    }
+
+    return [sprintf('"%s": expected %s, but got %s.', $path, $this->jsonFormatValue($expected), $this->jsonFormatValue($actual))];
+  }
+
+  /**
+   * Get the differences between 2 objects, or 2 arrays compared by position.
+   *
+   * @param array<int, mixed>|object $expected
+   *   The expected object or array.
+   * @param array<int, mixed>|object $actual
+   *   The actual value, of the same type.
+   * @param bool $is_subset
+   *   TRUE to ignore members that are not expected.
+   * @param string $path
+   *   The JSONPath of the values.
+   *
+   * @return list<string>
+   *   A sentence per path that differs.
+   */
+  protected function jsonGetMemberDifferences(array|object $expected, array|object $actual, bool $is_subset, string $path): array {
+    $is_list = is_array($expected);
+    $expected_members = (array) $expected;
+    $actual_members = (array) $actual;
+    $differences = [];
+
+    foreach ($expected_members as $key => $value) {
+      $member_path = $this->jsonBuildMemberPath($path, $key, $is_list);
+
+      if (!array_key_exists($key, $actual_members)) {
+        $differences[] = sprintf('"%s": expected %s, but it is missing.', $member_path, $this->jsonFormatValue($value));
+
+        continue;
+      }
+
+      array_push($differences, ...$this->jsonGetDifferences($value, $actual_members[$key], $is_subset, $member_path));
+    }
+
+    if ($is_subset) {
+      return $differences;
+    }
+
+    foreach (array_diff_key($actual_members, $expected_members) as $key => $value) {
+      $differences[] = sprintf('"%s": expected no value, but got %s.', $this->jsonBuildMemberPath($path, $key, $is_list), $this->jsonFormatValue($value));
+    }
+
+    return $differences;
+  }
+
+  /**
+   * Get the expected items an array does not hold, in any order.
+   *
+   * Each expected item takes an actual item of its own. An item already taken
+   * is reassigned when its holder matches another one, so the result does not
+   * depend on the order of the expected items.
+   *
+   * @param array<int, mixed> $expected
+   *   The expected items.
+   * @param array<int, mixed> $actual
+   *   The actual items.
+   * @param string $path
+   *   The JSONPath of the array.
+   *
+   * @return list<string>
+   *   A sentence per expected item without an actual one.
+   */
+  protected function jsonGetItemDifferences(array $expected, array $actual, string $path): array {
+    $candidates = [];
+
+    foreach ($expected as $index => $item) {
+      $candidates[$index] = array_keys(array_filter($actual, fn(mixed $value): bool => $this->jsonGetDifferences($item, $value, TRUE) === []));
+    }
+
+    $holders = [];
+    $differences = [];
+
+    foreach ($expected as $index => $item) {
+      $visited = [];
+
+      if ($this->jsonAssignItem($index, $candidates, $holders, $visited)) {
+        continue;
+      }
+
+      $noun = $candidates[$index] === [] ? 'an item' : 'another item';
+      $differences[] = sprintf('"%s": expected %s matching %s, but got %s.', $path, $noun, $this->jsonFormatValue($item), $this->jsonFormatValue($actual));
+    }
+
+    return $differences;
+  }
+
+  /**
+   * Assign an actual item to an expected one, reassigning others if needed.
+   *
+   * @param int $index
+   *   The index of the expected item.
+   * @param array<int, list<int>> $candidates
+   *   The indexes of the matching actual items, keyed by expected index.
+   * @param array<int, int> $holders
+   *   The expected index each assigned actual item belongs to.
+   * @param array<int, bool> $visited
+   *   The actual items this search has already tried.
+   *
+   * @return bool
+   *   TRUE when the expected item has an actual item.
+   */
+  protected function jsonAssignItem(int $index, array $candidates, array &$holders, array &$visited): bool {
+    foreach ($candidates[$index] as $candidate) {
+      if (isset($visited[$candidate])) {
+        continue;
+      }
+
+      $visited[$candidate] = TRUE;
+
+      if (!isset($holders[$candidate]) || $this->jsonAssignItem($holders[$candidate], $candidates, $holders, $visited)) {
+        $holders[$candidate] = $index;
+
+        return TRUE;
+      }
+    }
+
+    return FALSE;
+  }
+
+  /**
+   * Check whether a value matches an expected scalar or placeholder.
+   *
+   * @param mixed $expected
+   *   The expected value.
+   * @param mixed $actual
+   *   The actual value.
+   *
+   * @return bool
+   *   TRUE when the actual value matches.
+   */
+  protected function jsonIsMatch(mixed $expected, mixed $actual): bool {
+    $placeholder = is_string($expected) ? $this->jsonParsePlaceholder($expected) : NULL;
+
+    if ($placeholder !== NULL) {
+      return $placeholder['type'] === 'pattern' ? is_string($actual) && $this->jsonIsPatternMatch($placeholder['pattern'], $actual) : $this->jsonIsOfType($actual, $placeholder['type']);
+    }
+
+    // JSON has 1 number type, so 1 and 1.0 are the same value.
+    if ((is_int($expected) || is_float($expected)) && (is_int($actual) || is_float($actual))) {
+      return $expected == $actual;
+    }
+
+    return $expected === $actual;
+  }
+
+  /**
+   * Check whether a value has the type a placeholder names.
+   *
+   * @param mixed $value
+   *   The value to check.
+   * @param string $type
+   *   A name from JSON_PLACEHOLDER_TYPES.
+   *
+   * @return bool
+   *   TRUE when the value has the type.
+   */
+  protected function jsonIsOfType(mixed $value, string $type): bool {
+    return match ($type) {
+      'string' => is_string($value),
+      'integer' => is_int($value) || (is_float($value) && fmod($value, 1.0) === 0.0),
+      'number' => is_int($value) || is_float($value),
+      'boolean' => is_bool($value),
+      'array' => is_array($value),
+      'object' => is_object($value),
+      default => TRUE,
+    };
+  }
+
+  /**
+   * Check whether a text matches a regular expression.
+   *
+   * @param string $pattern
+   *   The regular expression, with its delimiters.
+   * @param string $text
+   *   The text to match.
+   *
+   * @return bool
+   *   TRUE when the text matches.
+   *
+   * @throws \RuntimeException
+   *   When the regular expression is invalid.
+   */
+  protected function jsonIsPatternMatch(string $pattern, string $text): bool {
+    $result = @preg_match($pattern, $text);
+
+    if ($result === FALSE) {
+      throw new \RuntimeException(sprintf('The regular expression "%s" is invalid.', $pattern));
+    }
+
+    return $result === 1;
+  }
+
+  /**
+   * Check every placeholder in an expected value.
+   *
+   * A comparison can stop short of a placeholder, and a `should not` step
+   * would then pass on a misspelled one.
+   *
+   * @param mixed $expected
+   *   The expected value.
+   *
+   * @throws \RuntimeException
+   *   When a placeholder is unknown or its regular expression is invalid.
+   */
+  protected function jsonCheckPlaceholders(mixed $expected): void {
+    if (is_array($expected) || is_object($expected)) {
+      foreach ((array) $expected as $value) {
+        $this->jsonCheckPlaceholders($value);
+      }
+
+      return;
+    }
+
+    $placeholder = is_string($expected) ? $this->jsonParsePlaceholder($expected) : NULL;
+
+    if ($placeholder !== NULL && $placeholder['type'] === 'pattern') {
+      $this->jsonIsPatternMatch($placeholder['pattern'], '');
+    }
+  }
+
+  /**
+   * Parse an expected string as a placeholder.
+   *
+   * @param string $value
+   *   The expected string.
+   *
+   * @return array{type: string, pattern: string}|null
+   *   The placeholder name and its regular expression, which is empty for
+   *   every name but "pattern", or NULL when the string is not a placeholder.
+   *
+   * @throws \RuntimeException
+   *   When the string has the shape of a placeholder and an unknown name.
+   */
+  protected function jsonParsePlaceholder(string $value): ?array {
+    if (preg_match('/\A@([a-z]+)(?::(.+))?@\z/is', $value, $matches) !== 1) {
+      return NULL;
+    }
+
+    $type = $matches[1];
+    $pattern = $matches[2] ?? '';
+
+    if ($pattern === '' ? !in_array($type, static::JSON_PLACEHOLDER_TYPES, TRUE) : $type !== 'pattern') {
+      throw new \RuntimeException(sprintf('The JSON placeholder "%s" is unknown. Use "@%s@" or "@pattern:/regex/@".', $value, implode('@", "@', static::JSON_PLACEHOLDER_TYPES)));
+    }
+
+    return ['type' => $type, 'pattern' => $pattern];
+  }
+
+  /**
+   * Build the JSONPath of an object member or an array item.
+   *
+   * @param string $path
+   *   The JSONPath of the object or array.
+   * @param int|string $key
+   *   The key of the member or the index of the item.
+   * @param bool $is_list
+   *   TRUE for an array item.
+   *
+   * @return string
+   *   The JSONPath.
+   */
+  protected function jsonBuildMemberPath(string $path, int|string $key, bool $is_list): string {
+    if ($is_list) {
+      return sprintf('%s[%d]', $path, $key);
+    }
+
+    if (preg_match('/\A[a-z_]\w*\z/i', (string) $key) === 1) {
+      return sprintf('%s.%s', $path, $key);
+    }
+
+    return sprintf("%s['%s']", $path, addcslashes((string) $key, "'\\"));
+  }
+
+  /**
+   * Format a JSON value for a failure message, cut to a readable length.
+   *
+   * @param mixed $value
+   *   The value.
+   *
+   * @return string
+   *   The value as JSON.
+   */
+  protected function jsonFormatValue(mixed $value): string {
+    $json = (string) json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR);
+
+    return mb_strimwidth($json, 0, static::JSON_VALUE_WIDTH, '...');
+  }
+
+  /**
+   * Format differences as a list, 1 per line.
+   *
+   * @param list<string> $differences
+   *   The differences, as jsonGetDifferences() returns them.
+   *
+   * @return string
+   *   The list, starting with a line break.
+   */
+  protected function jsonFormatDifferences(array $differences): string {
+    return PHP_EOL . '- ' . implode(PHP_EOL . '- ', $differences);
   }
 
   /**
