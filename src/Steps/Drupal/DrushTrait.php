@@ -288,27 +288,35 @@ trait DrushTrait {
    *   The command line, with every value escaped for drushParseWords().
    *
    * @throws \RuntimeException
-   *   When a value starting with '-' would start a word.
+   *   When a value starting with '-' would start an option.
    */
   protected function drushQuoteSavedValues(string $command_line): string {
     $result = '';
+    $pending = '';
+    $word = NULL;
+    $quote = NULL;
 
     foreach ($this->savedValueGetRegistry()->split($command_line) as $piece) {
       $value = $piece['value'];
 
       if ($value === NULL) {
         $result .= $piece['text'];
+        $pending .= $piece['text'];
 
         continue;
       }
 
-      if (str_starts_with($value, '-') && preg_match('/(^|\s)["\']*$/', $result) === 1) {
+      [$word, $quote] = $this->savedValueParseWord($pending, $word, $quote, FALSE);
+      $pending = '';
+
+      if (str_starts_with($value, '-') && trim($word ?? '', '-') === '') {
         throw new \RuntimeException(sprintf('The saved value "%s" starts with "-", so Drush would read it as an option.', $value));
       }
 
+      $word .= $value;
       $escaped = $value === '' ? '""' : (string) preg_replace('/./s', '\\\\$0', $value);
 
-      $result .= match ($this->savedValueFindOpenQuote($result)) {
+      $result .= match ($quote) {
         '"' => addcslashes($value, '"\\'),
         "'" => "'" . $escaped . "'",
         default => $escaped,

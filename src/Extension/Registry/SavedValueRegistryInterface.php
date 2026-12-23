@@ -36,6 +36,9 @@ interface SavedValueRegistryInterface {
    * @param string $source
    *   What defines the names, as a phrase completing "because ... already
    *   defines that name".
+   *
+   * @throws \RuntimeException
+   *   When a value is already saved under one of the names.
    */
   public function reserve(array $names, string $source): void;
 

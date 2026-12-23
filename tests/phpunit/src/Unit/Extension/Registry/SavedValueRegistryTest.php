@@ -100,6 +100,16 @@ class SavedValueRegistryTest extends UnitTestCase {
     $registry->set(' User Login ', '42');
   }
 
+  public function testReserveRejectsNameWithSavedValue(): void {
+    $registry = new SavedValueRegistry();
+    $registry->set('User Login', '42');
+
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage('The value cannot be saved as "User Login", because the "mapping.groups" option already defines that name. Save it under another name.');
+
+    $registry->reserve([' User Login '], 'the "mapping.groups" option');
+  }
+
   public function testClearDropsValuesAndReservedNames(): void {
     $registry = new SavedValueRegistry();
     $registry->set('order_id', '42');

@@ -28,7 +28,7 @@ use DrevOps\BehatSteps\Steps\Helper\Web\TokenTrait;
  *
  * The steps that save a value, such as `I save the value of the field :field as
  * :name`, define tokens of the same shape for the rest of the scenario. They
- * can't save under a configured key.
+ * can't save under a configured key, unless the scenario skips this trait.
  *
  * Operates on Gherkin text alone: no Mink session and no backend, so the trait
  * works in any suite.

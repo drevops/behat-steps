@@ -17,6 +17,7 @@ use DrevOps\BehatSteps\Extension\Context\SavedValueAwareInterface;
 use DrevOps\BehatSteps\Extension\Context\UserAwareInterface;
 use DrevOps\BehatSteps\Extension\Http\HttpClientFactoryInterface;
 use DrevOps\BehatSteps\Extension\Registry\BackendRegistryInterface;
+use DrevOps\BehatSteps\Extension\Registry\SavedValueRegistry;
 use DrevOps\BehatSteps\Extension\Registry\SavedValueRegistryInterface;
 use DrevOps\BehatSteps\Extension\Registry\UserRegistryInterface;
 use DrevOps\BehatSteps\Tests\UnitTestCase;
@@ -108,27 +109,29 @@ class BackendAwareInitializerTest extends UnitTestCase {
     $this->createInitializer()->initializeContext($context);
   }
 
-  public function testEverySavedValueAwareContextReceivesTheSameRegistry(): void {
-    $registries = [];
-    $initializer = $this->createInitializer();
+  public function testEverySavedValueAwareContextReceivesTheInjectedRegistry(): void {
+    $registry = $this->createMock(SavedValueRegistryInterface::class);
+    $received = [];
+    $initializer = $this->createInitializer(saved_value_registry: $registry);
 
     foreach (range(1, 2) as $ignored) {
       $context = $this->createMock(SavedValueAwareInterface::class);
-      $context->expects($this->once())->method('savedValueSetRegistry')->willReturnCallback(static function (SavedValueRegistryInterface $registry) use (&$registries): void {
-        $registries[] = $registry;
+      $context->expects($this->once())->method('savedValueSetRegistry')->willReturnCallback(static function (SavedValueRegistryInterface $registry) use (&$received): void {
+        $received[] = $registry;
       });
 
       $initializer->initializeContext($context);
     }
 
-    $this->assertCount(2, $registries);
-    $this->assertSame($registries[0], $registries[1]);
+    $this->assertCount(2, $received);
+    $this->assertSame($registry, $received[0]);
+    $this->assertSame($registry, $received[1]);
   }
 
   /**
    * Builds an initializer over stubbed collaborators.
    */
-  protected function createInitializer(?ExperimentalRegistry $experimental_registry = NULL): BackendAwareInitializer {
+  protected function createInitializer(?ExperimentalRegistry $experimental_registry = NULL, SavedValueRegistryInterface $saved_value_registry = new SavedValueRegistry()): BackendAwareInitializer {
     return new BackendAwareInitializer(
       $this->createMock(BackendRegistryInterface::class),
       static::PARAMETERS,
@@ -139,6 +142,7 @@ class BackendAwareInitializerTest extends UnitTestCase {
       $this->createMock(TraitOptionResolverFactoryInterface::class),
       $this->createMock(HttpClientFactoryInterface::class),
       $experimental_registry,
+      $saved_value_registry,
     );
   }
 

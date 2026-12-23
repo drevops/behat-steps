@@ -62,7 +62,7 @@ GitHub Actions tests every pull request and publishes the documentation site. Pa
 - invariants:
   - I5 A Drush command runs from an argument list without a shell, so an argument can't add a command. Enforced: `src/Backend/Drupal/DrushBackend.php` `runProcess`.
   - I6 The variables of a log entry are unserialized with `allowed_classes` set to `FALSE`. Enforced: `src/Backend/Drupal/Core/Core.php`, the `unserialize()` call.
-  - I11 A saved value reaches the shell only through an environment variable, as 1 word that isn't an option. A token after a command substitution or shell arithmetic fails the step. Enforced: `src/Steps/Web/CommandTrait.php` `commandBindSavedValues`.
+  - I11 A saved value reaches the shell only through an environment variable, as 1 word that isn't an option. A token after a command substitution, shell arithmetic, a here-document or a `$'` quote, or inside `${ }`, fails the step. Enforced: `src/Steps/Web/CommandTrait.php` `commandBindSavedValues`.
   - I12 A saved value can't add a word or an option to a Drush command. Enforced: `src/Steps/Drupal/DrushTrait.php` `drushQuoteSavedValues`.
   - I13 A saved value isn't scanned again for `{{ name }}` tokens. Enforced: `src/Extension/Registry/SavedValueRegistry.php` `split`.
   - I14 Saved values are cleared before each scenario. Enforced: `src/Extension/Listener/BackendListener.php` `prepareScenarioBackends`.

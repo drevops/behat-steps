@@ -86,23 +86,40 @@ trait SavedValueTrait {
   }
 
   /**
-   * Find the quote character left open at the end of a command line.
+   * Parse a part of a command line up to the word a saved value joins.
    *
-   * @param string $command_line
-   *   The command line, quoted as a POSIX shell reads it.
+   * @param string $text
+   *   The text between the previous saved value, or the start of the command
+   *   line, and the next one.
+   * @param string|null $word
+   *   The word open before the text, or NULL for none.
+   * @param string|null $quote
+   *   The quote open before the text, or NULL for none.
+   * @param bool $is_shell
+   *   Whether a shell reads the command line, so operators separate words and
+   *   '#' starts a comment.
    *
-   * @return string|null
-   *   The quote character, or NULL outside quotes.
+   * @return array{0: string|null, 1: string|null}
+   *   The word open at the end of the text without its quotes, or NULL between
+   *   words, and the quote open there: a quote character, '#' inside a comment
+   *   or NULL for none.
    *
    * @throws \RuntimeException
-   *   When the command line ends in a backslash that escapes what follows.
+   *   When the text ends in a backslash that escapes what follows, or holds a
+   *   "$'" quote of a shell.
    */
-  protected function savedValueFindOpenQuote(string $command_line): ?string {
-    $quote = NULL;
-    $length = strlen($command_line);
+  protected function savedValueParseWord(string $text, ?string $word, ?string $quote, bool $is_shell): array {
+    $separators = $is_shell ? " \t\n;|&()<>" : " \t\n\r\v\f";
+    $length = strlen($text);
 
     for ($i = 0; $i < $length; $i++) {
-      $char = $command_line[$i];
+      $char = $text[$i];
+
+      if ($quote === '#') {
+        $quote = $char === "\n" ? NULL : $quote;
+
+        continue;
+      }
 
       if ($char === '\\' && $quote !== "'") {
         $i++;
@@ -111,18 +128,41 @@ trait SavedValueTrait {
           throw new \RuntimeException('A backslash comes right before a "{{ name }}" token, so it would escape the saved value. Write the backslash twice.');
         }
 
+        // A shell drops an escaped line break without starting a word.
+        if (!$is_shell || $text[$i] !== "\n") {
+          $word .= $text[$i];
+        }
+
         continue;
       }
 
       if ($char === $quote) {
         $quote = NULL;
       }
-      elseif ($quote === NULL && ($char === '"' || $char === "'")) {
+      elseif ($quote !== NULL) {
+        $word .= $char;
+      }
+      elseif ($char === '"' || $char === "'") {
+        if ($is_shell && $char === "'" && $i > 0 && $text[$i - 1] === '$') {
+          throw new \RuntimeException('A "$\'" quote comes before a "{{ name }}" token, and shells disagree on where it ends. Use another quote.');
+        }
+
+        // An empty quoted part still makes a word.
+        $word ??= '';
         $quote = $char;
+      }
+      elseif (str_contains($separators, $char)) {
+        $word = NULL;
+      }
+      elseif ($is_shell && $char === '#' && $word === NULL) {
+        $quote = '#';
+      }
+      else {
+        $word .= $char;
       }
     }
 
-    return $quote;
+    return [$word, $quote];
   }
 
 }

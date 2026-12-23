@@ -128,6 +128,7 @@ class DrushTraitTest extends UnitTestCase {
 
     yield 'after a doubled backslash' => ['Drupal\\\\{{ value }}', ' --include=/evil', ['Drupal\\ --include=/evil']];
     yield 'leading dash inside a word' => ['--limit={{ value }}', '-1', ['--limit=-1']];
+    yield 'leading dash after a space in quotes' => ['"a {{ value }}"', '-jane', ['a -jane']];
   }
 
   /**
@@ -155,6 +156,8 @@ class DrushTraitTest extends UnitTestCase {
     yield 'in double quotes' => ['user:info "{{ value }}"'];
     yield 'in single quotes' => ["user:info '{{ value }}'"];
     yield 'after an empty value' => ['user:info {{ empty }}{{ value }}'];
+    yield 'after an empty quoted part' => ['user:info ""{{ value }}'];
+    yield 'after a dash' => ['user:info -{{ value }}'];
     yield 'as the command' => ['{{ value }}'];
   }
 

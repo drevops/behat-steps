@@ -42,7 +42,7 @@ final class SavedValueRegistry implements SavedValueRegistryInterface {
     }
 
     if (isset($this->reserved[$name])) {
-      throw new \RuntimeException(sprintf('The value cannot be saved as "%s", because %s already defines that name. Save it under another name.', $name, $this->reserved[$name]));
+      throw $this->createReservedException($name, $this->reserved[$name]);
     }
 
     $this->values[$name] = $value;
@@ -60,7 +60,13 @@ final class SavedValueRegistry implements SavedValueRegistryInterface {
    */
   public function reserve(array $names, string $source): void {
     foreach ($names as $name) {
-      $this->reserved[trim($name)] = $source;
+      $name = trim($name);
+
+      if (isset($this->values[$name])) {
+        throw $this->createReservedException($name, $source);
+      }
+
+      $this->reserved[$name] = $source;
     }
   }
 
@@ -92,6 +98,13 @@ final class SavedValueRegistry implements SavedValueRegistryInterface {
   public function clear(): void {
     $this->values = [];
     $this->reserved = [];
+  }
+
+  /**
+   * Create the exception for a value saved under a reserved name.
+   */
+  protected function createReservedException(string $name, string $source): \RuntimeException {
+    return new \RuntimeException(sprintf('The value cannot be saved as "%s", because %s already defines that name. Save it under another name.', $name, $source));
   }
 
 }

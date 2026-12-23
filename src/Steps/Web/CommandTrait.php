@@ -328,13 +328,15 @@ trait CommandTrait {
    *   The command to run, and the variables it reads keyed by name.
    *
    * @throws \RuntimeException
-   *   When a token follows a command substitution or shell arithmetic, or when
-   *   a value starting with '-' would start a word.
+   *   When a token follows shell syntax that nests or evaluates text, or when a
+   *   value starting with '-' could start an option.
    */
   protected function commandBindSavedValues(string $command): array {
     $result = '';
     $written = '';
-    $expanded = '';
+    $pending = '';
+    $word = NULL;
+    $quote = NULL;
     $environment = [];
 
     foreach ($this->savedValueGetRegistry()->split($command) as $piece) {
@@ -343,27 +345,35 @@ trait CommandTrait {
       if ($value === NULL) {
         $result .= $piece['text'];
         $written .= $piece['text'];
-        $expanded .= $piece['text'];
+        $pending .= $piece['text'];
 
         continue;
       }
 
-      // Quotes nest inside a substitution, and arithmetic evaluates a variable.
-      if (preg_match('/`|\$\(|\$\[|\(\(/', $written) === 1) {
-        throw new \RuntimeException(sprintf('The token "%s" comes after a command substitution or shell arithmetic, where the shell could split or evaluate the saved value. Move the token before it, or run the commands in separate steps.', $piece['text']));
+      // Quotes nest inside a substitution or an expansion, a here-document
+      // keeps them as text, and arithmetic evaluates a variable.
+      if (preg_match('/`|\$\(|\$\[|\(\(|<<|\$\{[^}]*\z/', $written) === 1) {
+        throw new \RuntimeException(sprintf('The token "%s" comes after a command substitution, shell arithmetic or a here-document, or inside "${ }", where the shell could split or evaluate the saved value. Move the token before it, or run the commands in separate steps.', $piece['text']));
       }
 
-      // A negative number is a common operand, so it stays allowed.
-      if (preg_match('/^-(?!\d+(\.\d+)?\z)/', $value) === 1 && preg_match('/(^|[\s;|&()<>])["\']*$/', $expanded) === 1) {
-        throw new \RuntimeException(sprintf('The saved value "%s" starts with "-", so the command would read it as an option.', $value));
+      [$word, $quote] = $this->savedValueParseWord($pending, $word, $quote, TRUE);
+      $pending = '';
+
+      if ($quote !== '#') {
+        // A variable right before the value can be empty or end in a space.
+        if (str_starts_with($value, '-') && preg_match('/(^|\$(\{[^}]*\}|\w+|[^\w{]))-*\z/', $word ?? '') === 1) {
+          throw new \RuntimeException(sprintf('The saved value "%s" starts with "-", so the command could read it as an option.', $value));
+        }
+
+        $word .= $value;
       }
 
-      $expanded .= $value;
       $name = 'BEHAT_STEPS_SAVED_VALUE_' . (count($environment) + 1);
       $environment[$name] = $value;
 
-      $result .= match ($this->savedValueFindOpenQuote($result)) {
-        '"' => '${' . $name . '}',
+      // Closing the open quote first keeps a '$' before the token as text.
+      $result .= match ($quote) {
+        '"' => '""${' . $name . '}""',
         "'" => '\'"${' . $name . '}"\'',
         default => '"${' . $name . '}"',
       };

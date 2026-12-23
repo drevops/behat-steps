@@ -19,6 +19,9 @@ trait JsonPathTrait {
   /**
    * Decode a JSON string into an array.
    *
+   * An integer outside PHP's integer range is returned as a string, so it keeps
+   * every digit.
+   *
    * @param string $content
    *   The JSON content to decode.
    *
@@ -29,7 +32,7 @@ trait JsonPathTrait {
    *   When the content is not valid JSON or decodes to a scalar.
    */
   public function jsonPathDecode(string $content): array {
-    $data = json_decode($content, TRUE);
+    $data = json_decode($content, TRUE, flags: JSON_BIGINT_AS_STRING);
 
     if (json_last_error() !== JSON_ERROR_NONE) {
       throw new \RuntimeException(sprintf('Failed to decode JSON: %s.', json_last_error_msg()));
