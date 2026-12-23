@@ -19,7 +19,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
  * Kernel test for the entity lookup methods on Core.
  *
  * Covers 'findEntityIds()' over a content entity type with bundles and a
- * config entity type without them.
+ * config entity type without them, and 'getHighestEntityId()'.
  */
 #[CoversClass(Core::class)]
 #[Group('core')]
@@ -31,7 +31,7 @@ class CoreEntityLookupMethodsKernelTest extends KernelTestBase {
    *
    * @var array<string>
    */
-  protected static $modules = ['system', 'user', 'node', 'field', 'text', 'filter'];
+  protected static $modules = ['system', 'user', 'node', 'field', 'text', 'filter', 'entity_test'];
 
   /**
    * The Core backend under test.
@@ -154,6 +154,50 @@ class CoreEntityLookupMethodsKernelTest extends KernelTestBase {
     $this->expectExceptionMessage('The condition on "title" is a value or an [operator, value] pair.');
 
     $this->core->findEntityIds('node', ['title' => ['Shared', 'Other', 'Third']]);
+  }
+
+  public function testFindEntityIdsMatchesIdsAboveValue(): void {
+    $first = $this->createNode('page', 'First');
+    $second = $this->createNode('page', 'Second');
+    $third = $this->createNode('article', 'Third');
+
+    $this->assertSame([(string) $second->id(), (string) $third->id()], $this->core->findEntityIds('node', ['nid' => ['>', (int) $first->id()]]));
+  }
+
+  public function testGetHighestEntityId(): void {
+    $this->assertSame(0, $this->core->getHighestEntityId('node'));
+
+    for ($i = 0; $i < 10; $i++) {
+      $this->createNode('page', 'Shared');
+    }
+
+    // An unpublished node of another bundle counts too.
+    $newest = Node::create(['type' => 'article', 'title' => 'Draft', 'status' => 0]);
+    $newest->save();
+
+    $this->assertSame((int) $newest->id(), $this->core->getHighestEntityId('node'));
+  }
+
+  /**
+   * Tests that an entity type without integer ids is refused.
+   *
+   * @param string $entity_type
+   *   The entity type id.
+   * @param string $expected_message
+   *   The message the refusal carries.
+   */
+  #[DataProvider('dataProviderGetHighestEntityIdRejectsEntityType')]
+  public function testGetHighestEntityIdRejectsEntityType(string $entity_type, string $expected_message): void {
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage($expected_message);
+
+    $this->core->getHighestEntityId($entity_type);
+  }
+
+  public static function dataProviderGetHighestEntityIdRejectsEntityType(): \Iterator {
+    yield 'unknown' => ['nonexistent_type', 'Unknown entity type "nonexistent_type".'];
+    yield 'config entity' => ['node_type', 'The entity type "node_type" has no integer ids.'];
+    yield 'content entity with string ids' => ['entity_test_string_id', 'The entity type "entity_test_string_id" has no integer ids.'];
   }
 
   protected function createNode(string $content_type, string $title): NodeInterface {

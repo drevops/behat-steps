@@ -2575,6 +2575,10 @@ function tag_registry(): array {
       'form' => 'parametrized',
       'description' => "Switches off every hook of the named trait, such as `EmailTrait`, for the scenario, and the trait's steps still work. On a trait that declares an `enabled` option, the tag sets it to `FALSE`. A value that isn't a trait name, a missing value or a trait that no context of the suite composes stops the whole run at that scenario's start.",
     ],
+    'behat-steps-entity-cleanup' => [
+      'form' => 'parametrized',
+      'description' => "Deletes every entity of the named entity type, such as `node`, that was created during the scenario, including one a submitted form created. Repeated tags clean up several types. It deletes by ID range, so it also deletes what another user or a parallel run created on the same site in the meantime. A type that doesn't exist, or has no integer IDs, fails the scenario at its start. `@behat-steps-entity-cleanup-skip` for the same type wins.",
+    ],
     'behat-steps-entity-cleanup-skip' => [
       'form' => 'parametrized',
       'description' => "Keeps the entities of the named entity type, such as `node`, that the scenario's steps created, instead of deleting them after the scenario. Repeated tags keep several types. Users and roles that the user steps create are deleted either way.",

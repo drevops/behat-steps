@@ -171,6 +171,7 @@ class DrupalBackendDelegationTest extends UnitTestCase {
     yield 'deleteConfigEntity' => ['deleteConfigEntity', [$config_entity], 'deleteConfigEntity'];
     yield 'duplicateConfigEntity' => ['duplicateConfigEntity', [$config_entity, ['id' => 'footer_copy']], 'duplicateConfigEntity'];
     yield 'findEntityIds' => ['findEntityIds', ['node', ['title' => 'Shared'], 'page'], 'findEntityIds'];
+    yield 'getHighestEntityId' => ['getHighestEntityId', ['node'], 'getHighestEntityId'];
     yield 'getEntityIdKey' => ['getEntityIdKey', ['node'], 'getEntityIdKey'];
     yield 'getEntityLabelKey' => ['getEntityLabelKey', ['node'], 'getEntityLabelKey'];
     yield 'getEntityFieldTypes' => ['getEntityFieldTypes', ['node', 'article'], 'getEntityFieldTypes'];

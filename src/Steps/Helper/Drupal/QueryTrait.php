@@ -26,8 +26,8 @@ trait QueryTrait {
    *   The entity type id.
    * @param array<string, mixed> $conditions
    *   Conditions keyed by field names. A value matches the field with '=',
-   *   and an [operator, value] pair matches with '=', 'IN', 'CONTAINS' or
-   *   'LIKE'.
+   *   and an [operator, value] pair matches with '=', '>', 'IN',
+   *   'CONTAINS' or 'LIKE'.
    * @param string|null $bundle
    *   Bundle to restrict the query to, or NULL for every bundle. The key the
    *   bundle is matched on comes from the entity type definition, so a caller

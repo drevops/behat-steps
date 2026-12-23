@@ -14,6 +14,7 @@ use Behat\Testwork\Hook\HookRepository;
 use DrevOps\BehatSteps\Backend\BackendInterface;
 use DrevOps\BehatSteps\Backend\Capability\CacheCapabilityInterface;
 use DrevOps\BehatSteps\Backend\Capability\ContentCapabilityInterface;
+use DrevOps\BehatSteps\Backend\Capability\EntityLookupCapabilityInterface;
 use DrevOps\BehatSteps\Backend\Capability\LanguageCapabilityInterface;
 use DrevOps\BehatSteps\Backend\Capability\RoleCapabilityInterface;
 use DrevOps\BehatSteps\Backend\Capability\UserCapabilityInterface;
@@ -854,6 +855,140 @@ class EntityLifecycleTraitTest extends UnitTestCase {
   }
 
   /**
+   * Tests which entity types the cleanup tags delete the new entities of.
+   *
+   * @param list<string> $scenario_tags
+   *   Tags on the scenario.
+   * @param list<string> $feature_tags
+   *   Tags on the feature.
+   * @param list<string> $expected
+   *   The entities deleted, in order, as 'type:id'.
+   */
+  #[DataProvider('dataProviderTheCleanupTagDeletesNewEntities')]
+  public function testTheCleanupTagDeletesNewEntities(array $scenario_tags, array $feature_tags, array $expected): void {
+    $deleted = new \ArrayObject();
+    $context = $this->createContext($this->createLookupBackend($deleted));
+
+    $context->entityLifecycleBeforeScenario($this->createBeforeScenarioScope($scenario_tags, $feature_tags));
+    $context->entityLifecycleAfterScenario($this->createAfterScenarioScope($scenario_tags, $feature_tags));
+
+    $this->assertSame($expected, $deleted->getArrayCopy());
+  }
+
+  public static function dataProviderTheCleanupTagDeletesNewEntities(): \Iterator {
+    $node = 'behat-steps-entity-cleanup:node';
+    $media = 'behat-steps-entity-cleanup:media';
+
+    yield 'no tag' => [[], [], []];
+    yield 'a tag without a type' => [['behat-steps-entity-cleanup:'], [], []];
+    yield 'on the scenario' => [[$node], [], ['node:12', 'node:11']];
+    yield 'on the feature' => [[], [$node], ['node:12', 'node:11']];
+    yield 'repeated for another type' => [[$node, $media], [], ['node:12', 'node:11', 'media:6']];
+    yield 'on both lines for different types' => [[$media], [$node], ['node:12', 'node:11', 'media:6']];
+    yield 'on both lines for the same type' => [[$node], [$node], ['node:12', 'node:11']];
+    yield 'beside the skip tag of the type' => [[$node, $media, 'behat-steps-entity-cleanup-skip:node'], [], ['media:6']];
+    yield 'beside the skip tag of the trait' => [[$node, 'behat-steps-skip:EntityLifecycleTrait'], [], []];
+  }
+
+  public function testTheCleanupTagLooksUpEntitiesAfterTheRegisteredOnesAreDeleted(): void {
+    $calls = new \ArrayObject();
+    $backend = $this->createLookupBackend($calls, TRUE);
+
+    $context = $this->createContext($backend);
+    $context->entityLifecycleBeforeScenario($this->createBeforeScenarioScope(['behat-steps-entity-cleanup:media']));
+    $context->testSetCreatedStubs([new EntityStub('node', 'page', ['nid' => 20])]);
+
+    $context->entityLifecycleAfterScenario($this->createAfterScenarioScope(['behat-steps-entity-cleanup:media']));
+
+    $this->assertSame(['node:20', 'find:media', 'media:6'], $calls->getArrayCopy());
+  }
+
+  public function testTheCleanupOptOutKeepsTheEntitiesOfTheCleanupTag(): void {
+    putenv('BEHAT_STEPS_DISABLE_CLEANUP=1');
+
+    $backend = $this->createBackend([EntityLookupCapabilityInterface::class, NodeCapabilityInterface::class]);
+    $backend->expects($this->never())->method('getHighestEntityId');
+    $backend->expects($this->never())->method('findEntityIds');
+    $backend->expects($this->never())->method('deleteNode');
+
+    $context = $this->createContext($backend);
+    $context->entityLifecycleBeforeScenario($this->createBeforeScenarioScope(['behat-steps-entity-cleanup:node']));
+    $context->entityLifecycleAfterScenario($this->createAfterScenarioScope(['behat-steps-entity-cleanup:node']));
+  }
+
+  public function testTheCleanupTagRejectsTypeTheBackendRefuses(): void {
+    $refusal = new \RuntimeException('Unknown entity type "nonexistent".');
+
+    $backend = $this->createBackend([EntityLookupCapabilityInterface::class]);
+    $backend->method('getHighestEntityId')->willThrowException($refusal);
+    $backend->expects($this->never())->method('findEntityIds');
+
+    $context = $this->createContext($backend);
+
+    try {
+      $context->entityLifecycleBeforeScenario($this->createBeforeScenarioScope(['behat-steps-entity-cleanup:nonexistent']));
+      $this->fail('The tag accepted an entity type the backend refuses.');
+    }
+    catch (\RuntimeException $exception) {
+      $this->assertSame('The tag "@behat-steps-entity-cleanup:nonexistent" cannot be applied: Unknown entity type "nonexistent".', $exception->getMessage());
+      $this->assertSame($refusal, $exception->getPrevious());
+    }
+
+    // Behat runs the teardown after a failed setup hook as well.
+    $context->entityLifecycleAfterScenario($this->createAfterScenarioScope(['behat-steps-entity-cleanup:nonexistent']));
+  }
+
+  public function testTheCleanupTagRefusesBackendWithoutLookup(): void {
+    $this->expectException(UnsupportedBackendActionException::class);
+
+    $this->createContext($this->createContentBackend())->entityLifecycleBeforeScenario($this->createBeforeScenarioScope(['behat-steps-entity-cleanup:node']));
+  }
+
+  public function testTheCleanupTagRunsWhenRegisteredEntityFailsToDelete(): void {
+    $deleted = new \ArrayObject();
+    $backend = $this->createLookupBackend($deleted);
+    $backend->method('deleteTerm')->willThrowException(new \RuntimeException('The term could not be deleted.'));
+
+    $context = $this->createContext($backend);
+    $context->entityLifecycleBeforeScenario($this->createBeforeScenarioScope(['behat-steps-entity-cleanup:node']));
+    $context->testSetCreatedStubs([new EntityStub('taxonomy_term', 'tags')]);
+
+    try {
+      $context->entityLifecycleAfterScenario($this->createAfterScenarioScope(['behat-steps-entity-cleanup:node']));
+      $this->fail('A failure to delete a registered entity did not fail the teardown.');
+    }
+    catch (\RuntimeException $exception) {
+      $this->assertSame('The term could not be deleted.', $exception->getMessage());
+    }
+
+    $this->assertSame(['node:12', 'node:11'], $deleted->getArrayCopy());
+  }
+
+  public function testBothEntityCleanupFailuresAreReported(): void {
+    $term_failure = new \RuntimeException('The term could not be deleted.');
+
+    $backend = $this->createLookupBackend(new \ArrayObject());
+    $backend->method('deleteTerm')->willThrowException($term_failure);
+    $backend->method('deleteUser')->willThrowException(new \RuntimeException('The user could not be deleted.'));
+
+    $context = $this->createContext($backend);
+    $context->entityLifecycleBeforeScenario($this->createBeforeScenarioScope(['behat-steps-entity-cleanup:user']));
+    $context->testSetCreatedStubs([new EntityStub('taxonomy_term', 'tags')]);
+
+    try {
+      $context->entityLifecycleAfterScenario($this->createAfterScenarioScope(['behat-steps-entity-cleanup:user']));
+    }
+    catch (\RuntimeException $exception) {
+      $this->assertSame('Removing the registered entities failed: The term could not be deleted.' . PHP_EOL . 'Removing the entities of the tagged types failed: The user could not be deleted.', $exception->getMessage());
+      $this->assertSame($term_failure, $exception->getPrevious());
+
+      return;
+    }
+
+    $this->fail('A failure in both cleanup passes did not fail the teardown.');
+  }
+
+  /**
    * Tests that a stub carrying no usable id is not registered for cleanup.
    *
    * @param array<string, mixed> $values
@@ -1098,6 +1233,49 @@ class EntityLifecycleTraitTest extends UnitTestCase {
    */
   protected function createContentBackend(): BackendInterface&MockObject {
     return $this->createBackend([ContentCapabilityInterface::class, NodeCapabilityInterface::class, TermCapabilityInterface::class]);
+  }
+
+  /**
+   * Builds a backend double that holds entities created during a scenario.
+   *
+   * @param \ArrayObject<int, string> $deleted
+   *   Collects each deleted node and media item as 'type:id'.
+   * @param bool $should_record_lookups
+   *   Collect each lookup as 'find:type' too.
+   *
+   * @return \DrevOps\BehatSteps\Backend\BackendInterface&\PHPUnit\Framework\MockObject\MockObject
+   *   The backend double.
+   */
+  protected function createLookupBackend(\ArrayObject $deleted, bool $should_record_lookups = FALSE): BackendInterface&MockObject {
+    $id_keys = ['node' => 'nid', 'media' => 'mid', 'user' => 'uid'];
+    $highest_ids = ['node' => 10, 'media' => 5, 'user' => 1];
+    $new_ids = ['node' => ['11', '12'], 'media' => ['6'], 'user' => ['2']];
+
+    $backend = $this->createBackend([
+      ContentCapabilityInterface::class,
+      EntityDefinitionCapabilityInterface::class,
+      EntityLookupCapabilityInterface::class,
+      NodeCapabilityInterface::class,
+      TermCapabilityInterface::class,
+      UserCapabilityInterface::class,
+    ]);
+    $backend->method('getEntityIdKey')->willReturnCallback(static fn(string $entity_type): string => $id_keys[$entity_type]);
+    $backend->method('getHighestEntityId')->willReturnCallback(static fn(string $entity_type): int => $highest_ids[$entity_type]);
+    $backend->method('findEntityIds')->willReturnCallback(static function (string $entity_type, array $conditions) use ($deleted, $should_record_lookups, $id_keys, $highest_ids, $new_ids): array {
+      if ($should_record_lookups) {
+        $deleted->append('find:' . $entity_type);
+      }
+
+      return $conditions === [$id_keys[$entity_type] => ['>', $highest_ids[$entity_type]]] ? $new_ids[$entity_type] : [];
+    });
+
+    $record = static function (EntityStub $stub) use ($deleted, $id_keys): void {
+      $deleted->append($stub->getEntityType() . ':' . $stub->getValue($id_keys[$stub->getEntityType()]));
+    };
+    $backend->method('deleteNode')->willReturnCallback($record);
+    $backend->method('deleteEntity')->willReturnCallback($record);
+
+    return $backend;
   }
 
   /**

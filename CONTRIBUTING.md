@@ -205,7 +205,7 @@ A trait that needs both contracts for 1 lookup declares the pair, and the `Get` 
 
 When a stored `NULL` and a miss look the same, a yes-or-no question separates them: `stateFindValue()` returns `NULL` for both, and `stateExists()` answers which it was. A helper that removes what it returns names the removal instead of a lookup verb, so `watchdogClearErrors()` deletes the errors it hands back and a later call returns only new ones.
 
-An entity comes back as a stub, never as a Drupal object. A `Get` or a `Find` for 1 entity returns an `EntityStubInterface` carrying its ID under the entity type's ID key. Every `<trait>LoadMultiple()` returns such a stub per entity, keyed by entity ID. `queryEntityStubs()` builds the set from the IDs `queryEntityIds()` returns, so call `queryEntityIds()` when you only need the IDs. `webformLoadMultiple()` takes a partial title instead of conditions. A helper that acts on an entity takes its stub, and `queryGetEntityId()` reads the ID from it. `queryEntityIds()` resolves `EntityLookupCapabilityInterface` and never calls `\Drupal::entityQuery()`, so it runs on any backend providing that capability. A condition is a value, matched with `=`, or an `[operator, value]` pair whose operator is `=`, `IN`, `CONTAINS` or `LIKE`: `userExistsByMail()` matches with `LIKE` and `webformLoadMultiple()` with `CONTAINS`.
+An entity comes back as a stub, never as a Drupal object. A `Get` or a `Find` for 1 entity returns an `EntityStubInterface` carrying its ID under the entity type's ID key. Every `<trait>LoadMultiple()` returns such a stub per entity, keyed by entity ID. `queryEntityStubs()` builds the set from the IDs `queryEntityIds()` returns, so call `queryEntityIds()` when you only need the IDs. `webformLoadMultiple()` takes a partial title instead of conditions. A helper that acts on an entity takes its stub, and `queryGetEntityId()` reads the ID from it. `queryEntityIds()` resolves `EntityLookupCapabilityInterface` and never calls `\Drupal::entityQuery()`, so it runs on any backend providing that capability. A condition is a value, matched with `=`, or an `[operator, value]` pair whose operator is `=`, `>`, `IN`, `CONTAINS` or `LIKE`: `userExistsByMail()` matches with `LIKE` and `webformLoadMultiple()` with `CONTAINS`.
 
 When several entities share the title, label, name or description a lookup matches on, a lookup for 1 entity returns the newest. Nothing picks with `reset()`, `current()`, `end()` or a sort of its own:
 
@@ -477,7 +477,7 @@ A trait's directory is its classification, so nothing has to be declared twice: 
 - The message array `mailGet()` returns
 - The item lists `getEntityValues()` returns
 - The link relationships `getEntityUrl()` takes
-- The `=`, `IN`, `CONTAINS` and `LIKE` operators of a lookup
+- The `=`, `>`, `IN`, `CONTAINS` and `LIKE` operators of a lookup
 - The bins and tags of the cache
 - The `uid` and `langcode` keys a user and a language stub carry
 

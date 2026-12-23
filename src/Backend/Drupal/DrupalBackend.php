@@ -380,6 +380,13 @@ class DrupalBackend implements DrupalBackendInterface, CreationAliasCapabilityIn
   /**
    * {@inheritdoc}
    */
+  public function getHighestEntityId(string $entity_type): int {
+    return $this->getCore()->getHighestEntityId($entity_type);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
   public function getEntityIdKey(string $entity_type): string {
     return $this->getCore()->getEntityIdKey($entity_type);
   }
