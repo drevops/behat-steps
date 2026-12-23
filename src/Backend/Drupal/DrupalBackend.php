@@ -324,6 +324,13 @@ class DrupalBackend implements DrupalBackendInterface, CreationAliasCapabilityIn
   /**
    * {@inheritdoc}
    */
+  public function compareEntityValues(string $entity_type, int|string $id, array $values): array {
+    return $this->getCore()->compareEntityValues($entity_type, $id, $values);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
   public function getEntityBundle(EntityStubInterface $stub): string {
     return $this->getCore()->getEntityBundle($stub);
   }

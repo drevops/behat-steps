@@ -745,3 +745,128 @@ Feature: Check that ContentTrait works
       """
       Unable to find "page" content with title "[TEST] Non-existing".
       """
+
+  Scenario: Assert "Then the :content_type content with the title :title should have the following fields:" works as expected
+    Given the following "tags" terms exist:
+      | name        |
+      | [TEST] News |
+      | [TEST] Tech |
+    And the following article content exists:
+      | title                  | body          | field_tags               | status |
+      | [TEST] Fields article  | [TEST] Older  | [TEST] News              | 1      |
+      | [TEST] Fields article  | [TEST] Newer  | [TEST] News, [TEST] Tech | 0      |
+    And the following page content exists:
+      | title              | field_test_tags | field_datetime   | field_date_only | field_daterange                                             | field_color                                     |
+      | [TEST] Fields page | first, second   | 2024-07-15 10:30 | 2024-07-15      | value:"2024-07-15 10:00", end_value:"2024-07-16 11:00"      | color:"#502001", opacity:"0.5"; color:"#ffffff" |
+    Then the "article" content with the title "[TEST] Fields article" should have the following fields:
+      | title      | [TEST] Fields article    |
+      | body       | [TEST] Newer             |
+      | field_tags | [TEST] News, [TEST] Tech |
+      | field_file |                          |
+      | status     | 0                        |
+    And the "page" content with the title "[TEST] Fields page" should have the following fields:
+      | field_test_tags   | first, second                                          |
+      | field_datetime    | 2024-07-15 10:30                                       |
+      | field_date_only   | 2024-07-15                                             |
+      | field_daterange   | value:"2024-07-15 10:00", end_value:"2024-07-16 11:00" |
+      | field_color       | color:"#502001", opacity:"0.50"; color:"#FFFFFF"       |
+      | field_description |                                                        |
+
+  Scenario: Assert "Then the :content_type content with the title :title should have the following fields:" reads the values a form saved
+    Given the following article content exists:
+      | title                | body         |
+      | [TEST] Saved article | [TEST] Older |
+    And the "article" content with the title "[TEST] Saved article" should have the following fields:
+      | body | [TEST] Older |
+    And I am logged in as a user with the role "administrator"
+    When I visit the "article" content edit page with the title "[TEST] Saved article"
+    And I fill in "Body" with "[TEST] Newer"
+    And I press "Save"
+    Then the "article" content with the title "[TEST] Saved article" should have the following fields:
+      | body | [TEST] Newer |
+
+  @test-trait:Drupal\ContentTrait
+  Scenario: Assert negative "Then the :content_type content with the title :title should have the following fields:" names every field that differs
+    Given some behat configuration
+    And scenario steps:
+      """
+      Given the following page content exists:
+        | title              | field_test_tags | field_description |
+        | [TEST] Fields page | first, second   | [TEST] Stored     |
+      Then the "page" content with the title "[TEST] Fields page" should have the following fields:
+        | title             | [TEST] Fields page |
+        | field_test_tags   | first              |
+        | field_description |                    |
+        | field_date_only   | 2024-07-15         |
+      """
+    When I run "behat --no-colors"
+    Then it should fail with an error:
+      """
+      The field "field_test_tags" of the "page" content with the title "[TEST] Fields page" should have the value "first", but it has the value "first, second".
+      """
+    And the output should contain:
+      """
+      The field "field_description" of the "page" content with the title "[TEST] Fields page" should be empty, but it has the value "[TEST] Stored".
+      """
+    And the output should contain:
+      """
+      The field "field_date_only" of the "page" content with the title "[TEST] Fields page" should have the value "2024-07-15", but it is empty.
+      """
+
+  @test-trait:Drupal\ContentTrait
+  Scenario: Assert negative "Then the :content_type content with the title :title should have the following fields:" works as expected for a field the content does not have
+    Given some behat configuration
+    And scenario steps:
+      """
+      Given the following page content exists:
+        | title              |
+        | [TEST] Fields page |
+      Then the "page" content with the title "[TEST] Fields page" should have the following fields:
+        | field_missing | [TEST] Value |
+      """
+    When I run "behat --no-colors"
+    Then it should fail with an exception:
+      """
+      The field "field_missing" does not exist on entity type "node".
+      """
+
+  Scenario: Assert "Then the :content_type content with the title :title should have the moderation state :state" works as expected
+    Given the following page content exists:
+      | title               | moderation_state |
+      | [TEST] State page   | published        |
+      | [TEST] State page   | draft            |
+    Then the "page" content with the title "[TEST] State page" should have the moderation state "draft"
+    When the moderation state of the "page" content with the title "[TEST] State page" changes to the state "published"
+    Then the "page" content with the title "[TEST] State page" should have the moderation state "published"
+
+  @test-trait:Drupal\ContentTrait
+  Scenario: Assert negative "Then the :content_type content with the title :title should have the moderation state :state" works as expected for another state
+    Given some behat configuration
+    And scenario steps:
+      """
+      Given the following page content exists:
+        | title             | moderation_state |
+        | [TEST] State page | draft            |
+      Then the "page" content with the title "[TEST] State page" should have the moderation state "published"
+      """
+    When I run "behat --no-colors"
+    Then it should fail with an error:
+      """
+      The "page" content with the title "[TEST] State page" should have the moderation state "published", but it has the moderation state "draft".
+      """
+
+  @test-trait:Drupal\ContentTrait
+  Scenario: Assert negative "Then the :content_type content with the title :title should have the moderation state :state" works as expected for content without moderation
+    Given some behat configuration
+    And scenario steps:
+      """
+      Given the following landing_page content exists:
+        | title             |
+        | [TEST] State page |
+      Then the "landing_page" content with the title "[TEST] State page" should have the moderation state "published"
+      """
+    When I run "behat --no-colors"
+    Then it should fail with an exception:
+      """
+      State "published" is not defined in the workflow for "landing_page" content type.
+      """

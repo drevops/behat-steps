@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace DrevOps\BehatSteps\Tests\Unit\Steps\Drupal;
 
 use Behat\Gherkin\Node\TableNode;
+use Behat\Mink\Driver\DriverInterface;
 use Behat\Mink\Element\DocumentElement;
+use Behat\Mink\Exception\ExpectationException;
 use Behat\Mink\Mink;
 use Behat\Mink\Session;
 use Behat\Transformation\Transform;
 use DrevOps\BehatSteps\Backend\BackendInterface;
+use DrevOps\BehatSteps\Backend\Capability\ContentCapabilityInterface;
 use DrevOps\BehatSteps\Backend\Capability\EntityLookupCapabilityInterface;
 use DrevOps\BehatSteps\Backend\Drupal\Capability\EntityDefinitionCapabilityInterface;
 use DrevOps\BehatSteps\Extension\Registry\BackendRegistry;
@@ -91,6 +94,42 @@ class EntityTraitTest extends UnitTestCase {
     yield 'an unknown bundle' => ['missing', FALSE, 'The entity type "taxonomy_term" has no bundle "missing".'];
     yield 'no match in a bundle' => ['tags', TRUE, 'The "tags" "taxonomy_term" entity with the label "Jazz" does not exist.'];
     yield 'no match in any bundle' => [NULL, TRUE, 'The "taxonomy_term" entity with the label "Jazz" does not exist.'];
+  }
+
+  /**
+   * Tests that the fields assertion names every field that differs.
+   *
+   * @param array<string, array{expected: string|null, stored: string|null}> $differences
+   *   The differences the backend reports.
+   * @param string|null $expected_message
+   *   The expected exception message, or NULL when the assertion passes.
+   */
+  #[DataProvider('dataProviderAssertFieldsEqualWithLabel')]
+  public function testAssertFieldsEqualWithLabel(array $differences, ?string $expected_message): void {
+    /** @var \DrevOps\BehatSteps\Backend\BackendInterface&\DrevOps\BehatSteps\Backend\Capability\ContentCapabilityInterface&\DrevOps\BehatSteps\Backend\Drupal\Capability\EntityDefinitionCapabilityInterface&\DrevOps\BehatSteps\Backend\Capability\EntityLookupCapabilityInterface&\PHPUnit\Framework\MockObject\MockObject $backend */
+    $backend = $this->createMockForIntersectionOfInterfaces([BackendInterface::class, ContentCapabilityInterface::class, EntityDefinitionCapabilityInterface::class, EntityLookupCapabilityInterface::class]);
+    $backend->method('getEntityLabelKey')->willReturn('name');
+    $backend->method('getEntityIdKey')->willReturn('tid');
+    $backend->method('getEntityBundle')->willReturn('tags');
+    $backend->method('findEntityIds')->willReturn(['3', '12']);
+    $backend->expects($this->once())->method('compareEntityValues')->with('taxonomy_term', '12', ['weight' => '1', 'description' => []])->willReturn($differences);
+
+    if ($expected_message !== NULL) {
+      $this->expectException(ExpectationException::class);
+      $this->expectExceptionMessage($expected_message);
+    }
+
+    $this->createContext($backend)->entityAssertFieldsEqualWithLabel('taxonomy_term', 'Jazz', new TableNode([['weight', '1'], ['description', '']]));
+  }
+
+  public static function dataProviderAssertFieldsEqualWithLabel(): \Iterator {
+    $weight = 'The field "weight" of the "taxonomy_term" entity with the label "Jazz" should have the value "1", but it has the value "2".';
+    $description = 'The field "description" of the "taxonomy_term" entity with the label "Jazz" should be empty, but it has the value "Text".';
+
+    yield 'every field matches' => [[], NULL];
+    yield 'another value' => [['weight' => ['expected' => '1', 'stored' => '2']], $weight];
+    yield 'an empty field' => [['weight' => ['expected' => '1', 'stored' => NULL]], 'should have the value "1", but it is empty.'];
+    yield 'several fields' => [['weight' => ['expected' => '1', 'stored' => '2'], 'description' => ['expected' => NULL, 'stored' => 'Text']], $weight . PHP_EOL . $description];
   }
 
   /**
@@ -249,6 +288,7 @@ class EntityTraitTest extends UnitTestCase {
     $this->page = $this->createMock(DocumentElement::class);
     $session = $this->createMock(Session::class);
     $session->method('getPage')->willReturn($this->page);
+    $session->method('getDriver')->willReturn($this->createMock(DriverInterface::class));
 
     $mink = new Mink(['default' => $session]);
     $mink->setDefaultSessionName('default');

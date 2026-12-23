@@ -37,6 +37,7 @@ class TestConventionTest extends UnitTestCase {
     'call',
     'capture',
     'collect',
+    'compare',
     'copy',
     'count',
     'create',

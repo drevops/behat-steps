@@ -31,12 +31,26 @@ use DrevOps\BehatSteps\Steps\Helper\Web\TableTransposeTrait;
  * - Create, find, and manipulate nodes with structured field data.
  * - Navigate to node pages by title and manage editorial workflows.
  * - Support content moderation transitions and scheduled publishing.
- * - Set path aliases and assert the published state of content.
+ * - Set path aliases.
+ * - Assert the stored fields, the moderation state and the published state of
+ *   content.
  *
- * Several nodes of the same type can share a title. Steps that visit, modify
- * or assert the published state of content by title resolve to the most
+ * Several nodes of the same type can share a title. Steps that visit or modify
+ * content by title, or assert its fields or its state, resolve to the most
  * recently created of them. Steps that delete content or assert it does not
  * exist match every such node.
+ *
+ * A step that asserts fields takes each value as the create steps do:
+ * - A field with several values takes a comma-separated list, in the stored
+ *   order.
+ * - An empty value asserts an empty field.
+ * - An entity reference matches by the label or the ID of the entity, and a
+ *   file by its file name or URI.
+ * - A compound value, such as `uri:"https://example.com"` for a link, compares
+ *   only the columns it names.
+ * - A date is written in the timezone of the site, and a failure shows it in
+ *   UTC, as it is stored.
+ * - The default revision is read, so a newer draft of published content is not.
  *
  * When the contrib `pathauto` module is enabled, the path alias step switches
  * automatic alias generation off for the content, so the provided alias is
@@ -159,13 +173,9 @@ trait ContentTrait {
    */
   #[Given('the :content_type content with the title :title has the following fields:')]
   public function contentUpdateWithTitle(string $content_type, string $title, TableNode $fields): void {
-    $records = $this->tableTransposeVertical($fields);
+    $values = $this->tableTransposeFields($fields);
 
-    if (count($records) > 1) {
-      throw new \RuntimeException(sprintf('The table of fields must have 2 columns, a field name and a value, but it has %d.', count($records) + 1));
-    }
-
-    $this->contentUpdate($this->contentGetNodeByTitle($content_type, $title), $records[0]);
+    $this->contentUpdate($this->contentGetNodeByTitle($content_type, $title), $values);
   }
 
   /**
@@ -362,6 +372,54 @@ trait ContentTrait {
   }
 
   /**
+   * Assert the stored fields of a content with the specified title.
+   *
+   * Each row is a base property or a field and its expected value, in the
+   * notation the trait describes.
+   *
+   * @code
+   * Then the "article" content with the title "Launch" should have the following fields:
+   *   | field_summary | Out now                                       |
+   *   | field_topic   | News, Tech                                    |
+   *   | field_link    | uri:"https://example.com", title:"Read more"  |
+   *   | field_period  | value:"2024-07-15", end_value:"2024-07-20"    |
+   *   | field_notes   |                                               |
+   * @endcode
+   *
+   * @actor:system
+   */
+  #[Then('the :content_type content with the title :title should have the following fields:')]
+  public function contentAssertFieldsEqualWithTitle(string $content_type, string $title, TableNode $fields): void {
+    $values = $this->tableTransposeFields($fields);
+
+    $this->entityLifecycleAssertFieldsEqual($this->contentGetNodeByTitle($content_type, $title), $values, sprintf('"%s" content with the title "%s"', $content_type, $title));
+  }
+
+  /**
+   * Assert the moderation state of a content with the specified title.
+   *
+   * The state is written as its machine name. The default revision is
+   * read, so a newer draft of published content is not.
+   *
+   * @code
+   * Then the "article" content with the title "Launch" should have the moderation state "published"
+   * @endcode
+   *
+   * @actor:system
+   */
+  #[Then('the :content_type content with the title :title should have the moderation state :state')]
+  public function contentAssertModerationStateEqualsWithTitle(string $content_type, string $title, string $state): void {
+    $nid = $this->contentGetNidByTitle($content_type, $title);
+    $this->contentRequireWorkflowState($content_type, $state);
+
+    $difference = $this->backendFor(ContentCapabilityInterface::class)->compareEntityValues('node', $nid, ['moderation_state' => $state])['moderation_state'] ?? NULL;
+
+    if ($difference !== NULL) {
+      throw new ExpectationException(sprintf('The "%s" content with the title "%s" should have the moderation state "%s", but it has the moderation state "%s".', $content_type, $title, $state, $difference['stored']), $this->getSession()->getDriver());
+    }
+  }
+
+  /**
    * Visit a page of the content with a specified title.
    *
    * @param string $content_type
@@ -512,14 +570,26 @@ trait ContentTrait {
    *   When no workflow for the content type of the node defines the state.
    */
   public function contentSetModerationState(EntityStubInterface $node, string $state): void {
-    $content_type = $this->contentGetType($node);
-    $backend = $this->backendFor(WorkflowCapabilityInterface::class);
+    $this->contentRequireWorkflowState($this->contentGetType($node), $state);
 
-    if (!$backend->hasWorkflowState('node', $content_type, $state)) {
+    $this->backendFor(WorkflowCapabilityInterface::class)->setModerationState($node, $state);
+  }
+
+  /**
+   * Require that a workflow of a content type defines a state.
+   *
+   * @param string $content_type
+   *   The content type.
+   * @param string $state
+   *   The moderation state.
+   *
+   * @throws \RuntimeException
+   *   When no workflow for the content type defines the state.
+   */
+  protected function contentRequireWorkflowState(string $content_type, string $state): void {
+    if (!$this->backendFor(WorkflowCapabilityInterface::class)->hasWorkflowState('node', $content_type, $state)) {
       throw new \RuntimeException(sprintf('State "%s" is not defined in the workflow for "%s" content type.', $state, $content_type));
     }
-
-    $backend->setModerationState($node, $state);
   }
 
   /**

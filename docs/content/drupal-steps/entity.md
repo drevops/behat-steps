@@ -13,6 +13,7 @@ custom_edit_url: null
 >  Create entities of a type that has no dedicated trait, and reference them.
 >  - Create entities of any type from a table of field values.
 >  - Fill in an entity reference autocomplete field with an entity's label.
+>  - Assert the stored fields of an entity found by its label.
 >  - Replace `[id:...]` tokens in step arguments and table cells with the ID
 >  of an entity looked up by its label.
 >  <br/><br/>
@@ -21,6 +22,18 @@ custom_edit_url: null
 >  removed after the scenario along with every other entity the scenario
 >  created.
 >  <br/><br/>
+>  A step that asserts fields takes each value as the create steps do:
+>  - A field with several values takes a comma-separated list, in the stored
+>  order.
+>  - An empty value asserts an empty field.
+>  - An entity reference matches by the label or the ID of the entity, and a
+>  file by its file name or URI.
+>  - A compound value, such as `uri:"https://example.com"` for a link, compares
+>  only the columns it names.
+>  - A date is written in the timezone of the site, and a failure shows it in
+>  UTC, as it is stored.
+>  - The default revision is read, so a newer draft of published content is not.
+>  
 >  Possible token formats:
 >  - `[id:ENTITY_TYPE:LABEL]`
 >  - `[id:ENTITY_TYPE.BUNDLE:LABEL]`
@@ -91,6 +104,24 @@ Fill in an entity reference autocomplete field with a bundle entity
 ```gherkin
 When I fill in the entity reference field "Program" with the "program" "node" entity with the label "Morning show"
 When I fill in the entity reference field "Tags" with the "tags" "taxonomy_term" entity with the label "Jazz"
+```
+
+</details>
+
+<details>
+  <summary><code>@Then the :entity_type entity with the label :label should have the following fields:</code></summary>
+
+<br/>
+Assert the stored fields of an entity with the specified label
+<br/><br/>
+
+```gherkin
+Then the "node" entity with the label "Launch" should have the following fields:
+  | field_summary | Out now    |
+  | field_topic   | News, Tech |
+Then the "user" entity with the label "jane" should have the following fields:
+  | mail  | jane@example.com |
+  | roles | Editor, Reviewer |
 ```
 
 </details>

@@ -7,6 +7,7 @@ namespace DrevOps\BehatSteps\Steps\Helper\Drupal;
 use Behat\Behat\Hook\Scope\AfterScenarioScope;
 use Behat\Behat\Hook\Scope\ScenarioScope;
 use Behat\Hook\AfterScenario;
+use Behat\Mink\Exception\ExpectationException;
 use Behat\Testwork\Hook\HookDispatcher;
 use DrevOps\BehatSteps\Backend\Capability\ContentCapabilityInterface;
 use DrevOps\BehatSteps\Backend\Capability\EntityLookupCapabilityInterface;
@@ -262,7 +263,68 @@ trait EntityLifecycleTrait {
    */
   public function entityLifecycleUpdate(EntityStubInterface $stub): EntityStubInterface {
     $backend = $this->backendFor(ContentCapabilityInterface::class);
+    $this->entityLifecycleParseClearableFields($stub, $backend);
 
+    return $backend->updateEntity($stub);
+  }
+
+  /**
+   * Assert that the stored fields of an entity equal the expected values.
+   *
+   * The values are raw Gherkin cells, written as on create. An empty value
+   * expects an empty field. An entity reference matches by the label or the ID
+   * of the entity it points to, and a compound value compares only the
+   * columns it names. The default revision is read, in its default language.
+   *
+   * @param \DrevOps\BehatSteps\Backend\Entity\EntityStubInterface $stub
+   *   The stub of the entity, carrying its id under its id key.
+   * @param array<string, mixed> $values
+   *   The expected values, keyed by field name.
+   * @param string $description
+   *   The entity as the failure message names it, such as
+   *   '"article" content with the title "Launch"'.
+   *
+   * @throws \Behat\Mink\Exception\ExpectationException
+   *   When a stored value differs, naming every field that does.
+   * @throws \RuntimeException
+   *   When the entity does not exist or has no field of a name, or a value is
+   *   not one its field accepts.
+   */
+  public function entityLifecycleAssertFieldsEqual(EntityStubInterface $stub, array $values, string $description): void {
+    $backend = $this->backendFor(ContentCapabilityInterface::class);
+    $entity_type = $stub->getEntityType();
+    $id = $this->queryGetEntityId($stub, $this->backendFor(EntityDefinitionCapabilityInterface::class)->getEntityIdKey($entity_type));
+
+    // The expected values can name the id field, so they are parsed on a stub
+    // that does not carry the id.
+    $expected = new EntityStub($entity_type, $stub->getBundle() ?? $backend->getEntityBundle($stub), $values);
+    $this->entityLifecycleParseClearableFields($expected, $backend);
+
+    $failures = [];
+
+    foreach ($backend->compareEntityValues($entity_type, $id, $expected->getValues()) as $field_name => $difference) {
+      $expectation = $difference['expected'] === NULL ? 'be empty' : sprintf('have the value "%s"', $difference['expected']);
+      $actual = $difference['stored'] === NULL ? 'is empty' : sprintf('has the value "%s"', $difference['stored']);
+      $failures[] = sprintf('The field "%s" of the %s should %s, but it %s.', $field_name, $description, $expectation, $actual);
+    }
+
+    if ($failures !== []) {
+      throw new ExpectationException(implode(PHP_EOL, $failures), $this->getSession()->getDriver());
+    }
+  }
+
+  /**
+   * Expands a stub's values, keeping an empty value as a cleared field.
+   *
+   * @param \DrevOps\BehatSteps\Backend\Entity\EntityStubInterface $stub
+   *   The stub, mutated in place. An empty value becomes an empty array.
+   * @param object $backend
+   *   The backend that holds the entity.
+   *
+   * @throws \RuntimeException
+   *   When a field is both cleared and given a column value.
+   */
+  protected function entityLifecycleParseClearableFields(EntityStubInterface $stub, object $backend): void {
     // The parser drops an empty field value, which on create leaves the field
     // unset, so empty values are set aside and written back as no items.
     $cleared = [];
@@ -292,8 +354,6 @@ trait EntityLifecycleTrait {
     foreach ($cleared as $name) {
       $stub->setValue($name, []);
     }
-
-    return $backend->updateEntity($stub);
   }
 
   /**

@@ -56,7 +56,7 @@ GitHub Actions tests every pull request and publishes the documentation site. Pa
 ### S3 Commands and the Drupal backends
 - paths: `src/Steps/Web/CommandTrait.php`, `src/Backend/**`, `src/Steps/Drupal/**`
 - reached by: P1, P3
-- input: the command of a step, the arguments of a Drush command, the log entries the site stored, and the recipients, subject, body, headers and attachment names of the email it sent
+- input: the command of a step, the arguments of a Drush command, the log entries the site stored, the recipients, subject, body, headers and attachment names of the email it sent, and the field values it stored with the labels, account names and file URIs of the entities they reference, which the field assertions only compare or name in a failure message
 - invariants:
   - I5 A Drush command runs from an argument list without a shell, so an argument can't add a command. Enforced: `src/Backend/Drupal/DrushBackend.php` `runProcess`.
   - I6 The variables of a log entry are unserialized with `allowed_classes` set to `FALSE`. Enforced: `src/Backend/Drupal/Core/Core.php`, the `unserialize()` call.

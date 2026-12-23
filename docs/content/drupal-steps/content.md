@@ -14,13 +14,27 @@ custom_edit_url: null
 >  - Create, find, and manipulate nodes with structured field data.
 >  - Navigate to node pages by title and manage editorial workflows.
 >  - Support content moderation transitions and scheduled publishing.
->  - Set path aliases and assert the published state of content.
->  
->  Several nodes of the same type can share a title. Steps that visit, modify
->  or assert the published state of content by title resolve to the most
+>  - Set path aliases.
+>  - Assert the stored fields, the moderation state and the published state of
+>  content.
+>  <br/><br/>
+>  Several nodes of the same type can share a title. Steps that visit or modify
+>  content by title, or assert its fields or its state, resolve to the most
 >  recently created of them. Steps that delete content or assert it does not
 >  exist match every such node.
 >  <br/><br/>
+>  A step that asserts fields takes each value as the create steps do:
+>  - A field with several values takes a comma-separated list, in the stored
+>  order.
+>  - An empty value asserts an empty field.
+>  - An entity reference matches by the label or the ID of the entity, and a
+>  file by its file name or URI.
+>  - A compound value, such as `uri:"https://example.com"` for a link, compares
+>  only the columns it names.
+>  - A date is written in the timezone of the site, and a failure shows it in
+>  UTC, as it is stored.
+>  - The default revision is read, so a newer draft of published content is not.
+>  
 >  When the contrib `pathauto` module is enabled, the path alias step switches
 >  automatic alias generation off for the content, so the provided alias is
 >  preserved.
@@ -264,6 +278,37 @@ Assert content with specified type and title is not published
 
 ```gherkin
 Then the "page" content with the title "Test page" should not be published
+```
+
+</details>
+
+<details>
+  <summary><code>@Then the :content_type content with the title :title should have the following fields:</code></summary>
+
+<br/>
+Assert the stored fields of a content with the specified title
+<br/><br/>
+
+```gherkin
+Then the "article" content with the title "Launch" should have the following fields:
+  | field_summary | Out now                                       |
+  | field_topic   | News, Tech                                    |
+  | field_link    | uri:"https://example.com", title:"Read more"  |
+  | field_period  | value:"2024-07-15", end_value:"2024-07-20"    |
+  | field_notes   |                                               |
+```
+
+</details>
+
+<details>
+  <summary><code>@Then the :content_type content with the title :title should have the moderation state :state</code></summary>
+
+<br/>
+Assert the moderation state of a content with the specified title
+<br/><br/>
+
+```gherkin
+Then the "article" content with the title "Launch" should have the moderation state "published"
 ```
 
 </details>

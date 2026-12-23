@@ -215,6 +215,7 @@ class CoreErrorPathsTest extends UnitTestCase {
   public static function dataProviderContentMethodsRejectEntityTypeWithoutFields(): \Iterator {
     yield 'updateEntity' => ['updateEntity', [new EntityStub('widget', NULL, ['id' => 'a'])], 'Cannot update an entity of type "widget" because it is not a content entity type.'];
     yield 'getEntityValues' => ['getEntityValues', ['widget', 'a', ['label']], 'Cannot read the values of an entity of type "widget" because it is not a content entity type.'];
+    yield 'compareEntityValues' => ['compareEntityValues', ['widget', 'a', ['label' => 'A']], 'Cannot compare the values of an entity of type "widget" because it is not a content entity type.'];
   }
 
   /**

@@ -506,6 +506,7 @@ A step is only as portable as the backend behind it, so each trait falls into 1 
   - A lookup goes through `QueryTrait`, which resolves `EntityLookupCapabilityInterface`. A delete hands the ID it found to the capability that deletes that entity type, so a find-then-delete step calls nothing of Drupal's.
   - An update hands a stub carrying the ID to `updateEntity()`.
   - A read takes a field's values from `getEntityValues()` in their storage shape and a bundle from `getEntityBundle()`, or puts the field into the lookup's conditions.
+  - An assertion on stored fields hands the parsed cells to `compareEntityValues()`, which expands them through the field handlers and returns the fields that differ.
   - A step visiting an entity's page asks `getEntityUrl()` for it by link relationship, such as `edit-form`, so the site's own route sets the path.
   - A config entity is created, changed and copied through `ConfigEntityCapabilityInterface`, which saves through the entity storage so the save hooks run.
   - The create pipeline parses a table's cells against the field definitions through `EntityDefinitionCapabilityInterface`. That capability also answers whether a bundle exists and what it's labeled, for `ContentTrait`, `MediaTrait`, `ContentBlockTrait` and `TaxonomyTrait`, and gives `ParagraphsTrait` the ID key of an entity type and a bundle's fields.

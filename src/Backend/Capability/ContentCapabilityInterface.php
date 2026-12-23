@@ -67,6 +67,32 @@ interface ContentCapabilityInterface {
   public function getEntityValues(string $entity_type, int|string $id, array $fields): array;
 
   /**
+   * Compares the stored field values of an entity with expected ones.
+   *
+   * The entity is read from the storage again, so a change another process
+   * saved is seen. An expected value takes the shapes 'updateEntity()' takes,
+   * and an empty array expects an empty field. A reference matches by the
+   * label or the id of the entity it points to.
+   *
+   * @param string $entity_type
+   *   The entity type id.
+   * @param int|string $id
+   *   The entity id.
+   * @param array<string, mixed> $values
+   *   The expected values, keyed by field name.
+   *
+   * @return array<string, array{expected: string|null, stored: string|null}>
+   *   The expected and the stored value of each field that differs, as text
+   *   and keyed by field name. An empty value is NULL. Empty when every field
+   *   matches.
+   *
+   * @throws \RuntimeException
+   *   When the entity type has no fields, the entity does not exist or has no
+   *   field of a name, or a value is not one its field accepts.
+   */
+  public function compareEntityValues(string $entity_type, int|string $id, array $values): array;
+
+  /**
    * Returns the bundle of an entity.
    *
    * @param \DrevOps\BehatSteps\Backend\Entity\EntityStubInterface $stub

@@ -127,6 +127,18 @@ class ContentTraitModerationKernelTest extends StepTraitKernelTestBase {
     $this->assertSame('published', $reloaded->get('moderation_state')->value);
   }
 
+  public function testAssertModerationStateReadsTheNewestNode(): void {
+    Node::create(['type' => 'article', 'title' => 'Shared', 'moderation_state' => 'published'])->save();
+    Node::create(['type' => 'article', 'title' => 'Shared', 'moderation_state' => 'draft'])->save();
+
+    $this->context->contentAssertModerationStateEqualsWithTitle('article', 'Shared', 'draft');
+
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage('State "archived" is not defined in the workflow for "article" content type.');
+
+    $this->context->contentAssertModerationStateEqualsWithTitle('article', 'Shared', 'archived');
+  }
+
   /**
    * Creates a content moderation workflow with a draft and a published state.
    *
