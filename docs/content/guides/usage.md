@@ -162,6 +162,31 @@ To keep only the entities of 1 type, add `@behat-steps-entity-cleanup-skip:ENTIT
 
 To keep what a whole run creates, set `BEHAT_STEPS_DISABLE_CLEANUP`, as [Environment variables](configuration-reference.md#environment-variables) describes.
 
+### Entities created through the UI
+
+Automatic cleanup knows only the entities your steps register. A node that a scenario creates by submitting a form isn't registered, so it stays on the site, where it shows up in listings and a later run can find it by title. To delete those too, name the entity type in a `@behat-steps-entity-cleanup:ENTITY_TYPE_ID` tag:
+
+```gherkin
+@behat-steps-entity-cleanup:node
+Scenario: Editor creates an article
+  Given I am logged in as a user with the role "editor"
+  When I visit "/node/add/article"
+  And I fill in "Title" with "Launch"
+  And I press the button "Save"
+  Then I should see the success message "Article Launch has been created."
+```
+
+The tag works on a scenario or a feature. Repeat it to clean up several types. Before the first step, it records the type's highest ID. After the scenario, whether it passed or failed, it deletes every entity of the type with a higher ID. An entity that existed before the scenario has a lower ID, so the tag doesn't select it.
+
+Before you add the tag, check these:
+
+- **Nothing else creates entities on the site while the scenario runs.** The tag can't tell who created an entity, so on a shared site it also deletes what a colleague created in the meantime. When several Behat processes run against 1 database, 1 process deletes the entities another is still using. Give each process its own database, or leave the tag off.
+- **The entity type has integer IDs.** Content entities such as `node`, `taxonomy_term`, `media`, `user` and `webform_submission` do. A config entity such as `node_type` or `menu` has a machine name, so the tag fails the scenario at its start, as it does for a type that doesn't exist.
+- **The module that provides the type is enabled before the scenario starts.** A module that a `@module:` tag installs for the scenario might come too late for the tag to find its entity types.
+- **Deleting the entity is safe for what depends on it.** Drupal deletes some dependents along with an entity, whatever their age. Deleting a user deletes the content they own, and deleting a term deletes the child terms that have no other parent.
+
+The switches that keep registered entities apply here as well: `BEHAT_STEPS_DISABLE_CLEANUP`, `@behat-steps-skip:EntityLifecycleTrait`, and `@behat-steps-entity-cleanup-skip:ENTITY_TYPE_ID` for the same type.
+
 ### Several entities with the same title
 
 When several entities share the title, label, name or description a step names, the step acts on the newest one. If your scenario created 1 of them, that's the one it acts on, even on a site that already holds a page called "About us". If it created none, the step acts on the newest of the entities already there.

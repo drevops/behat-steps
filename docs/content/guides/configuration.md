@@ -329,7 +329,7 @@ Scenario: Editor publishes a page
 A tag on the `Feature:` line applies to every scenario in that feature. Where a scenario and its feature carry the same kind of tag, they combine as follows:
 
 - A flag tag, such as `@download`, takes no value and takes effect from either line.
-- `@behat-steps-skip:VALUE`, `@email:VALUE`, `@watchdog:VALUE`, `@disable-config-override:VALUE` and `@behat-steps-entity-cleanup-skip:VALUE` add up across both lines.
+- `@behat-steps-skip:VALUE`, `@email:VALUE`, `@watchdog:VALUE`, `@disable-config-override:VALUE`, `@behat-steps-entity-cleanup:VALUE` and `@behat-steps-entity-cleanup-skip:VALUE` add up across both lines.
 - `@module:VALUE` for the same module, `@breakpoint:VALUE` and an `@accessibility:VALUE` threshold take the scenario's value over the feature's. `@accessibility:strict` applies from either line. A `!` before a module's name uninstalls it. A scenario's `@module:!redirect` wins over its feature's `@module:redirect`, so the scenario runs with the module uninstalled.
 - `@backend:VALUE` promotes from both lines, the scenario's names ahead of the feature's, as [backend resolution](#backend-resolution) describes.
 

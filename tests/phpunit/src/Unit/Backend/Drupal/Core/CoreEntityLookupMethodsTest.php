@@ -50,6 +50,7 @@ class CoreEntityLookupMethodsTest extends UnitTestCase {
     yield 'integer' => [1, ['=', 1]];
     yield 'boolean' => [TRUE, ['=', TRUE]];
     yield 'equals pair' => [['=', 'Shared'], ['=', 'Shared']];
+    yield 'greater-than pair' => [['>', 5], ['>', 5]];
     yield 'IN pair' => [['IN', ['1', '2']], ['IN', ['1', '2']]];
     yield 'CONTAINS pair' => [['CONTAINS', 'Shar'], ['CONTAINS', 'Shar']];
     yield 'LIKE pair' => [['LIKE', 'Sha%'], ['LIKE', 'Sha%']];
@@ -81,10 +82,11 @@ class CoreEntityLookupMethodsTest extends UnitTestCase {
     yield 'bare list of values' => [['1', '2', '3'], $pair_message];
     yield 'keyed array' => [['operator' => 'IN', 'value' => ['1']], $pair_message];
     yield 'pair whose operator is not a string' => [[1, '2'], $pair_message];
-    yield 'unknown operator' => [['>', '1'], 'The condition on "title" names the operator ">", which is not one of =, IN, CONTAINS, LIKE.'];
+    yield 'unknown operator' => [['<', '1'], 'The condition on "title" names the operator "<", which is not one of =, >, IN, CONTAINS, LIKE.'];
     yield 'IN with a scalar' => [['IN', '1'], 'The "IN" condition on "title" takes a non-empty list of values.'];
     yield 'IN with an empty list' => [['IN', []], 'The "IN" condition on "title" takes a non-empty list of values.'];
     yield 'equals with a list' => [['=', ['1']], 'The "=" condition on "title" takes a single value.'];
+    yield 'greater-than with a list' => [['>', ['1']], 'The ">" condition on "title" takes a single value.'];
     yield 'CONTAINS with a list' => [['CONTAINS', ['Shar']], 'The "CONTAINS" condition on "title" takes a single value.'];
   }
 

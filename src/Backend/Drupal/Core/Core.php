@@ -76,7 +76,7 @@ class Core implements CoreInterface, AuthenticationCapabilityInterface, Creation
    *
    * @var array<int, string>
    */
-  protected const array LOOKUP_OPERATORS = ['=', 'IN', 'CONTAINS', 'LIKE'];
+  protected const array LOOKUP_OPERATORS = ['=', '>', 'IN', 'CONTAINS', 'LIKE'];
 
   /**
    * The config object recording the mail handlers the collector replaced.
@@ -2092,6 +2092,22 @@ class Core implements CoreInterface, AuthenticationCapabilityInterface, Creation
     usort($ids, strnatcmp(...));
 
     return $ids;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getHighestEntityId(string $entity_type): int {
+    $is_content = $this->loadEntityTypeDefinition($entity_type)->entityClassImplements(FieldableEntityInterface::class);
+    $id_key = $this->getEntityIdKey($entity_type);
+
+    if (!$is_content || \Drupal::service('entity_field.manager')->getBaseFieldDefinitions($entity_type)[$id_key]->getType() !== 'integer') {
+      throw new \RuntimeException(sprintf('The entity type "%s" has no integer ids.', $entity_type));
+    }
+
+    $ids = \Drupal::entityTypeManager()->getStorage($entity_type)->getQuery()->accessCheck(FALSE)->sort($id_key, 'DESC')->range(0, 1)->execute();
+
+    return (int) reset($ids);
   }
 
   /**

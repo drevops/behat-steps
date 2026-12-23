@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace DrevOps\BehatSteps\Steps\Helper\Drupal;
 
 use Behat\Behat\Hook\Scope\AfterScenarioScope;
+use Behat\Behat\Hook\Scope\BeforeScenarioScope;
 use Behat\Behat\Hook\Scope\ScenarioScope;
 use Behat\Hook\AfterScenario;
+use Behat\Hook\BeforeScenario;
 use Behat\Mink\Exception\ExpectationException;
 use Behat\Testwork\Hook\HookDispatcher;
 use DrevOps\BehatSteps\Backend\Capability\ContentCapabilityInterface;
@@ -37,11 +39,20 @@ use DrevOps\BehatSteps\Extension\Tag;
  * walks it in reverse and deletes a node before the term it references. The
  * same registry records which of several entities the scenario created last.
  *
+ * An entity that no step registers, such as one a submitted form creates, is
+ * removed only for the entity types that
+ * `@behat-steps-entity-cleanup:ENTITY_TYPE_ID` tags name.
+ *
  * @phpstan-require-extends \DrevOps\BehatSteps\WebRawContext
  */
 trait EntityLifecycleTrait {
 
   use QueryTrait;
+
+  /**
+   * The tag that names an entity type to delete every new entity of.
+   */
+  protected const string ENTITY_LIFECYCLE_CLEANUP_TAG = 'behat-steps-entity-cleanup';
 
   /**
    * The tag that names an entity type excluded from cleanup.
@@ -59,15 +70,53 @@ trait EntityLifecycleTrait {
   protected array $entityLifecycleCreatedStubs = [];
 
   /**
+   * The highest id each cleanup tag's entity type had before the scenario.
+   *
+   * @var array<string, int>
+   */
+  protected array $entityLifecycleHighestIds = [];
+
+  /**
+   * Records the highest id of each entity type a cleanup tag names.
+   *
+   * An entity type that '@behat-steps-entity-cleanup-skip:<entity_type_id>'
+   * also names is not recorded, so its entities stay.
+   *
+   * @throws \RuntimeException
+   *   When a tag names an entity type that does not exist or has no integer
+   *   ids.
+   */
+  #[BeforeScenario]
+  public function entityLifecycleBeforeScenario(BeforeScenarioScope $scope): void {
+    if ($this->skipTag(__TRAIT__, $scope) || !$this->shouldCleanup()) {
+      return;
+    }
+
+    $entity_types = array_diff(Tag::values($scope, self::ENTITY_LIFECYCLE_CLEANUP_TAG), $this->entityLifecycleSkippedCleanupTypes($scope));
+
+    foreach (array_unique($entity_types) as $entity_type) {
+      $this->entityLifecycleRecordHighestId($entity_type);
+    }
+  }
+
+  /**
    * Removes every entity created during the scenario.
    *
    * Walks 'entityLifecycleCreatedStubs' in reverse order, so a dependent
    * entity such as a node referencing a term is deleted before the entity it
-   * references.
+   * references. The entities newer than 'entityLifecycleHighestIds' are
+   * looked up after that, so none already deleted is found again.
    *
-   * '@behat-steps-skip:EntityLifecycleTrait' skips the whole pass, and
+   * The second pass runs even when the first throws, and that failure is
+   * rethrown afterwards.
+   *
+   * '@behat-steps-skip:EntityLifecycleTrait' skips both passes, and
    * '@behat-steps-entity-cleanup-skip:<entity_type_id>' skips 1 entity
    * type.
+   *
+   * @throws \RuntimeException
+   *   When both passes fail. The message names both failures, and the first
+   *   is the previous exception.
    */
   #[AfterScenario]
   public function entityLifecycleAfterScenario(AfterScenarioScope $scope): void {
@@ -75,21 +124,21 @@ trait EntityLifecycleTrait {
       return;
     }
 
-    if ($this->entityLifecycleCreatedStubs === []) {
-      return;
+    try {
+      $this->entityLifecycleCleanCreatedStubs($this->entityLifecycleSkippedCleanupTypes($scope));
     }
-
-    $skip_types = $this->entityLifecycleSkippedCleanupTypes($scope);
-
-    foreach (array_reverse($this->entityLifecycleCreatedStubs) as $stub) {
-      if (in_array($stub->getEntityType(), $skip_types, TRUE)) {
-        continue;
+    catch (\Throwable $exception) {
+      try {
+        $this->entityLifecycleCleanNewEntities();
+      }
+      catch (\Throwable $new_exception) {
+        throw new \RuntimeException(sprintf('Removing the registered entities failed: %s' . PHP_EOL . 'Removing the entities of the tagged types failed: %s', $exception->getMessage(), $new_exception->getMessage()), 0, $exception);
       }
 
-      $this->entityLifecycleDeleteStub($stub);
+      throw $exception;
     }
 
-    $this->entityLifecycleCreatedStubs = [];
+    $this->entityLifecycleCleanNewEntities();
   }
 
   /**
@@ -452,6 +501,59 @@ trait EntityLifecycleTrait {
     $backend ??= $this->backendFor(EntityDefinitionCapabilityInterface::class);
 
     $backend->parseEntityFields($stub, $ignored_properties);
+  }
+
+  /**
+   * Records the highest id an entity type has.
+   *
+   * @param string $entity_type
+   *   The entity type id a cleanup tag names.
+   *
+   * @throws \RuntimeException
+   *   When the entity type does not exist or has no integer ids.
+   */
+  protected function entityLifecycleRecordHighestId(string $entity_type): void {
+    $backend = $this->backendFor(EntityLookupCapabilityInterface::class);
+
+    try {
+      $this->entityLifecycleHighestIds[$entity_type] = $backend->getHighestEntityId($entity_type);
+    }
+    catch (\RuntimeException $exception) {
+      throw new \RuntimeException(sprintf('The tag "@%s:%s" cannot be applied: %s', self::ENTITY_LIFECYCLE_CLEANUP_TAG, $entity_type, $exception->getMessage()), 0, $exception);
+    }
+  }
+
+  /**
+   * Removes the registered entities, the last created first.
+   *
+   * @param array<int, string> $skip_types
+   *   The entity type ids whose entities stay.
+   */
+  protected function entityLifecycleCleanCreatedStubs(array $skip_types): void {
+    foreach (array_reverse($this->entityLifecycleCreatedStubs) as $stub) {
+      if (in_array($stub->getEntityType(), $skip_types, TRUE)) {
+        continue;
+      }
+
+      $this->entityLifecycleDeleteStub($stub);
+    }
+
+    $this->entityLifecycleCreatedStubs = [];
+  }
+
+  /**
+   * Removes the entities with an id above the recorded one, newest first.
+   */
+  protected function entityLifecycleCleanNewEntities(): void {
+    foreach ($this->entityLifecycleHighestIds as $entity_type => $highest_id) {
+      $id_key = $this->backendFor(EntityDefinitionCapabilityInterface::class)->getEntityIdKey($entity_type);
+
+      foreach (array_reverse($this->queryEntityStubs($entity_type, $id_key, [$id_key => ['>', $highest_id]])) as $stub) {
+        $this->entityLifecycleDeleteStub($stub);
+      }
+    }
+
+    $this->entityLifecycleHighestIds = [];
   }
 
   /**
