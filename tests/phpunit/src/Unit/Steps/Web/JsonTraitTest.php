@@ -278,7 +278,7 @@ class JsonTraitTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderSaveValue')]
   public function testSaveValue(string $path, string $expected): void {
-    $this->testObject->jsonSetContent(new PyStringNode([self::SAVED_JSON], 1));
+    $this->testObject->jsonSetContent(new PyStringNode([static::SAVED_JSON], 1));
 
     $this->testObject->jsonSaveValue($path, 'saved');
 
@@ -306,7 +306,7 @@ class JsonTraitTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderSaveValueFails')]
   public function testSaveValueFails(string $path, string $expected_message): void {
-    $this->testObject->jsonSetContent(new PyStringNode([self::SAVED_JSON], 1));
+    $this->testObject->jsonSetContent(new PyStringNode([static::SAVED_JSON], 1));
 
     $this->expectException(ExpectationException::class);
     $this->expectExceptionMessage($expected_message);
