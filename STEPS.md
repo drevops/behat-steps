@@ -2290,6 +2290,9 @@ When I switch to the root document
 >  Any other name between the `@` signs fails the step. To expect a text that
 >  reads like a placeholder, match it with a pattern: `"@pattern:/^@any@$/@"`.
 >  <br/><br/>
+>  PHP rounds an integer beyond 64 bits, so expecting one fails the step. Match
+>  it with `"@integer@"`.
+>  <br/><br/>
 >  The JSON path steps require the optional `softcreatr/jsonpath` package:
 >  `composer require --dev softcreatr/jsonpath`.
 >  <br/><br/>

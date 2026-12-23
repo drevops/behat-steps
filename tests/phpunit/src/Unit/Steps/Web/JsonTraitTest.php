@@ -83,6 +83,8 @@ class JsonTraitTest extends UnitTestCase {
         ['"$[\'odd key\']": expected 1, but got 2.', '"$[\'it\\\'s\']": expected 1, but got 2.', '"$[\'7\']": expected 1, but got 2.'],
       ],
       'key with control characters' => ['{}', '{"a\\n\\u001b[31m": 1}', ['"$[\'a\\n\\033[31m\']": expected no value, but got 1.']],
+      'key and value with DEL and C1 characters' => ['{}', '{"a\u007f\u009b": "é\u007f\u009b"}', ['"$[\'a\u007f\u009b\']": expected no value, but got "é\u007f\u009b".']],
+      'integer beyond 64 bits in the response' => ['9223372036854775807', '9223372036854775808', ['"$": expected 9223372036854775807, but got 9.223372036854776e+18.']],
       'long value cut' => ['1', '"' . str_repeat('a', 300) . '"', ['"$": expected 1, but got "' . str_repeat('a', 196) . '....']],
     ];
   }
@@ -144,6 +146,7 @@ class JsonTraitTest extends UnitTestCase {
       'string not number' => ['"@string@"', '1', FALSE],
       'integer' => ['"@integer@"', '-7', TRUE],
       'integer with zero fraction' => ['"@integer@"', '7.0', TRUE],
+      'integer beyond 64 bits' => ['"@integer@"', '9223372036854775808', TRUE],
       'integer not decimal' => ['"@integer@"', '7.5', FALSE],
       'integer not numeric string' => ['"@integer@"', '"7"', FALSE],
       'number integer' => ['"@number@"', '7', TRUE],
@@ -188,6 +191,9 @@ class JsonTraitTest extends UnitTestCase {
       'unknown placeholder' => ['{"a": [{"b": "@strng@"}]}', 'The JSON placeholder "@strng@" is unknown. Use "@any@", "@string@", "@integer@", "@number@", "@boolean@", "@array@", "@object@" or "@pattern:/regex/@".'],
       'placeholder in another case' => ['"@Any@"', 'The JSON placeholder "@Any@" is unknown.'],
       'pattern without an expression' => ['"@pattern@"', 'The JSON placeholder "@pattern@" is unknown.'],
+      'pattern with an empty expression' => ['"@pattern:@"', 'The JSON placeholder "@pattern:@" is unknown.'],
+      'type with an empty argument' => ['"@any:@"', 'The JSON placeholder "@any:@" is unknown.'],
+      'integer beyond 64 bits' => ['{"id": 9223372036854775808}', 'The expected JSON holds an integer that is too large to compare exactly. Match it with "@integer@".'],
       'type with an argument' => ['"@string:5@"', 'The JSON placeholder "@string:5@" is unknown.'],
       'invalid pattern' => ['["@pattern:abc@"]', 'The regular expression "abc" is invalid.'],
     ];

@@ -50,6 +50,9 @@ use JsonSchema\Validator;
  * Any other name between the `@` signs fails the step. To expect a text that
  * reads like a placeholder, match it with a pattern: `"@pattern:/^@any@$/@"`.
  *
+ * PHP rounds an integer beyond 64 bits, so expecting one fails the step. Match
+ * it with `"@integer@"`.
+ *
  * The JSON path steps require the optional `softcreatr/jsonpath` package:
  * `composer require --dev softcreatr/jsonpath`.
  *
@@ -824,13 +827,20 @@ trait JsonTrait {
    *   The decoded value, with JSON objects as objects.
    *
    * @throws \RuntimeException
-   *   When the content is not valid JSON or holds an invalid placeholder.
+   *   When the content is not valid JSON, or holds an invalid placeholder or
+   *   an integer beyond the range PHP represents exactly.
    */
   public function jsonDecodeExpected(string $content): mixed {
     $expected = json_decode($content);
 
     if (json_last_error() !== JSON_ERROR_NONE) {
       throw new \RuntimeException(sprintf('The expected JSON is not valid JSON: %s.', json_last_error_msg()));
+    }
+
+    // The flag keeps an integer that PHP would round to a float as a string,
+    // so the 2 results differ only when the content holds one.
+    if (json_encode($expected) !== json_encode(json_decode($content, flags: JSON_BIGINT_AS_STRING))) {
+      throw new \RuntimeException('The expected JSON holds an integer that is too large to compare exactly. Match it with "@integer@".');
     }
 
     $this->jsonCheckPlaceholders($expected);
@@ -1131,14 +1141,15 @@ trait JsonTrait {
    *   When the string has the shape of a placeholder and an unknown name.
    */
   protected function jsonParsePlaceholder(string $value): ?array {
-    if (preg_match('/\A@([a-z]+)(?::(.+))?@\z/is', $value, $matches) !== 1) {
+    if (preg_match('/\A@([a-z]+)(?::(.*))?@\z/is', $value, $matches) !== 1) {
       return NULL;
     }
 
     $type = $matches[1];
     $pattern = $matches[2] ?? '';
+    $is_known = isset($matches[2]) ? $type === 'pattern' && $pattern !== '' : in_array($type, static::JSON_PLACEHOLDER_TYPES, TRUE);
 
-    if ($pattern === '' ? !in_array($type, static::JSON_PLACEHOLDER_TYPES, TRUE) : $type !== 'pattern') {
+    if (!$is_known) {
       throw new \RuntimeException(sprintf('The JSON placeholder "%s" is unknown. Use "@%s@" or "@pattern:/regex/@".', $value, implode('@", "@', static::JSON_PLACEHOLDER_TYPES)));
     }
 
@@ -1167,7 +1178,7 @@ trait JsonTrait {
       return sprintf('%s.%s', $path, $key);
     }
 
-    return sprintf("%s['%s']", $path, addcslashes((string) $key, "\0..\37\177'\\"));
+    return sprintf("%s['%s']", $path, $this->jsonEscapeControlCharacters(addcslashes((string) $key, "\0..\37'\\")));
   }
 
   /**
@@ -1182,7 +1193,20 @@ trait JsonTrait {
   protected function jsonFormatValue(mixed $value): string {
     $json = (string) json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR);
 
-    return mb_strimwidth($json, 0, static::JSON_VALUE_WIDTH, '...');
+    return mb_strimwidth($this->jsonEscapeControlCharacters($json), 0, static::JSON_VALUE_WIDTH, '...');
+  }
+
+  /**
+   * Escape the control characters that JSON encoding leaves as they are.
+   *
+   * @param string $text
+   *   The text, with the characters below U+0020 already escaped.
+   *
+   * @return string
+   *   The text with U+007F to U+009F as JSON escape sequences.
+   */
+  protected function jsonEscapeControlCharacters(string $text): string {
+    return (string) preg_replace_callback('/[\x{7F}-\x{9F}]/u', static fn(array $matches): string => sprintf('\u%04x', mb_ord($matches[0], 'UTF-8')), $text);
   }
 
   /**
