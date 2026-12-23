@@ -4,22 +4,102 @@ declare(strict_types=1);
 
 namespace DrevOps\BehatSteps\Steps\Web;
 
+use Behat\Behat\Hook\Scope\AfterScenarioScope;
+use Behat\Hook\AfterScenario;
 use Behat\Mink\Exception\ExpectationException;
+use Behat\Mink\Exception\UnsupportedDriverActionException;
+use Behat\Step\Given;
 use Behat\Step\Then;
 use DrevOps\BehatSteps\Extension\Browser\Capability\CookieCapabilityInterface;
+use DrevOps\BehatSteps\Extension\Config\Option;
+use DrevOps\BehatSteps\Steps\Helper\Web\OriginTrait;
 
 /**
- * Verify and inspect browser cookies.
+ * Set, remove and assert browser cookies.
  *
+ * - Set or remove a cookie, such as a dismissed banner or a chosen region.
  * - Assert cookie existence and values with exact or partial matching.
- * - Read cookies through whichever browser driver provides the cookie
- *   capability.
+ * - Assert the `Secure`, `HttpOnly` and `SameSite` attributes of a cookie.
+ * - Remove every cookie a step set after the scenario.
+ *
+ * A cookie belongs to a site, so visit a page of the site before a step that
+ * sets or removes one. The site receives the cookie from the next page load.
+ *
+ * The BrowserKit, Selenium2 and Chrome browser drivers all report the 3
+ * attributes. Over HTTP, BrowserKit reports `Secure` only for a cookie that
+ * the last response set, and the step fails as unsupported for any other.
+ *
+ * Skip processing with tag: `@behat-steps-skip:CookieTrait`.
  *
  * @title Cookies
  *
  * @phpstan-require-extends \DrevOps\BehatSteps\WebRawContext
  */
 trait CookieTrait {
+
+  use OriginTrait;
+
+  /**
+   * Attributes a cookie either has or has not.
+   */
+  protected const array COOKIE_FLAGS = ['Secure', 'HttpOnly'];
+
+  /**
+   * Attributes a cookie has with a value, mapped to the values.
+   */
+  protected const array COOKIE_ATTRIBUTES = ['SameSite' => ['Strict', 'Lax', 'None']];
+
+  /**
+   * Names of the cookies the steps set, keyed by origin.
+   *
+   * @var array<string, array<int, string>>
+   */
+  protected array $cookieNames = [];
+
+  /**
+   * Remove the cookies the scenario's steps set.
+   */
+  #[AfterScenario]
+  public function cookieAfterScenario(AfterScenarioScope $scope): void {
+    $names = $this->cookieNames;
+    $this->cookieNames = [];
+
+    if ($this->skipTag(__TRAIT__, $scope)) {
+      return;
+    }
+
+    // Mink resets a WebDriver session by deleting only the cookies its last
+    // page can see, so a cookie of another site would stay.
+    $this->originCleanEach($names, fn(string $name) => $this->cookieDelete($name));
+  }
+
+  /**
+   * Set a cookie for the site of the open page.
+   *
+   * @code
+   * Given the cookie "region" has the value "vic"
+   * @endcode
+   *
+   * @actor:system
+   */
+  #[Given('the cookie :name has the value :value')]
+  public function cookieSetWithValue(string $name, string $value): void {
+    $this->cookieSet($name, $value);
+  }
+
+  /**
+   * Remove a cookie from the site of the open page.
+   *
+   * @code
+   * Given the cookie "region" does not exist
+   * @endcode
+   *
+   * @actor:system
+   */
+  #[Given('the cookie :name does not exist')]
+  public function cookieDeleteWithName(string $name): void {
+    $this->cookieDelete($name);
+  }
 
   /**
    * Assert that a cookie exists.
@@ -190,6 +270,225 @@ trait CookieTrait {
   }
 
   /**
+   * Assert that a cookie has a security flag.
+   *
+   * The flag is `Secure` or `HttpOnly`.
+   *
+   * @code
+   * Then the cookie "SESSabc" should have the flag "HttpOnly"
+   * @endcode
+   *
+   * @actor:system
+   */
+  #[Then('the cookie :name should have the flag :flag')]
+  public function cookieAssertHasFlag(string $name, string $flag): void {
+    if (!$this->cookieHasFlag($name, $flag)) {
+      throw new ExpectationException(sprintf('The cookie "%s" does not have the flag "%s", but it should.', $name, $flag), $this->getSession()->getDriver());
+    }
+  }
+
+  /**
+   * Assert that a cookie does not have a security flag.
+   *
+   * The flag is `Secure` or `HttpOnly`.
+   *
+   * @code
+   * Then the cookie "XSRF-TOKEN" should not have the flag "HttpOnly"
+   * @endcode
+   *
+   * @actor:system
+   */
+  #[Then('the cookie :name should not have the flag :flag')]
+  public function cookieAssertNotHasFlag(string $name, string $flag): void {
+    if ($this->cookieHasFlag($name, $flag)) {
+      throw new ExpectationException(sprintf('The cookie "%s" has the flag "%s", but it should not.', $name, $flag), $this->getSession()->getDriver());
+    }
+  }
+
+  /**
+   * Assert that a cookie has a security attribute with a value.
+   *
+   * The attribute is `SameSite`, and its value is `Strict`, `Lax` or `None`.
+   *
+   * @code
+   * Then the cookie "SESSabc" should have the attribute "SameSite" with the value "Lax"
+   * @endcode
+   *
+   * @actor:system
+   */
+  #[Then('the cookie :name should have the attribute :attribute with the value :value')]
+  public function cookieAssertAttributeEqualsWithName(string $name, string $attribute, string $value): void {
+    $this->cookieAssertAttributeEquals($name, $attribute, $value);
+  }
+
+  /**
+   * Set a cookie for the site of the open page, on every path.
+   *
+   * The cookie is removed after the scenario.
+   *
+   * @param string $name
+   *   The cookie name.
+   * @param string $value
+   *   The literal value, which is URL-encoded for the browser.
+   *
+   * @throws \RuntimeException
+   *   When the name is not valid or no page of a website is open.
+   */
+  public function cookieSet(string $name, string $value): void {
+    $adapter = $this->browserDriverFor(CookieCapabilityInterface::class);
+    $name = $this->cookieParseName($name);
+    $origin = $this->originGet();
+
+    // A cookie of the same name on a longer path would hide the new one.
+    $adapter->cookieDelete($name);
+    $adapter->cookieSet($name, rawurlencode($value));
+
+    $this->cookieNames[$origin][] = $name;
+  }
+
+  /**
+   * Delete every cookie with a name that the open page can see.
+   *
+   * Does nothing when there is none.
+   *
+   * @param string $name
+   *   The cookie name.
+   *
+   * @throws \RuntimeException
+   *   When the name is not valid or no page of a website is open.
+   */
+  public function cookieDelete(string $name): void {
+    $adapter = $this->browserDriverFor(CookieCapabilityInterface::class);
+    $name = $this->cookieParseName($name);
+    $this->originGet();
+
+    $adapter->cookieDelete($name);
+  }
+
+  /**
+   * Check whether a cookie has a security flag.
+   *
+   * @param string $name
+   *   The cookie name.
+   * @param string $flag
+   *   The flag: 'Secure' or 'HttpOnly'.
+   *
+   * @throws \Behat\Mink\Exception\ExpectationException
+   *   When the cookie was not set.
+   * @throws \Behat\Mink\Exception\UnsupportedDriverActionException
+   *   When the browser driver cannot tell whether the cookie has the flag.
+   */
+  public function cookieHasFlag(string $name, string $flag): bool {
+    return (bool) $this->cookieGetAttribute($name, $this->cookieParseChoice('flag', $flag, self::COOKIE_FLAGS));
+  }
+
+  /**
+   * Assert that a cookie has a security attribute with a value.
+   *
+   * @param string $name
+   *   The cookie name.
+   * @param string $attribute
+   *   The attribute: 'SameSite'.
+   * @param string $value
+   *   The expected value: 'Strict', 'Lax' or 'None'.
+   */
+  public function cookieAssertAttributeEquals(string $name, string $attribute, string $value): void {
+    $attribute = $this->cookieParseChoice('attribute', $attribute, array_keys(self::COOKIE_ATTRIBUTES));
+    $value = $this->cookieParseChoice('value', $value, self::COOKIE_ATTRIBUTES[$attribute]);
+    $actual = (string) $this->cookieGetAttribute($name, $attribute);
+
+    if ($actual === '') {
+      throw new ExpectationException(sprintf('The cookie "%s" does not have the attribute "%s", but it should have the value "%s".', $name, $attribute, $value), $this->getSession()->getDriver());
+    }
+
+    if (strcasecmp($actual, $value) !== 0) {
+      throw new ExpectationException(sprintf('The cookie "%s" has the attribute "%s" with the value "%s", but it should have the value "%s".', $name, $attribute, $actual, $value), $this->getSession()->getDriver());
+    }
+  }
+
+  /**
+   * Get a security attribute of a cookie.
+   *
+   * @param string $name
+   *   The cookie name.
+   * @param string $attribute
+   *   The attribute: 'Secure', 'HttpOnly' or 'SameSite'.
+   *
+   * @return bool|string
+   *   Whether the cookie has the flag, or the value of 'SameSite', empty when
+   *   the cookie has none.
+   *
+   * @throws \Behat\Mink\Exception\ExpectationException
+   *   When the cookie was not set.
+   * @throws \Behat\Mink\Exception\UnsupportedDriverActionException
+   *   When the browser driver cannot tell whether the cookie has it.
+   */
+  protected function cookieGetAttribute(string $name, string $attribute): bool|string {
+    $adapter = $this->browserDriverFor(CookieCapabilityInterface::class);
+    $driver = $this->getSession()->getDriver();
+    $attributes = $this->originFind() === NULL ? NULL : $adapter->cookieFindAttributes($name);
+
+    if ($attributes === NULL) {
+      throw new ExpectationException(sprintf('The cookie "%s" was not set.', $name), $driver);
+    }
+
+    $value = $attributes[$attribute] ?? NULL;
+
+    if ($value === NULL) {
+      // The exception formats its message, so a percent sign is escaped.
+      throw new UnsupportedDriverActionException(sprintf('The attribute "%s" of the cookie "%s" cannot be read through %%s.', $attribute, str_replace('%', '%%', $name)), $driver);
+    }
+
+    return $value;
+  }
+
+  /**
+   * Parse a cookie name.
+   *
+   * @param string $name
+   *   The name.
+   *
+   * @return string
+   *   The name.
+   *
+   * @throws \RuntimeException
+   *   When a cookie cannot have the name.
+   */
+  protected function cookieParseName(string $name): string {
+    if (preg_match('/^[^\x00-\x20\x7F=;,]+$/D', $name) !== 1) {
+      throw new \RuntimeException(sprintf('The name must be a cookie name without spaces, "=", ";" or ",", but "%s" was given.', $name));
+    }
+
+    return $name;
+  }
+
+  /**
+   * Parse a step argument that is 1 of a few words, in any case.
+   *
+   * @param string $argument
+   *   The name of the argument, for the failure message.
+   * @param string $value
+   *   The value given.
+   * @param array<int, string> $choices
+   *   The words the argument accepts.
+   *
+   * @return string
+   *   The matching word.
+   *
+   * @throws \RuntimeException
+   *   When the value is none of them.
+   */
+  protected function cookieParseChoice(string $argument, string $value, array $choices): string {
+    foreach ($choices as $choice) {
+      if (strcasecmp($choice, $value) === 0) {
+        return $choice;
+      }
+    }
+
+    throw new \RuntimeException(sprintf('The %s must be "%s", but "%s" was given.', $argument, implode('" or "', $choices), $value));
+  }
+
+  /**
    * Assert that a cookie exists.
    */
   public function cookieAssertExists(string $name, ?string $value = NULL, bool $is_partial_name = FALSE, bool $is_partial_value = FALSE): void {
@@ -285,6 +584,18 @@ trait CookieTrait {
     }
 
     return $cookies;
+  }
+
+  /**
+   * Declares the options this trait reads.
+   *
+   * @return array<int, \DrevOps\BehatSteps\Extension\Config\Option>
+   *   The options this trait declares.
+   */
+  protected function cookieConfigSchema(): array {
+    return [
+      new Option('enabled', default: TRUE, description: 'If `TRUE`, removes the cookies a scenario set after it ends. If `FALSE`, only the reset of the browser session between scenarios removes cookies.'),
+    ];
   }
 
 }

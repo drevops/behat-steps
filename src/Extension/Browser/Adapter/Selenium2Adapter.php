@@ -74,6 +74,45 @@ class Selenium2Adapter extends BrowserAdapterBase implements ClockCapabilityInte
 
   /**
    * {@inheritdoc}
+   */
+  public function cookieSet(string $name, string $value): void {
+    /** @var \Behat\Mink\Driver\Selenium2Driver $driver */
+    $driver = $this->driver;
+    $driver->getWebDriverSession()->setCookie(['name' => $name, 'value' => $value, 'path' => '/', 'secure' => FALSE]);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function cookieDelete(string $name): void {
+    /** @var \Behat\Mink\Driver\Selenium2Driver $driver */
+    $driver = $this->driver;
+    // The name becomes a segment of the endpoint's URL.
+    $driver->getWebDriverSession()->deleteCookie(rawurlencode($name));
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function cookieFindAttributes(string $name): ?array {
+    /** @var \Behat\Mink\Driver\Selenium2Driver $driver */
+    $driver = $this->driver;
+
+    foreach ($driver->getWebDriverSession()->getAllCookies() as $cookie) {
+      if ($cookie['name'] === $name) {
+        return [
+          'Secure' => isset($cookie['secure']) ? (bool) $cookie['secure'] : NULL,
+          'HttpOnly' => isset($cookie['httpOnly']) ? (bool) $cookie['httpOnly'] : NULL,
+          'SameSite' => isset($cookie['sameSite']) ? (string) $cookie['sameSite'] : NULL,
+        ];
+      }
+    }
+
+    return NULL;
+  }
+
+  /**
+   * {@inheritdoc}
    *
    * Selenium dispatches synthetic events through the bundled Syn library,
    * which the browser driver loads through methods it does not expose

@@ -65,6 +65,35 @@ class Selenium2AdapterTest extends UnitTestCase {
     (new Selenium2Adapter($this->createSeleniumDriver($session)))->clockSetTimezone('Australia/Melbourne');
   }
 
+  public function testCookieWritesGoThroughTheCookieEndpoint(): void {
+    $session = new RecordingWebDriverSession(['value' => NULL]);
+    $adapter = new Selenium2Adapter($this->createSeleniumDriver($session));
+
+    $adapter->cookieSet('region', 'a%20b');
+    $adapter->cookieDelete('a#b');
+
+    $this->assertSame([
+      ['POST', '/cookie', ['cookie' => ['name' => 'region', 'value' => 'a%20b', 'path' => '/', 'secure' => FALSE]]],
+      ['DELETE', '/cookie/a%23b', NULL],
+    ], $session->requests);
+  }
+
+  public function testCookieFindAttributes(): void {
+    $session = new RecordingWebDriverSession([
+      'value' => [
+        ['name' => 'bare'],
+        ['name' => 'plain', 'secure' => FALSE, 'httpOnly' => FALSE, 'sameSite' => ''],
+        ['name' => 'guarded', 'secure' => TRUE, 'httpOnly' => TRUE, 'sameSite' => 'Strict'],
+      ],
+    ]);
+    $adapter = new Selenium2Adapter($this->createSeleniumDriver($session));
+
+    $this->assertSame(['Secure' => NULL, 'HttpOnly' => NULL, 'SameSite' => NULL], $adapter->cookieFindAttributes('bare'), 'An attribute the browser leaves out is unknown.');
+    $this->assertSame(['Secure' => FALSE, 'HttpOnly' => FALSE, 'SameSite' => ''], $adapter->cookieFindAttributes('plain'));
+    $this->assertSame(['Secure' => TRUE, 'HttpOnly' => TRUE, 'SameSite' => 'Strict'], $adapter->cookieFindAttributes('guarded'));
+    $this->assertNull($adapter->cookieFindAttributes('missing'));
+  }
+
   /**
    * Create a Selenium2 browser driver over a WebDriver session.
    *

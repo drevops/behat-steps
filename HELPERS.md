@@ -10,7 +10,7 @@ When no step says what a scenario needs, an AI coding agent can write a step of 
 | [BasicAuthTrait](#basicauthtrait) | 1 | Keep HTTP basic authentication applied across session resets. |
 | [BrowserTimeTrait](#browsertimetrait) | 2 | Set the time and the timezone a page's JavaScript reads in the browser. |
 | [CommandTrait](#commandtrait) | 2 | Run local shell commands and assert on their result. |
-| [CookieTrait](#cookietrait) | 4 | Verify and inspect browser cookies. |
+| [CookieTrait](#cookietrait) | 8 | Set, remove and assert browser cookies. |
 | [CsvTrait](#csvtrait) | 9 | Assert the columns, rows and values of CSV files. |
 | [DateTrait](#datetrait) | 3 | Convert relative date expressions into timestamps or formatted dates. |
 | [DiagnosticsTrait](#diagnosticstrait) | 12 | Append on-failure diagnostics to the failure message of any failed step. |
@@ -31,6 +31,7 @@ When no step says what a scenario needs, an AI coding agent can write a step of 
 | [RegionTrait](#regiontrait) | 4 | Interact with and assert against named page regions. |
 | [ResponsiveTrait](#responsivetrait) | 7 | Test responsive layouts with viewport control. |
 | [RestTrait](#resttrait) | 9 | Test REST APIs with lightweight steps. |
+| [StorageTrait](#storagetrait) | 6 | Set, remove and assert the browser's local and session storage items. |
 | [TableTrait](#tabletrait) | 10 | Interact with HTML table elements and assert their content. |
 | [WaitTrait](#waittrait) | 8 | Wait for time to pass, AJAX to finish or the page to change. |
 | [XmlTrait](#xmltrait) | 9 | Assert XML responses with element and attribute checks. |
@@ -38,6 +39,7 @@ When no step says what a scenario needs, an AI coding agent can write a step of 
 | [FixtureDirectoryTrait](#fixturedirectorytrait) | 5 | Resolves fixture files in the directory Mink's `files_path` parameter names. |
 | [HeadingTrait](#headingtrait) | 1 | Finds a heading by its text within the page or an element of it. |
 | [JsonPathTrait](#jsonpathtrait) | 4 | Looks up values in decoded JSON with JSONPath expressions. |
+| [OriginTrait](#origintrait) | 2 | Reads the origin of the open page and returns to an origin at teardown. |
 | [PageFetchTrait](#pagefetchtrait) | 1 | Requests pages as the scenario's visitor and reads how they respond. |
 | [PageTrait](#pagetrait) | 3 | Reads the path and the visible elements of the page in the browser. |
 | [RequestHeadersTrait](#requestheaderstrait) | 1 | Holds the request headers shared by the traits that issue HTTP requests. |
@@ -424,7 +426,16 @@ The maximum time, in seconds, a command may run before it is terminated
 
 [Source](src/Steps/Web/CookieTrait.php), [Steps](STEPS.md#cookietrait)
 
-> Verify and inspect browser cookies.
+> Set, remove and assert browser cookies.
+
+<details>
+  <summary><code>public function cookieAssertAttributeEquals(string $name, string $attribute, string $value): void</code></summary>
+
+<br/>
+Assert that a cookie has a security attribute with a value
+<br/><br/>
+
+</details>
 
 <details>
   <summary><code>public function cookieAssertExists(string $name, ?string $value = NULL, bool $is_partial_name = FALSE, bool $is_partial_value = FALSE): void</code></summary>
@@ -445,6 +456,15 @@ Assert that a cookie does not exist
 </details>
 
 <details>
+  <summary><code>public function cookieDelete(string $name): void</code></summary>
+
+<br/>
+Delete every cookie with a name that the open page can see
+<br/><br/>
+
+</details>
+
+<details>
   <summary><code>public function cookieFindByName(string $name, bool $is_partial = FALSE): ?array</code></summary>
 
 <br/>
@@ -458,6 +478,24 @@ Find a cookie by exact or partial name
 
 <br/>
 Get all cookies
+<br/><br/>
+
+</details>
+
+<details>
+  <summary><code>public function cookieHasFlag(string $name, string $flag): bool</code></summary>
+
+<br/>
+Check whether a cookie has a security flag
+<br/><br/>
+
+</details>
+
+<details>
+  <summary><code>public function cookieSet(string $name, string $value): void</code></summary>
+
+<br/>
+Set a cookie for the site of the open page, on every path
 <br/><br/>
 
 </details>
@@ -1847,6 +1885,66 @@ Send a REST request with multipart fields
 
 </details>
 
+## StorageTrait
+
+[Source](src/Steps/Web/StorageTrait.php), [Steps](STEPS.md#storagetrait)
+
+> Set, remove and assert the browser's local and session storage items.
+
+<details>
+  <summary><code>public function storageAssertExists(string $area, string $name): void</code></summary>
+
+<br/>
+Assert that a storage item exists
+<br/><br/>
+
+</details>
+
+<details>
+  <summary><code>public function storageAssertNotExists(string $area, string $name): void</code></summary>
+
+<br/>
+Assert that a storage item does not exist
+<br/><br/>
+
+</details>
+
+<details>
+  <summary><code>public function storageAssertValueEquals(string $area, string $name, string $value): void</code></summary>
+
+<br/>
+Assert that a storage item has a value
+<br/><br/>
+
+</details>
+
+<details>
+  <summary><code>public function storageDelete(string $area, string $name): void</code></summary>
+
+<br/>
+Delete a storage item from the site of the open page
+<br/><br/>
+
+</details>
+
+<details>
+  <summary><code>public function storageFindValue(string $area, string $name): ?string</code></summary>
+
+<br/>
+Find the value of a storage item
+<br/><br/>
+
+</details>
+
+<details>
+  <summary><code>public function storageSet(string $area, string $name, string $value): void</code></summary>
+
+<br/>
+Set a storage item for the site of the open page
+<br/><br/>
+
+</details>
+
 ## TableTrait
 
 [Source](src/Steps/Web/TableTrait.php), [Steps](STEPS.md#tabletrait)
@@ -2276,6 +2374,30 @@ Get the value a JSONPath expression matches in decoded JSON
 
 <br/>
 Run a JSONPath expression against decoded JSON
+<br/><br/>
+
+</details>
+
+## OriginTrait
+
+[Source](src/Steps/Helper/Web/OriginTrait.php)
+
+> Reads the origin of the open page and returns to an origin at teardown.
+
+<details>
+  <summary><code>public function originFind(): ?string</code></summary>
+
+<br/>
+Find the origin of the open page
+<br/><br/>
+
+</details>
+
+<details>
+  <summary><code>public function originGet(): string</code></summary>
+
+<br/>
+Get the origin of the open page
 <br/><br/>
 
 </details>

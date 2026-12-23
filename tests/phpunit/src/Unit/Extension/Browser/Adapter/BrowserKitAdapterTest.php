@@ -9,10 +9,12 @@ use Behat\Mink\Driver\DriverInterface;
 use DrevOps\BehatSteps\Extension\Browser\Adapter\BrowserKitAdapter;
 use DrevOps\BehatSteps\Tests\UnitTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use Symfony\Component\BrowserKit\AbstractBrowser;
 use Symfony\Component\BrowserKit\Cookie;
 use Symfony\Component\BrowserKit\CookieJar;
+use Symfony\Component\BrowserKit\Response;
 
 /**
  * Tests the capabilities of a BrowserKit-based browser driver.
@@ -51,6 +53,73 @@ class BrowserKitAdapterTest extends UnitTestCase {
     (new BrowserKitAdapter($driver))->requestHeaderSet('Accept', 'application/json');
   }
 
+  public function testCookieSetReachesOnlyTheHostOfTheOpenPage(): void {
+    $jar = new CookieJar();
+
+    (new BrowserKitAdapter($this->createBrowserKitDriver($jar, 'http://example.com:8080/page/edit')))->cookieSet('region', 'a%20b');
+
+    $this->assertSame(['region' => 'a%20b'], $jar->allValues('http://example.com/other', TRUE));
+    $this->assertSame([], $jar->allValues('http://other.example.org/'));
+    $this->assertFalse($jar->all()[0]->isHttpOnly(), 'The page can read the cookie.');
+  }
+
+  public function testCookieDeleteRemovesOnlyTheCookiesTheOpenPageSees(): void {
+    $jar = new CookieJar();
+    $jar->set(new Cookie('region', 'root', NULL, '/', 'example.com'));
+    $jar->set(new Cookie('region', 'page', NULL, '/page', 'example.com'));
+    $jar->set(new Cookie('region', 'admin', NULL, '/admin', 'example.com'));
+    $jar->set(new Cookie('region', 'elsewhere', NULL, '/', 'other.example.org'));
+    $jar->set(new Cookie('theme', 'dark', NULL, '/', 'example.com'));
+
+    (new BrowserKitAdapter($this->createBrowserKitDriver($jar, 'http://example.com/page/edit')))->cookieDelete('region');
+
+    $values = array_map(static fn(Cookie $cookie): string => $cookie->getValue(), $jar->all());
+    sort($values);
+
+    $this->assertSame(['admin', 'dark', 'elsewhere'], $values);
+  }
+
+  /**
+   * Tests the security attributes read for a cookie.
+   *
+   * @param string $url
+   *   The URL of the open page.
+   * @param array<int, string> $headers
+   *   The 'Set-Cookie' headers of the last response.
+   * @param array<string, bool|string|null>|null $expected
+   *   The expected attributes.
+   */
+  #[DataProvider('dataProviderCookieFindAttributes')]
+  public function testCookieFindAttributes(string $url, array $headers, ?array $expected): void {
+    $jar = new CookieJar();
+    $jar->updateFromSetCookie(['id=1; Path=/; HttpOnly; SameSite=Lax; Secure'], $url);
+
+    $this->assertSame($expected, (new BrowserKitAdapter($this->createBrowserKitDriver($jar, $url, $headers)))->cookieFindAttributes('id'));
+  }
+
+  public static function dataProviderCookieFindAttributes(): \Iterator {
+    $attributes = ['HttpOnly' => TRUE, 'SameSite' => 'Lax'];
+
+    yield 'jar over HTTPS' => ['https://example.com/', [], ['Secure' => TRUE] + $attributes];
+    yield 'response over HTTP' => ['http://example.com/', ['id=1; Path=/; Secure'], ['Secure' => TRUE] + $attributes];
+    yield 'response over HTTP in lowercase' => ['http://example.com/', ['id=1;secure'], ['Secure' => TRUE] + $attributes];
+    yield 'response over HTTP without the flag' => ['http://example.com/', ['id=secure; Path=/'], ['Secure' => FALSE] + $attributes];
+    yield 'last header wins' => ['http://example.com/', ['id=1; Secure', 'id=1'], ['Secure' => FALSE] + $attributes];
+    yield 'response setting another cookie' => ['http://example.com/', ['id2=1; Secure'], ['Secure' => NULL] + $attributes];
+    yield 'response setting no cookie' => ['http://example.com/', [], ['Secure' => NULL] + $attributes];
+  }
+
+  public function testCookieFindAttributesReadsTheMostSpecificCookie(): void {
+    $jar = new CookieJar();
+    $jar->set(new Cookie('id', 'root', NULL, '/', 'example.com', FALSE, FALSE));
+    $jar->set(new Cookie('id', 'page', NULL, '/page', 'example.com', FALSE, TRUE, FALSE, 'Strict'));
+
+    $adapter = new BrowserKitAdapter($this->createBrowserKitDriver($jar, 'https://example.com/page'));
+
+    $this->assertSame(['Secure' => FALSE, 'HttpOnly' => TRUE, 'SameSite' => 'Strict'], $adapter->cookieFindAttributes('id'));
+    $this->assertNull($adapter->cookieFindAttributes('missing'));
+  }
+
   /**
    * Create a BrowserKit driver over a cookie jar, at a URL.
    *
@@ -58,13 +127,16 @@ class BrowserKitAdapterTest extends UnitTestCase {
    *   The cookie jar the driver's client holds.
    * @param string $url
    *   The URL the driver reports as current.
+   * @param array<int, string> $headers
+   *   The 'Set-Cookie' headers of the last response.
    *
    * @return \Behat\Mink\Driver\BrowserKitDriver<object, object>&\PHPUnit\Framework\MockObject\MockObject
    *   The driver.
    */
-  protected function createBrowserKitDriver(CookieJar $jar, string $url): BrowserKitDriver&MockObject {
+  protected function createBrowserKitDriver(CookieJar $jar, string $url, array $headers = []): BrowserKitDriver&MockObject {
     $client = $this->createStub(AbstractBrowser::class);
     $client->method('getCookieJar')->willReturn($jar);
+    $client->method('getInternalResponse')->willReturn(new Response('', 200, ['Set-Cookie' => $headers]));
 
     $driver = $this->createMock(BrowserKitDriver::class);
     $driver->method('getClient')->willReturn($client);

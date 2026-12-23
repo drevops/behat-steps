@@ -29,6 +29,20 @@ class AnyDriverAdapter extends BrowserAdapterBase implements ClockCapabilityInte
   public static array $cookies = [];
 
   /**
+   * Security attributes this adapter reports, or NULL for no such cookie.
+   *
+   * @var array{Secure: bool|null, HttpOnly: bool|null, SameSite: string|null}|null
+   */
+  public ?array $cookieAttributes = NULL;
+
+  /**
+   * Cookie writes this adapter received, as method, name and value.
+   *
+   * @var array<int, array<int, string>>
+   */
+  public array $cookieCalls = [];
+
+  /**
    * Clock calls this adapter received, as method and argument pairs.
    *
    * @var array<int, array{0: string, 1: int|string|null}>
@@ -82,6 +96,27 @@ class AnyDriverAdapter extends BrowserAdapterBase implements ClockCapabilityInte
    */
   public function cookieGetAll(): array {
     return static::$cookies;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function cookieSet(string $name, string $value): void {
+    $this->cookieCalls[] = ['cookieSet', $name, $value];
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function cookieDelete(string $name): void {
+    $this->cookieCalls[] = ['cookieDelete', $name];
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function cookieFindAttributes(string $name): ?array {
+    return $this->cookieAttributes;
   }
 
   /**

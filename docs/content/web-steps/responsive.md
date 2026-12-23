@@ -1,7 +1,7 @@
 ---
 title: "Responsive layouts - Web steps"
 sidebar_label: "Responsive layouts"
-sidebar_position: 27
+sidebar_position: 28
 description: "Test responsive layouts with viewport control."
 custom_edit_url: null
 ---

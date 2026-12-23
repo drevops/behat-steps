@@ -25,6 +25,7 @@ use DrevOps\BehatSteps\Steps\Web\AccessibilityTrait;
 use DrevOps\BehatSteps\Steps\Web\BasicAuthTrait;
 use DrevOps\BehatSteps\Steps\Web\BrowserTimeTrait;
 use DrevOps\BehatSteps\Steps\Web\CommandTrait;
+use DrevOps\BehatSteps\Steps\Web\CookieTrait;
 use DrevOps\BehatSteps\Steps\Web\DateTrait;
 use DrevOps\BehatSteps\Steps\Web\DiagnosticsTrait;
 use DrevOps\BehatSteps\Steps\Web\ElementTrait;
@@ -37,6 +38,7 @@ use DrevOps\BehatSteps\Steps\Web\ModalTrait;
 use DrevOps\BehatSteps\Steps\Web\PageHealthTrait;
 use DrevOps\BehatSteps\Steps\Web\RandomTrait;
 use DrevOps\BehatSteps\Steps\Web\RestTrait;
+use DrevOps\BehatSteps\Steps\Web\StorageTrait;
 use DrevOps\BehatSteps\Steps\Web\TableTrait;
 use DrevOps\BehatSteps\Steps\Web\WaitTrait;
 use PHPUnit\Framework\Attributes\CoversTrait;
@@ -66,6 +68,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 #[CoversTrait(BasicAuthTrait::class)]
 #[CoversTrait(BrowserTimeTrait::class)]
 #[CoversTrait(CommandTrait::class)]
+#[CoversTrait(CookieTrait::class)]
 #[CoversTrait(DateTrait::class)]
 #[CoversTrait(DiagnosticsTrait::class)]
 #[CoversTrait(ElementTrait::class)]
@@ -78,6 +81,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 #[CoversTrait(PageHealthTrait::class)]
 #[CoversTrait(RandomTrait::class)]
 #[CoversTrait(RestTrait::class)]
+#[CoversTrait(StorageTrait::class)]
 #[CoversTrait(TableTrait::class)]
 #[CoversTrait(WaitTrait::class)]
 class OptionDeclarationsTest extends UnitTestCase {
