@@ -499,8 +499,8 @@ trait MetatagTrait {
    * Get the title of the page.
    *
    * @return string
-   *   The text of the `<title>` element, with each run of whitespace collapsed
-   *   to 1 space.
+   *   The text of the `<title>` element, with each run of whitespace and
+   *   control characters replaced with 1 space.
    *
    * @throws \Behat\Mink\Exception\ElementNotFoundException
    *   When the page has no title element.
@@ -516,7 +516,8 @@ trait MetatagTrait {
     // the markup.
     $title = html_entity_decode($element->getHtml(), ENT_QUOTES | ENT_HTML5, 'UTF-8');
 
-    return $this->stringNormalizeWhitespace(str_replace("\u{00A0}", ' ', $title));
+    // Failure messages quote the title, so no control character stays in it.
+    return trim((string) preg_replace('/[\p{Cc}\s]+/u', ' ', mb_scrub($title, 'UTF-8')));
   }
 
   /**

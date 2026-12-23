@@ -1152,9 +1152,8 @@ trait ElementTrait {
     $offset = 0;
     $previous = NULL;
 
-    foreach ($texts as $text) {
-      $text = $this->stringNormalizeWhitespace($text);
-      $position = strpos($content, $text, $offset);
+    foreach (array_map($this->stringNormalizeWhitespace(...), $texts) as $text) {
+      $position = strpos($content, (string) $text, $offset);
 
       if ($position === FALSE) {
         $message = $previous !== NULL && str_contains($content, $text) ? sprintf('The text "%s" was not found after the text "%s".', $text, $previous) : sprintf('The text "%s" was not found.', $text);

@@ -80,7 +80,7 @@ trait HeadingTrait {
     // The first role applies when the attribute lists several.
     $role = (string) strtok($role, " \t\r\n\f");
 
-    if ($role !== 'heading' && !($is_native && $role === '')) {
+    if ($role !== 'heading' && (!$is_native || $role !== '')) {
       return NULL;
     }
 

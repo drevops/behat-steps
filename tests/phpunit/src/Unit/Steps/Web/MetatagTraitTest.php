@@ -244,6 +244,8 @@ class MetatagTraitTest extends UnitTestCase {
     yield 'whitespace' => ["\n  Contact\t us \n", 'Contact us'];
     yield 'a non-breaking space entity' => ['Contact&nbsp;us', 'Contact us'];
     yield 'a non-breaking space' => ["Contact\u{00A0}us", 'Contact us'];
+    yield 'control characters' => ["Contact\e[31m us\x07", 'Contact [31m us'];
+    yield 'an invalid byte' => ["Contact\xFF us", 'Contact? us'];
     yield 'an empty title' => ['', ''];
   }
 
