@@ -235,7 +235,7 @@ display:
           exposed: false
           draggable_views_reference: 'draggableviews_demo:draggableviews_demo_order'
           draggable_views_null_order: after
-          draggable_views_pass_arguments: 0
+          draggable_views_pass_arguments: false
         created:
           id: created
           table: node_field_data

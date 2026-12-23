@@ -4,7 +4,9 @@ status: true
 dependencies: {  }
 id: test_entity_type
 label: 'Test entity type'
+description: null
 uid: true
 created: true
 changed: true
 title: true
+standalone_url: null

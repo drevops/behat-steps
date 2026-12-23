@@ -5,9 +5,9 @@ views_node:
   - content_test
   - search
 views_term: {  }
+list_term: true
 views_user:
   - user_admin_people
-list_term: true
 pattern_node:
   - '[MYTEST%'
 pattern_term: {  }

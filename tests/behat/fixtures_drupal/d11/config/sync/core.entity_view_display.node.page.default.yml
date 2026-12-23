@@ -51,5 +51,9 @@ content:
     weight: 101
     region: content
 hidden:
+  field_date_only: true
+  field_daterange: true
+  field_daterange_date_only: true
+  field_datetime: true
   field_test_tags: true
   search_api_excerpt: true
