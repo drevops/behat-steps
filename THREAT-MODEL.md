@@ -37,7 +37,7 @@ GitHub Actions tests every pull request and publishes the documentation site. Pa
 
 ## Surfaces
 ### S1 Response parsing and reports
-- paths: `src/Steps/Web/XmlTrait.php`, `src/Steps/Web/JsonTrait.php`, `src/Steps/Web/MetatagTrait.php`, `src/Steps/Web/AccessibilityTrait.php`, `src/Steps/Web/DiagnosticsTrait.php`, `src/Steps/Web/WaitTrait.php`, `src/Steps/Web/PageHealthTrait.php`, `src/Steps/Helper/Web/PageTrait.php`, `src/Steps/Helper/Web/RestResponseTrait.php`, `src/Steps/Helper/Web/RobotsTrait.php`, `src/Steps/Helper/Web/SitemapTrait.php`
+- paths: `src/Steps/Web/XmlTrait.php`, `src/Steps/Web/JsonTrait.php`, `src/Steps/Web/MetatagTrait.php`, `src/Steps/Web/AccessibilityTrait.php`, `src/Steps/Web/DiagnosticsTrait.php`, `src/Steps/Web/WaitTrait.php`, `src/Steps/Web/PageHealthTrait.php`, `src/Steps/Web/AccessTrait.php`, `src/Steps/Helper/Web/PageFetchTrait.php`, `src/Steps/Helper/Web/PageTrait.php`, `src/Steps/Helper/Web/RestResponseTrait.php`, `src/Steps/Helper/Web/RobotsTrait.php`, `src/Steps/Helper/Web/SitemapTrait.php`
 - reached by: P1
 - input: response bodies, page markup, accessibility findings, the YAML file of accepted violations that P3 names in `accessibility.baseline_file`, XML sitemaps, `robots.txt` rules, redirect locations and image sources, and the page text, URL, element visibility and pending AJAX URLs a wait reads. A wait only compares those values or names them in a failure message. A failed REST status or empty body assertion quotes up to 200 characters of the body, without control characters.
 - invariants:
@@ -58,7 +58,7 @@ GitHub Actions tests every pull request and publishes the documentation site. Pa
 ### S3 Commands and the Drupal backends
 - paths: `src/Steps/Web/CommandTrait.php`, `src/Backend/**`, `src/Steps/Drupal/**`, `src/Steps/Helper/Drupal/EntityLifecycleTrait.php`, `src/Steps/Helper/Drupal/QueryTrait.php`
 - reached by: P1, P3
-- input: the command of a step, the arguments of a Drush command, the log entries the site stored, the recipients, subject, body, headers and attachment names of the email it sent, and the field values it stored with the labels, account names and file URIs of the entities they reference, which the field assertions only compare or name in a failure message
+- input: the command of a step, the arguments of a Drush command, the log entries the site stored, the recipients, subject, body, headers and attachment names of the email it sent, and the field values it stored with the labels, account names and file URIs of the entities they reference, which the field assertions only compare or name in a failure message, and the user, role, permission and entity names of an access check, which only reads
 - invariants:
   - I5 A Drush command runs from an argument list without a shell, so an argument can't add a command. Enforced: `src/Backend/Drupal/DrushBackend.php` `runProcess`.
   - I6 The variables of a log entry are unserialized with `allowed_classes` set to `FALSE`. Enforced: `src/Backend/Drupal/Core/Core.php`, the `unserialize()` call.
@@ -68,7 +68,7 @@ GitHub Actions tests every pull request and publishes the documentation site. Pa
   - Drupal's entity, configuration and state APIs. `TestmodeTrait` switches the site's test mode, which on Testmode 3 also applies the config overrides that the site owner declares in `settings.php`. A `@behat-steps-entity-cleanup:` tag that P3 writes makes the teardown delete every entity of the named type with an ID above the highest one before the scenario, including one that another user or a parallel run created on the site (A3) in the meantime.
 
 ### S4 HTTP clients and authentication
-- paths: `src/Extension/Http/**`, `src/Extension/Auth/**`, `src/Steps/Web/BasicAuthTrait.php`, `src/Steps/Web/RestTrait.php`, `src/Steps/Web/PageHealthTrait.php`, `src/Steps/Helper/Web/SitemapTrait.php`
+- paths: `src/Extension/Http/**`, `src/Extension/Auth/**`, `src/Steps/Web/BasicAuthTrait.php`, `src/Steps/Web/RestTrait.php`, `src/Steps/Web/PageHealthTrait.php`, `src/Steps/Web/AccessTrait.php`, `src/Steps/Helper/Web/PageFetchTrait.php`, `src/Steps/Helper/Web/SitemapTrait.php`
 - reached by: P1
 - input: redirects and links the site returns
 - invariants:

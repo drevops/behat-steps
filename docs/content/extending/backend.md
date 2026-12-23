@@ -283,7 +283,7 @@ Everything else a backend does sits on a capability interface named `<Name>Capab
 
 | Namespace | Provided by | Capabilities |
 | --- | --- | --- |
-| `DrevOps\BehatSteps\Backend\Capability` | Any backend | 11: `Authentication`, `Cache`, `Content`, `CreationAlias`, `Cron`, `EntityLookup`, `Language`, `Mail`, `RequestEnvironment`, `Role` and `User` |
+| `DrevOps\BehatSteps\Backend\Capability` | Any backend | 12: `Access`, `Authentication`, `Cache`, `Content`, `CreationAlias`, `Cron`, `EntityLookup`, `Language`, `Mail`, `RequestEnvironment`, `Role` and `User` |
 | `DrevOps\BehatSteps\Backend\Drupal\Capability` | A backend with a Drupal site behind it | 24: `Batch`, `Block`, `Config`, `ConfigEntity`, `Core`, `Draggableviews`, `Drush`, `EntityDefinition`, `FieldHandler`, `File`, `Log`, `MenuLink`, `Module`, `Node`, `PathAlias`, `Queue`, `QueueItem`, `Redirect`, `SearchApi`, `SearchIndex`, `State`, `Term`, `UserActivity` and `Workflow` |
 
 No step resolves `CoreCapabilityInterface`, which returns the in-process backend's Core.

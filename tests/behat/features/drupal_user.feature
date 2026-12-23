@@ -704,3 +704,110 @@ Feature: Check that UserTrait works
     When I log in through the one-time login link for the user "authenticated_user"
     Then the url should match "/user/\d+/edit"
     And I should see "You have used a one-time login link."
+
+  Scenario: Assert "Then the user :name should have the :operation access to the :content_type content with the title :title" and its negation
+    Given the role "Access Editor" has the permissions "access content, edit own article content, use editorial transition create_new_draft"
+    And the following users exist:
+      | name          | roles         |
+      | access_editor | Access Editor |
+    And the following "article" content exists:
+      | title                | moderation_state | author        |
+      | [TEST] Access own    | published        | access_editor |
+      | [TEST] Access others | published        | admin         |
+    Then the user "access_editor" should have the "view" access to the "article" content with the title "[TEST] Access others"
+    And the user "access_editor" should have the "update" access to the "article" content with the title "[TEST] Access own"
+    And the user "access_editor" should not have the "update" access to the "article" content with the title "[TEST] Access others"
+    And the user "access_editor" should not have the "delete" access to the "article" content with the title "[TEST] Access others"
+
+  Scenario: Assert "Then the user :name should have the :operation access to the :entity_type entity with the label :label" and its negation
+    Given the following users exist:
+      | name          | roles          |
+      | access_editor | content_editor |
+    And the following "tags" terms exist:
+      | name               |
+      | [TEST] Access term |
+    Then the user "access_editor" should have the "update" access to the "taxonomy_term" entity with the label "[TEST] Access term"
+    And the user "access_editor" should not have the "delete" access to the "taxonomy_term" entity with the label "[TEST] Access term"
+
+  # Only the in-process backend reads access, so it answers although the
+  # scenario lists Drush first.
+  @backend:drush
+  Scenario: Assert the access and permission steps in a scenario that prefers Drush
+    Given the following users exist:
+      | name          | mail                      | roles          |
+      | access_editor | access_editor@example.com | content_editor |
+    Then the user "access_editor" should have the "update" access to the "user" entity with the label "access_editor"
+    And the role "content_editor" should have the permission "create article content"
+
+  @test-trait:Drupal\UserTrait,Drupal\ContentTrait
+  Scenario Outline: Assert that an access step fails naming the user, the operation and the entity
+    Given some behat configuration
+    And scenario steps:
+      """
+      Given the role "Access Editor" has the permissions "access content, edit own article content, use editorial transition create_new_draft"
+      And the following users exist:
+        | name          | roles         |
+        | access_editor | Access Editor |
+      And the following "article" content exists:
+        | title                | moderation_state | author        |
+        | [TEST] Access own    | published        | access_editor |
+        | [TEST] Access others | published        | admin         |
+      Then the user "access_editor" <step>
+      """
+    When I run "behat --no-colors"
+    Then it should fail with an error:
+      """
+      The user "access_editor" <message>
+      """
+    Examples:
+      | step                                                                                                           | message                                                                                                                        |
+      | should have the "update" access to the "article" content with the title "[TEST] Access others"                 | does not have the "update" access to the "article" content with the title "[TEST] Access others", but they should.             |
+      | should not have the "update" access to the "article" content with the title "[TEST] Access own"                | has the "update" access to the "article" content with the title "[TEST] Access own", but they should not.                      |
+      | should have the "update" access to the "node" entity with the label "[TEST] Access others"                     | does not have the "update" access to the "node" entity with the label "[TEST] Access others", but they should.                 |
+      | should not have the "update" access to the "node" entity with the label "[TEST] Access own"                    | has the "update" access to the "node" entity with the label "[TEST] Access own", but they should not.                          |
+
+  @test-trait:Drupal\UserTrait
+  Scenario Outline: Assert that an access or a permission step fails on a name that does not exist
+    Given some behat configuration
+    And scenario steps:
+      """
+      Then <step>
+      """
+    When I run "behat --no-colors"
+    Then it should fail with an exception:
+      """
+      <message>
+      """
+    Examples:
+      | step                                                                                                             | message                                                                         |
+      | the user "authenticated_user" should not have the "edit" access to the "article" content with the title "Any"    | The operation must be 1 of "view", "update", "delete", but "edit" was given.    |
+      | the user "non_existing" should have the "view" access to the "article" content with the title "Any"              | The user "non_existing" does not exist.                                         |
+      | the user "authenticated_user" should not have the "view" access to the "article" content with the title "Absent" | The "article" "node" entity with the label "Absent" does not exist.             |
+      | the user "authenticated_user" should not have the "view" access to the "node" entity with the label "Absent"     | The "node" entity with the label "Absent" does not exist.                       |
+      | the role "non_existing" should not have the permission "access content"                                          | No role "non_existing" exists.                                                  |
+      | the role "content_editor" should not have the permission "fly to the moon"                                       | The permission "fly to the moon" does not exist.                                |
+
+  Scenario: Assert "Then the role :role should have the permission :permission" and "Then the role :role should not have the permission :permission"
+    Given the role "Access Manager" has the permissions "access content, create article content"
+    Then the role "Access Manager" should have the permission "create article content"
+    And the role "Access Manager" should not have the permission "administer users"
+    And the role "content_editor" should have the permission "create page content"
+    And the role "administrator" should have the permission "administer users"
+    And the role "anonymous" should not have the permission "administer users"
+
+  @test-trait:Drupal\UserTrait
+  Scenario Outline: Assert that a permission step fails naming the role and the permission
+    Given some behat configuration
+    And scenario steps:
+      """
+      Then the role "content_editor" <step>
+      """
+    When I run "behat --no-colors"
+    Then it should fail with an error:
+      """
+      The role "content_editor" <message>
+      """
+    Examples:
+      | step                                                     | message                                                               |
+      | should have the permission "administer users"            | does not have the permission "administer users", but it should.       |
+      | should not have the permission "create article content"  | has the permission "create article content", but it should not.       |

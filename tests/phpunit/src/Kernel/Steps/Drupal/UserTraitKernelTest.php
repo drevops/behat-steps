@@ -109,6 +109,43 @@ class UserTraitKernelTest extends StepTraitKernelTestBase {
   }
 
   /**
+   * Tests that the access and permission assertions pass on the stored access.
+   *
+   * A failing assertion reports through the Mink session, which a kernel
+   * test has none of, so the failures are covered by the Behat scenarios.
+   */
+  public function testAccessAssertionsPassOnTheStoredAccess(): void {
+    Role::create(['id' => 'editor', 'label' => 'Editor', 'permissions' => ['access user profiles']])->save();
+    // The first account passes every access check.
+    $this->createUser('root', 1);
+    $this->createUser('jane', 1, ['editor']);
+    $this->createUser('john', 1);
+
+    $this->context->userAssertEntityAccessAllowedWithLabel('jane', 'view', 'user', 'john');
+    $this->context->userAssertEntityAccessNotAllowedWithLabel('john', 'view', 'user', 'jane');
+    $this->context->userAssertRoleHasPermission('Editor', 'access user profiles');
+    $this->context->userAssertRoleNotHasPermission('editor', 'administer users');
+
+    $this->addToAssertionCount(4);
+  }
+
+  public function testHasEntityAccessRejectsUnknownOperation(): void {
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage('The operation must be 1 of "view", "update", "delete", but "edit" was given.');
+
+    $this->context->userHasEntityAccess('jane', 'edit', 'user', 'jane');
+  }
+
+  public function testHasEntityAccessFailsForMissingEntity(): void {
+    $this->createUser('jane', 1);
+
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage('The "user" entity with the label "missing" does not exist.');
+
+    $this->context->userHasEntityAccess('jane', 'view', 'user', 'missing');
+  }
+
+  /**
    * Tests that the blocked assertions pass on the status of the account.
    *
    * A failing assertion reports through the Mink session, which a kernel

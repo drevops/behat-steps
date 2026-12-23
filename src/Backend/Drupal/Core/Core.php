@@ -649,6 +649,41 @@ class Core implements CoreInterface, AuthenticationCapabilityInterface, Creation
   /**
    * {@inheritdoc}
    */
+  public function roleHasPermission(string $role, string $permission): bool {
+    $this->cacheClearStatic();
+
+    $loaded = Role::load($this->getRoleId($role));
+    $permissions = [$permission];
+    $this->convertPermissions($permissions);
+
+    if (!isset($this->getAllPermissions()[$permissions[0]])) {
+      throw new \RuntimeException(sprintf('The permission "%s" does not exist.', $permission));
+    }
+
+    return $loaded instanceof Role && $loaded->hasPermission($permissions[0]);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function userHasEntityAccess(EntityStubInterface $user, EntityStubInterface $entity, string $operation): bool {
+    $this->cacheClearStatic();
+
+    $account = $this->loadUser($user);
+    $id = $this->resolveStubId($entity);
+    // A saved stub holds the entity as this process saved it.
+    $loaded = \Drupal::entityTypeManager()->getStorage($entity->getEntityType())->load($id);
+
+    if (!$loaded instanceof EntityInterface) {
+      throw new \RuntimeException(sprintf('No entity of type "%s" with the id "%s" exists.', $entity->getEntityType(), $id));
+    }
+
+    return $loaded->access($operation, $account);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
   public function processBatch(): void {
     $batch =& batch_get();
 
@@ -740,6 +775,26 @@ class Core implements CoreInterface, AuthenticationCapabilityInterface, Creation
    * {@inheritdoc}
    */
   public function addUserRole(EntityStubInterface $stub, string $role): void {
+    $rid = $this->getRoleId($role);
+
+    $account = $this->loadUser($stub);
+    $account->addRole($rid);
+    $account->save();
+  }
+
+  /**
+   * Gets the machine name of a role from its machine name or label.
+   *
+   * @param string $role
+   *   The role machine name or label.
+   *
+   * @return string
+   *   The role machine name.
+   *
+   * @throws \RuntimeException
+   *   When no role has the machine name or the label.
+   */
+  protected function getRoleId(string $role): string {
     $query = \Drupal::entityQuery('user_role');
     $conditions = $query->orConditionGroup()
       ->condition('id', $role)
@@ -750,9 +805,7 @@ class Core implements CoreInterface, AuthenticationCapabilityInterface, Creation
       throw new \RuntimeException(sprintf('No role "%s" exists.', $role));
     }
 
-    $account = $this->loadUser($stub);
-    $account->addRole(reset($rids));
-    $account->save();
+    return (string) reset($rids);
   }
 
   /**
@@ -1372,6 +1425,8 @@ class Core implements CoreInterface, AuthenticationCapabilityInterface, Creation
     // several of core's in the 'memory' bin, so both are cleared.
     drupal_static_reset();
     \Drupal::cache('memory')->deleteAll();
+    // The permissions calculated for each account sit in a bin of their own.
+    \Drupal::cache('access_policy_memory')->deleteAll();
     // A config object or an entity loaded in this process stays as loaded
     // until its own cache is reset. Until then, a change made by another
     // process is invisible.

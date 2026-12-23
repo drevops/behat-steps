@@ -23,7 +23,7 @@
         <mxCell id="listener" value="&lt;b&gt;BackendListener&lt;/b&gt;&lt;br&gt;at scenario start: @backend: tags first, then the backends list in behat.php" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;strokeWidth=1.5;fontFamily=Helvetica;fontSize=13;fontColor=#263238;spacing=8;fillColor=#F3E5F5;strokeColor=#6A1B9A;" vertex="1" parent="1">
           <mxGeometry x="40" y="500" width="300" height="90" as="geometry" />
         </mxCell>
-        <mxCell id="cand-1" value="&lt;b&gt;1st in the order: drupal&lt;/b&gt;&lt;br&gt;DrupalBackend, 34 of the 35 capabilities" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;strokeWidth=1.5;fontFamily=Helvetica;fontSize=13;fontColor=#263238;spacing=8;fillColor=#E8F5E9;strokeColor=#2E7D32;" vertex="1" parent="1">
+        <mxCell id="cand-1" value="&lt;b&gt;1st in the order: drupal&lt;/b&gt;&lt;br&gt;DrupalBackend, 35 of the 36 capabilities" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;strokeWidth=1.5;fontFamily=Helvetica;fontSize=13;fontColor=#263238;spacing=8;fillColor=#E8F5E9;strokeColor=#2E7D32;" vertex="1" parent="1">
           <mxGeometry x="460" y="320" width="300" height="90" as="geometry" />
         </mxCell>
         <mxCell id="cand-2" value="&lt;b&gt;2nd: drush&lt;/b&gt;&lt;br&gt;DrushBackend, 14 capabilities" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;strokeWidth=1.5;fontFamily=Helvetica;fontSize=13;fontColor=#263238;spacing=8;fillColor=#E8F5E9;strokeColor=#2E7D32;" vertex="1" parent="1">

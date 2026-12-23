@@ -1,7 +1,7 @@
 ---
 title: "Waits - Web steps"
 sidebar_label: "Waits"
-sidebar_position: 30
+sidebar_position: 31
 description: "Wait for time to pass, AJAX to finish or the page to change."
 custom_edit_url: null
 ---

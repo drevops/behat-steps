@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace DrevOps\BehatSteps\Backend\Drupal\Core;
 
+use DrevOps\BehatSteps\Backend\Capability\AccessCapabilityInterface;
 use DrevOps\BehatSteps\Backend\Capability\CacheCapabilityInterface;
 use DrevOps\BehatSteps\Backend\Capability\ContentCapabilityInterface;
 use DrevOps\BehatSteps\Backend\Capability\CronCapabilityInterface;
@@ -51,6 +52,7 @@ use DrevOps\BehatSteps\Backend\Random\RandomGeneratorInterface;
  * determines whether it can log a user in.
  */
 interface CoreInterface extends
+  AccessCapabilityInterface,
   BatchCapabilityInterface,
   BlockCapabilityInterface,
   CacheCapabilityInterface,
