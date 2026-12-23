@@ -19,9 +19,11 @@ custom_edit_url: null
 >  A cookie belongs to a site, so visit a page of the site before a step that
 >  sets or removes one. The site receives the cookie from the next page load.
 >  <br/><br/>
->  The BrowserKit, Selenium2 and Chrome browser drivers all report the 3
->  attributes. Over HTTP, BrowserKit reports `Secure` only for a cookie that
->  the last response set, and the step fails as unsupported for any other.
+>  The Chrome browser driver reports all 3 attributes. Over HTTP, BrowserKit
+>  reports `Secure` only for a cookie that the last response set. Selenium2
+>  reports `SameSite` only when it is `Strict`, because a browser returns its
+>  default for a cookie without the attribute. A step that needs an attribute
+>  the driver cannot report fails as unsupported.
 >  <br/><br/>
 >  Skip processing with tag: `@behat-steps-skip:CookieTrait`.
 

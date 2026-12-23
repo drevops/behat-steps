@@ -82,14 +82,14 @@ class Selenium2AdapterTest extends UnitTestCase {
     $session = new RecordingWebDriverSession([
       'value' => [
         ['name' => 'bare'],
-        ['name' => 'plain', 'secure' => FALSE, 'httpOnly' => FALSE, 'sameSite' => ''],
+        ['name' => 'plain', 'secure' => FALSE, 'httpOnly' => FALSE, 'sameSite' => 'Lax'],
         ['name' => 'guarded', 'secure' => TRUE, 'httpOnly' => TRUE, 'sameSite' => 'Strict'],
       ],
     ]);
     $adapter = new Selenium2Adapter($this->createSeleniumDriver($session));
 
     $this->assertSame(['Secure' => NULL, 'HttpOnly' => NULL, 'SameSite' => NULL], $adapter->cookieFindAttributes('bare'), 'An attribute the browser leaves out is unknown.');
-    $this->assertSame(['Secure' => FALSE, 'HttpOnly' => FALSE, 'SameSite' => ''], $adapter->cookieFindAttributes('plain'));
+    $this->assertSame(['Secure' => FALSE, 'HttpOnly' => FALSE, 'SameSite' => NULL], $adapter->cookieFindAttributes('plain'), 'A reported "Lax" can be the default of the browser.');
     $this->assertSame(['Secure' => TRUE, 'HttpOnly' => TRUE, 'SameSite' => 'Strict'], $adapter->cookieFindAttributes('guarded'));
     $this->assertNull($adapter->cookieFindAttributes('missing'));
   }

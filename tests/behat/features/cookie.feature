@@ -657,17 +657,3 @@ Feature: Check that CookieTrait works
       """
       The cookie "plain" does not have the attribute "SameSite", but it should have the value "Lax".
       """
-
-  @test-trait:CookieTrait
-  Scenario: Assert that "the cookie :name should have the attribute :attribute with the value :value" fails for a cookie without the attribute with real browser
-    Given some behat configuration
-    And scenario steps tagged with "@javascript @phpserver":
-      """
-      When I visit "http://cli:8888/cookies.php"
-      Then the cookie "plain" should have the attribute "SameSite" with the value "Strict"
-      """
-    When I run "behat --no-colors"
-    Then it should fail with an error:
-      """
-      The cookie "plain" does not have the attribute "SameSite", but it should have the value "Strict".
-      """

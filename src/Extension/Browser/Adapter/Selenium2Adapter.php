@@ -103,7 +103,9 @@ class Selenium2Adapter extends BrowserAdapterBase implements ClockCapabilityInte
         return [
           'Secure' => isset($cookie['secure']) ? (bool) $cookie['secure'] : NULL,
           'HttpOnly' => isset($cookie['httpOnly']) ? (bool) $cookie['httpOnly'] : NULL,
-          'SameSite' => isset($cookie['sameSite']) ? (string) $cookie['sameSite'] : NULL,
+          // A browser reports its default, such as 'Lax', for a cookie without
+          // the attribute, so only 'Strict' is certain.
+          'SameSite' => ($cookie['sameSite'] ?? NULL) === 'Strict' ? 'Strict' : NULL,
         ];
       }
     }

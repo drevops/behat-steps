@@ -52,9 +52,14 @@ The [Cookies](../web-steps/cookie.md) steps also assert the security attributes 
 | --- | --- | --- | --- |
 | `Secure` | Yes over HTTPS, limited over HTTP | Yes | Yes |
 | `HttpOnly` | Yes | Yes | Yes |
-| `SameSite` | Yes | Yes | Yes |
+| `SameSite` | Yes | `Strict` only | Yes |
 
-Over HTTP, BrowserKit reports `Secure` only for a cookie that the last response set. For any other cookie, the step fails with an `UnsupportedDriverActionException`.
+2 of these are limited:
+
+- Over HTTP, BrowserKit reports `Secure` only for a cookie that the last response set.
+- Selenium2 reports `SameSite` only when it's `Strict`. For a cookie without the attribute, the browser returns its default, such as `Lax`.
+
+When the browser driver can't report an attribute, the step fails with an `UnsupportedDriverActionException`. Assert `Lax` and `None` under BrowserKit or Chrome.
 
 A few hooks and steps carry on when the browser lacks a capability, skipping or replacing the part that needs it:
 
