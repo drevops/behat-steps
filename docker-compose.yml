@@ -90,6 +90,7 @@ services:
   chrome_headless:
     image: chromedp/headless-shell:161.0.8198.0@sha256:c63c2657b82b26c70d617ba2fa164a40e4105b63addf67a4e01d99ed845cea55
     shm_size: '1gb'
+    <<: *default-volumes
     expose:
       - "9222"
     depends_on:

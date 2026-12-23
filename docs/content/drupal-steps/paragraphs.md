@@ -1,7 +1,7 @@
 ---
 title: "Paragraphs - Drupal steps"
 sidebar_label: "Paragraphs"
-sidebar_position: 19
+sidebar_position: 20
 description: "Manage Drupal paragraphs entities with structured field data."
 custom_edit_url: null
 ---

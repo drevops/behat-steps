@@ -259,6 +259,11 @@ Feature: Check that FieldTrait works
     When I visit the "page" content edit page with the title "[TEST] Page title"
     When I fill in the WYSIWYG field "Body" with "[TEST] body"
     And I fill in the WYSIWYG field "Description" with "[TEST] description"
+    Then the WYSIWYG field "Body" should contain "[TEST] body"
+    And the WYSIWYG field "Body" should not contain "[TEST] description"
+    When I append " and [TEST] <strong>more</strong> body" to the WYSIWYG field "Body"
+    Then the WYSIWYG field "Body" should contain "[TEST] body and [TEST] more body"
+    And the WYSIWYG field "Body" should contain "<strong>more</strong>"
     And I press "Save"
     Then I should see "[TEST] body"
     And I should see "[TEST] description"
@@ -272,9 +277,14 @@ Feature: Check that FieldTrait works
     When I visit the "page" content edit page with the title "[TEST-JS-Driver] Page title"
     When I fill in the WYSIWYG field "Body" with "[TEST-JS-Driver] body"
     And I fill in the WYSIWYG field "Description" with "[TEST-JS-Driver] description"
+    And I append "<p>[TEST-JS-Driver] <strong>more</strong> body</p>" to the WYSIWYG field "Body"
+    Then the WYSIWYG field "Body" should contain "<p>[TEST-JS-Driver] body</p>"
+    And the WYSIWYG field "Body" should contain "[TEST-JS-Driver] body [TEST-JS-Driver] more body"
+    And the WYSIWYG field "Body" should not contain "[TEST-JS-Driver] description"
     And I press "Save"
     Then I should see "[TEST-JS-Driver] body"
     And I should see "[TEST-JS-Driver] description"
+    And I should see "[TEST-JS-Driver] more body"
 
   Scenario: Assert that a select has/has not an option
     Given I am logged in as a user with the role "administrator"
@@ -884,15 +894,25 @@ Feature: Check that FieldTrait works
   @javascript @phpserver
   Scenario: Fill in WYSIWYG field with CKEditor 5
     When I visit "http://cli:8888/wysiwyg_ckeditor5.html"
-    And I fill in the WYSIWYG field "Body" with "Updated CKEditor 5 body content"
+    Then the WYSIWYG field "Body" should contain "Initial content"
+    When I fill in the WYSIWYG field "Body" with "Updated CKEditor 5 body content"
     And I fill in the WYSIWYG field "Description" with "Updated CKEditor 5 description"
+    Then the WYSIWYG field "Body" should contain "Updated CKEditor 5 body content"
+    And the WYSIWYG field "Body" should not contain "Initial content"
+    When I append "<p>Appended &amp; read</p>" to the WYSIWYG field "Body"
+    Then the WYSIWYG field "Body" should contain "Updated CKEditor 5 body content Appended & read"
 
   # The non-commercial version of CKEditor 4 throws an error about being insecure.
   @javascript @js-errors @phpserver
   Scenario: Fill in WYSIWYG field with CKEditor 4
     When I visit "http://cli:8888/wysiwyg_ckeditor4.html"
-    And I fill in the WYSIWYG field "Body" with "Updated CKEditor 4 body content"
+    Then the WYSIWYG field "Body" should contain "Initial CKEditor 4 content"
+    When I fill in the WYSIWYG field "Body" with "Updated CKEditor 4 body content"
     And I fill in the WYSIWYG field "Description" with "Updated CKEditor 4 description"
+    Then the WYSIWYG field "Body" should contain "Updated CKEditor 4 body content"
+    And the WYSIWYG field "Body" should not contain "Initial CKEditor 4 content"
+    When I append "<p>Appended &amp; read</p>" to the WYSIWYG field "Body"
+    Then the WYSIWYG field "Body" should contain "Updated CKEditor 4 body content Appended & read"
 
   @test-trait:FieldTrait
   Scenario: Assert negative WYSIWYG field not found
@@ -921,6 +941,31 @@ Feature: Check that FieldTrait works
       """
       WYSIWYG field must have an ID attribute.
       """
+
+  @test-trait:FieldTrait
+  Scenario Outline: Assert that the WYSIWYG steps fail with an error
+    Given a configuration with the step options:
+      """
+      'field' => ['wysiwyg_timeout' => 1],
+      """
+    And some behat configuration
+    And scenario steps tagged with "@javascript @phpserver":
+      """
+      When I visit "http://cli:8888/<page>"
+      <step>
+      """
+    When I run "behat --no-colors"
+    Then it should fail with an error:
+      """
+      <message>
+      """
+    Examples:
+      | page                   | step                                                                 | message                                                                              |
+      | wysiwyg_ckeditor5.html | Then the WYSIWYG field "Summary" should contain "Initial"            | Form field with id\|name\|label\|value\|placeholder "Summary" not found.             |
+      | wysiwyg_ckeditor5.html | When I append "more" to the WYSIWYG field "Summary"                  | Form field with id\|name\|label\|value\|placeholder "Summary" not found.             |
+      | wysiwyg_ckeditor5.html | Then the WYSIWYG field "Body" should contain "Missing"               | The WYSIWYG field "Body" does not contain "Missing", but it should.                  |
+      | wysiwyg_ckeditor5.html | Then the WYSIWYG field "Body" should not contain "Initial"           | The WYSIWYG field "Body" contains "Initial", but it should not.                      |
+      | autocomplete.html      | Then the WYSIWYG field "Plain" should contain "text"                 | The editor of the WYSIWYG field with the ID "plain" did not load within 1 second.    |
 
   @select @phpserver
   Scenario: Unselect option from multi-select field

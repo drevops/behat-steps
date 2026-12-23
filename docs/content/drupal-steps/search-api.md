@@ -1,7 +1,7 @@
 ---
 title: "Search API - Drupal steps"
 sidebar_label: "Search API"
-sidebar_position: 22
+sidebar_position: 23
 description: "Run Drupal Search API indexing and cron hooks."
 custom_edit_url: null
 ---

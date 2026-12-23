@@ -61,6 +61,32 @@ if (!$main_coverage instanceof CodeCoverage) {
   exit(0);
 }
 
+/**
+ * Load the coverage object from a subprocess coverage file.
+ *
+ * PHP keeps every string literal of an included file in memory until the
+ * script ends, and each file holds its whole coverage as 1 literal. The literal
+ * is therefore read as text. A file in another format is included.
+ *
+ * @param string $file
+ *   Path to a file written by the PHP report of php-code-coverage.
+ *
+ * @return mixed
+ *   The unserialized value.
+ */
+function load_subprocess_coverage(string $file): mixed {
+  $marker = 'END_OF_COVERAGE_SERIALIZATION';
+  $parts = explode($marker, (string) file_get_contents($file));
+
+  if (count($parts) !== 3) {
+    return include $file;
+  }
+
+  // The quote and the line break that end the opening marker's line, and the
+  // line break before the closing marker, are not part of the value.
+  return unserialize(trim($parts[1], "'\r\n"));
+}
+
 $subprocess_files = [];
 
 if (is_dir(SOURCE_SUBPROCESS_COVERAGE_DIR)) {
@@ -76,7 +102,7 @@ echo 'Merging ' . count($subprocess_files) . ' subprocess coverage files...' . P
 
 foreach ($subprocess_files as $file) {
   try {
-    $subprocess_coverage = include $file;
+    $subprocess_coverage = load_subprocess_coverage($file);
 
     if ($subprocess_coverage instanceof CodeCoverage) {
       $main_coverage->merge($subprocess_coverage);

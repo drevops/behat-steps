@@ -1,7 +1,7 @@
 ---
 title: "Testmode - Drupal steps"
 sidebar_label: "Testmode"
-sidebar_position: 26
+sidebar_position: 27
 description: "Configure Drupal Testmode module for controlled testing scenarios."
 custom_edit_url: null
 ---

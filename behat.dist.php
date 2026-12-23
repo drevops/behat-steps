@@ -114,6 +114,9 @@ $profile = (new Profile('default', ['autoload' => ['%paths.base%/tests/behat/boo
       'storage' => ['enabled' => TRUE],
       'watchdog' => ['enabled' => TRUE, 'fail_on_errors' => TRUE],
       'wait' => ['ajax_timeout' => 5, 'timeout' => 5],
+      'autocomplete' => ['timeout' => 5],
+      'field' => ['wysiwyg_timeout' => 5],
+      'media_library' => ['timeout' => 10],
       'page_health' => ['image_timeout' => 10],
       'message' => [
         'selectors' => [

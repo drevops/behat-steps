@@ -15,6 +15,7 @@ use DrevOps\BehatSteps\Steps\Drupal\ConfigTrait;
 use DrevOps\BehatSteps\Steps\Drupal\EmailTrait;
 use DrevOps\BehatSteps\Steps\Drupal\EntityTrait;
 use DrevOps\BehatSteps\Steps\Drupal\FileTrait;
+use DrevOps\BehatSteps\Steps\Drupal\MediaLibraryTrait;
 use DrevOps\BehatSteps\Steps\Drupal\ModuleTrait;
 use DrevOps\BehatSteps\Steps\Drupal\QueueTrait;
 use DrevOps\BehatSteps\Steps\Drupal\StateTrait;
@@ -22,6 +23,7 @@ use DrevOps\BehatSteps\Steps\Drupal\TestmodeTrait;
 use DrevOps\BehatSteps\Steps\Drupal\TimeTrait;
 use DrevOps\BehatSteps\Steps\Drupal\WatchdogTrait;
 use DrevOps\BehatSteps\Steps\Web\AccessibilityTrait;
+use DrevOps\BehatSteps\Steps\Web\AutocompleteTrait;
 use DrevOps\BehatSteps\Steps\Web\BasicAuthTrait;
 use DrevOps\BehatSteps\Steps\Web\BrowserTimeTrait;
 use DrevOps\BehatSteps\Steps\Web\CommandTrait;
@@ -58,6 +60,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 #[CoversTrait(EmailTrait::class)]
 #[CoversTrait(EntityTrait::class)]
 #[CoversTrait(FileTrait::class)]
+#[CoversTrait(MediaLibraryTrait::class)]
 #[CoversTrait(ModuleTrait::class)]
 #[CoversTrait(QueueTrait::class)]
 #[CoversTrait(StateTrait::class)]
@@ -65,6 +68,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 #[CoversTrait(TimeTrait::class)]
 #[CoversTrait(WatchdogTrait::class)]
 #[CoversTrait(AccessibilityTrait::class)]
+#[CoversTrait(AutocompleteTrait::class)]
 #[CoversTrait(BasicAuthTrait::class)]
 #[CoversTrait(BrowserTimeTrait::class)]
 #[CoversTrait(CommandTrait::class)]

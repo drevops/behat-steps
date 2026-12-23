@@ -7,6 +7,7 @@ dependencies:
     - field.field.node.article.comment
     - field.field.node.article.field_file
     - field.field.node.article.field_image
+    - field.field.node.article.field_media
     - field.field.node.article.field_tags
     - image.style.thumbnail
     - node.type.article
@@ -16,6 +17,7 @@ dependencies:
     - content_moderation
     - file
     - image
+    - media_library
     - path
     - text
 _core:
@@ -61,6 +63,13 @@ content:
     settings:
       progress_indicator: throbber
       preview_image_style: thumbnail
+    third_party_settings: {  }
+  field_media:
+    type: media_library_widget
+    weight: 13
+    region: content
+    settings:
+      media_types: {  }
     third_party_settings: {  }
   field_tags:
     type: entity_reference_autocomplete_tags

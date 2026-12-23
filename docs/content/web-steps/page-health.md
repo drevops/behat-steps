@@ -1,7 +1,7 @@
 ---
 title: "Page health - Web steps"
 sidebar_label: "Page health"
-sidebar_position: 22
+sidebar_position: 23
 description: "Check a site for broken pages, redirects, crawler rules and images."
 custom_edit_url: null
 ---

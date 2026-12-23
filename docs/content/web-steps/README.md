@@ -37,6 +37,7 @@ You can find a step in 3 ways:
 | Name | Trait | Description |
 | --- | --- | --- |
 | [Accessibility](accessibility.md) | `AccessibilityTrait` | Assess accessibility of rendered pages. |
+| [Autocomplete fields](autocomplete.md) | `AutocompleteTrait` | Type in autocomplete fields and pick from their suggestions. |
 | [Basic authentication](basic-auth.md) | `BasicAuthTrait` | Keep HTTP basic authentication applied across session resets. |
 | [Browser storage](storage.md) | `StorageTrait` | Set, remove and assert the browser's local and session storage items. |
 | [Browser time](browser-time.md) | `BrowserTimeTrait` | Set the time and the timezone a page's JavaScript reads in the browser. |

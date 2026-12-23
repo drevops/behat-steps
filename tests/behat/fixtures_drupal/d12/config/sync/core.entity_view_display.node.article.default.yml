@@ -8,6 +8,7 @@ dependencies:
     - field.field.node.article.comment
     - field.field.node.article.field_file
     - field.field.node.article.field_image
+    - field.field.node.article.field_media
     - field.field.node.article.field_tags
     - image.style.wide
     - node.type.article
@@ -63,6 +64,14 @@ content:
         attribute: lazy
     third_party_settings: {}
     weight: 1
+    region: content
+  field_media:
+    type: entity_reference_label
+    label: above
+    settings:
+      link: true
+    third_party_settings: {}
+    weight: 7
     region: content
   field_tags:
     type: entity_reference_label

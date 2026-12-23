@@ -1,7 +1,7 @@
 ---
 title: "Taxonomy - Drupal steps"
 sidebar_label: "Taxonomy"
-sidebar_position: 25
+sidebar_position: 26
 description: "Manage Drupal taxonomy terms with vocabulary organization."
 custom_edit_url: null
 ---

@@ -1,7 +1,7 @@
 ---
 title: "Cookies - Web steps"
 sidebar_label: "Cookies"
-sidebar_position: 5
+sidebar_position: 6
 description: "Set, remove and assert browser cookies."
 custom_edit_url: null
 ---

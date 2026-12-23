@@ -1,7 +1,7 @@
 ---
 title: "State API - Drupal steps"
 sidebar_label: "State API"
-sidebar_position: 23
+sidebar_position: 24
 description: "Manage and assert Drupal State API values with automatic revert."
 custom_edit_url: null
 ---

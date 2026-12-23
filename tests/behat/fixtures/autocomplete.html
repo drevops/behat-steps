@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Autocomplete Test Page</title>
+</head>
+<body>
+    <h1>Autocomplete Test Page</h1>
+
+    <p>
+        <label for="city">City</label>
+        <input type="text" id="city" name="city" role="combobox" aria-controls="city-list" aria-expanded="false" autocomplete="off">
+    </p>
+    <ul id="city-list" role="listbox" hidden></ul>
+
+    <p>
+        <label for="country">Country</label>
+        <input type="text" id="country" name="country" role="combobox" aria-owns="country-list" aria-expanded="false" autocomplete="off">
+    </p>
+    <div id="country-list" role="listbox" hidden></div>
+
+    <p>
+        <label for="plain">Plain</label>
+        <input type="text" id="plain" name="plain">
+    </p>
+
+    <script>
+        function attach(field, list, tag, values) {
+            var timer = null;
+
+            function close() {
+                clearTimeout(timer);
+                list.hidden = true;
+            }
+
+            field.addEventListener('blur', close);
+            list.addEventListener('mousedown', function (event) {
+                event.preventDefault();
+            });
+            field.addEventListener('input', function () {
+                clearTimeout(timer);
+                timer = setTimeout(function () {
+                    list.replaceChildren();
+                    values.filter(function (value) {
+                        return value.toLowerCase().indexOf(field.value.toLowerCase()) !== -1;
+                    }).forEach(function (value) {
+                        var option = document.createElement(tag);
+                        option.setAttribute('role', 'option');
+                        option.textContent = value;
+                        option.addEventListener('click', function () {
+                            field.value = value;
+                            close();
+                        });
+                        list.appendChild(option);
+                    });
+                    list.hidden = false;
+                }, 500);
+            });
+        }
+
+        attach(document.getElementById('city'), document.getElementById('city-list'), 'li', ['Melbourne', 'Melbourne   East', 'Sydney']);
+        attach(document.getElementById('country'), document.getElementById('country-list'), 'div', ['Australia', 'Austria']);
+    </script>
+</body>
+</html>

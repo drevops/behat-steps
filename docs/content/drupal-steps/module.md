@@ -1,7 +1,7 @@
 ---
 title: "Modules - Drupal steps"
 sidebar_label: "Modules"
-sidebar_position: 18
+sidebar_position: 19
 description: "Enable and disable Drupal modules with automatic state restoration."
 custom_edit_url: null
 ---
