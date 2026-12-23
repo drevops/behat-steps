@@ -1,0 +1,125 @@
+<?php
+
+declare(strict_types=1);
+
+namespace DrevOps\BehatSteps\Tests\Unit\Extension\Registry;
+
+use DrevOps\BehatSteps\Extension\Registry\SavedValueRegistry;
+use DrevOps\BehatSteps\Tests\UnitTestCase;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
+
+/**
+ * Tests the registry holding the values the running scenario saved.
+ */
+#[CoversClass(SavedValueRegistry::class)]
+class SavedValueRegistryTest extends UnitTestCase {
+
+  /**
+   * Tests which tokens a string has replaced.
+   *
+   * @param string $text
+   *   The text holding the tokens.
+   * @param string $expected
+   *   The expected result.
+   */
+  #[DataProvider('dataProviderSubstitute')]
+  public function testSubstitute(string $text, string $expected): void {
+    $registry = new SavedValueRegistry();
+    $registry->set('order_id', '42');
+    $registry->set('Order title', 'Blue $1 \0 shoes');
+    $registry->set('0', 'zero');
+    $registry->set('empty', '');
+    $registry->set('nested', '{{ order_id }} [?title] [relative:-1 day]');
+
+    $this->assertSame($expected, $registry->substitute($text));
+  }
+
+  public static function dataProviderSubstitute(): \Iterator {
+    yield 'token alone' => ['{{ order_id }}', '42'];
+    yield 'token without padding' => ['{{order_id}}', '42'];
+    yield 'token within text' => ['/orders/{{ order_id }}/edit', '/orders/42/edit'];
+    yield '2 tokens' => ['{{ order_id }}-{{ order_id }}', '42-42'];
+    yield 'name with a space' => ['{{ Order title }}', 'Blue $1 \0 shoes'];
+    yield 'numeric name' => ['{{ 0 }}', 'zero'];
+    yield 'empty value' => ['[{{ empty }}]', '[]'];
+    yield 'token inside nested JSON braces' => ['{"order":{"id":{{ order_id }}}}', '{"order":{"id":42}}'];
+    yield 'tokens inside a saved value' => ['{{ nested }}', '{{ order_id }} [?title] [relative:-1 day]'];
+    yield 'name that is not saved' => ['{{ other }}', '{{ other }}'];
+    yield 'name in another case' => ['{{ Order_ID }}', '{{ Order_ID }}'];
+    yield 'braces over 2 lines' => ["{{ order_id\n}}", "{{ order_id\n}}"];
+    yield 'no token' => ['/plain/path', '/plain/path'];
+  }
+
+  public function testSetIgnoresWhitespaceAroundTheName(): void {
+    $registry = new SavedValueRegistry();
+    $registry->set(' order_id ', '42');
+
+    $this->assertTrue($registry->has('order_id'));
+    $this->assertTrue($registry->has(' order_id '));
+    $this->assertFalse($registry->has('other'));
+  }
+
+  public function testSetReplacesTheValueSavedUnderTheSameName(): void {
+    $registry = new SavedValueRegistry();
+    $registry->set('order_id', '42');
+    $registry->set('order_id', '43');
+
+    $this->assertSame('43', $registry->substitute('{{ order_id }}'));
+  }
+
+  /**
+   * Tests that a name no token can carry is rejected.
+   *
+   * @param string $name
+   *   The name.
+   */
+  #[DataProvider('dataProviderSetRejectsInvalidName')]
+  public function testSetRejectsInvalidName(string $name): void {
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage(sprintf('The name of a saved value must not be empty or contain a brace or a line break, but "%s" was given.', trim($name)));
+
+    (new SavedValueRegistry())->set($name, '42');
+  }
+
+  public static function dataProviderSetRejectsInvalidName(): \Iterator {
+    yield 'empty' => [''];
+    yield 'whitespace' => ['  '];
+    yield 'token' => ['{{ order_id }}'];
+    yield 'closing brace' => ['order}'];
+    yield 'line break' => ["order\nid"];
+  }
+
+  public function testSetRejectsReservedName(): void {
+    $registry = new SavedValueRegistry();
+    $registry->reserve(['User Login', '7'], 'the "mapping.groups" option');
+
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage('The value cannot be saved as "User Login", because the "mapping.groups" option already defines that name. Save it under another name.');
+
+    $registry->set(' User Login ', '42');
+  }
+
+  public function testReserveRejectsNameWithSavedValue(): void {
+    $registry = new SavedValueRegistry();
+    $registry->set('User Login', '42');
+
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage('The value cannot be saved as "User Login", because the "mapping.groups" option already defines that name. Save it under another name.');
+
+    $registry->reserve([' User Login '], 'the "mapping.groups" option');
+  }
+
+  public function testClearDropsValuesAndReservedNames(): void {
+    $registry = new SavedValueRegistry();
+    $registry->set('order_id', '42');
+    $registry->reserve(['User Login'], 'the "mapping.groups" option');
+
+    $registry->clear();
+    $registry->set('User Login', '/user/login');
+
+    $this->assertFalse($registry->has('order_id'));
+    $this->assertSame('/user/login', $registry->substitute('{{ User Login }}'));
+  }
+
+}

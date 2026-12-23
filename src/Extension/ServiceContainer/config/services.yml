@@ -4,6 +4,8 @@ parameters:
   behat_steps.basic_authenticator.class: DrevOps\BehatSteps\Extension\Auth\BasicAuthenticator
   behat_steps.user_registry.class: DrevOps\BehatSteps\Extension\Registry\UserRegistry
   behat_steps.scenario_tag_registry.class: DrevOps\BehatSteps\Extension\Registry\ScenarioTagRegistry
+  behat_steps.saved_value_registry.class: DrevOps\BehatSteps\Extension\Registry\SavedValueRegistry
+  behat_steps.saved_value_filter.class: DrevOps\BehatSteps\Extension\Call\SavedValueFilter
   behat_steps.config.schema_reader.class: DrevOps\BehatSteps\Extension\Config\ConfigSchemaReader
   behat_steps.config.tag_override_resolver.class: DrevOps\BehatSteps\Extension\Config\TagOverrideResolver
   behat_steps.config.resolver_factory.class: DrevOps\BehatSteps\Extension\Config\TraitOptionResolverFactory
@@ -48,6 +50,15 @@ services:
     class: "%behat_steps.user_registry.class%"
   behat_steps.scenario_tag_registry:
     class: "%behat_steps.scenario_tag_registry.class%"
+  behat_steps.saved_value_registry:
+    class: "%behat_steps.saved_value_registry.class%"
+  behat_steps.saved_value_filter:
+    class: "%behat_steps.saved_value_filter.class%"
+    arguments:
+      - "@behat_steps.saved_value_registry"
+    tags:
+      # Behat's own argument filter runs at 200, and a lower priority runs later.
+      - { name: call.call_filter, priority: 100 }
   behat_steps.config.schema_reader:
     class: "%behat_steps.config.schema_reader.class%"
   behat_steps.config.tag_override_resolver:
@@ -75,6 +86,7 @@ services:
       - "@behat_steps.config.resolver_factory"
       - "@behat_steps.http_client_factory"
       - "@behat_steps.experimental_registry"
+      - "@behat_steps.saved_value_registry"
     tags:
       - { name: context.initializer }
   behat_steps.context.attribute_reader:
@@ -87,6 +99,7 @@ services:
       - "@behat_steps.backend_registry"
       - "@behat_steps.scenario_tag_registry"
       - "%behat_steps.backends%"
+      - "@behat_steps.saved_value_registry"
     tags:
       - { name: event_dispatcher.subscriber, priority: 0 }
   behat_steps.listener.skip_tag:

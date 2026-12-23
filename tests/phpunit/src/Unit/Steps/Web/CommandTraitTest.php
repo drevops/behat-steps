@@ -50,6 +50,180 @@ class CommandTraitTest extends UnitTestCase {
     $this->testObject->commandAssertDurationMoreThan('0');
   }
 
+  public function testSaveOutputDropsOnlyTheTrailingLineBreaks(): void {
+    $this->testObject->commandRun("printf ' a\\nb \\n\\n'");
+    $this->testObject->commandSaveOutput('output');
+
+    $this->assertSame(" a\nb ", $this->testObject->savedValueSubstitute('{{ output }}'));
+  }
+
+  /**
+   * Tests that the shell receives a saved value as data.
+   *
+   * @param string $command
+   *   The command, with a token naming the value.
+   * @param string $value
+   *   The saved value.
+   * @param string $expected
+   *   The standard output.
+   */
+  #[DataProvider('dataProviderSavedValueIsNotRunAsCode')]
+  public function testSavedValueIsNotRunAsCode(string $command, string $value, string $expected): void {
+    $this->testObject->savedValueSet('value', $value);
+
+    $this->testObject->commandRun($command);
+
+    $this->assertSame($expected, $this->testObject->testGetStdout());
+    $this->testObject->commandAssertSuccess();
+  }
+
+  public static function dataProviderSavedValueIsNotRunAsCode(): \Iterator {
+    $values = [
+      'separator' => '1; echo injected',
+      'substitution' => '$(echo injected) `echo injected`',
+      'single quote' => "'; echo injected; '",
+      'double quote' => '"; echo injected; "',
+      'several words' => 'a  b * $HOME',
+      'line break' => "a\necho injected",
+      'empty' => '',
+    ];
+
+    foreach ($values as $name => $value) {
+      yield $name . ', unquoted' => ["printf '<%s>' {{ value }}", $value, '<' . $value . '>'];
+      yield $name . ', in double quotes' => ['printf \'<%s>\' "a {{ value }} b"', $value, '<a ' . $value . ' b>'];
+      yield $name . ', in single quotes' => ["printf '<%s>' 'a {{ value }} b'", $value, '<a ' . $value . ' b>'];
+      yield $name . ', after an escaped quote' => ["printf '<%s>' \\'{{ value }}", $value, "<'" . $value . '>'];
+    }
+  }
+
+  /**
+   * Tests that a command that can't take a saved value safely doesn't run.
+   *
+   * @param string $command
+   *   The command, with a token naming the value.
+   * @param string $value
+   *   The saved value.
+   * @param string $message
+   *   The start of the failure message.
+   */
+  #[DataProvider('dataProviderSavedValueIsRejected')]
+  public function testSavedValueIsRejected(string $command, string $value, string $message): void {
+    $this->testObject->savedValueSet('value', $value);
+    $this->testObject->savedValueSet('empty', '');
+
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage($message);
+
+    $this->testObject->commandRun($command);
+  }
+
+  public static function dataProviderSavedValueIsRejected(): \Iterator {
+    $nested = 'The token "{{ value }}" comes after a command substitution, shell arithmetic or a here-document';
+    yield 'substitution in double quotes' => ['echo "$(printf %s {{ value }})"', 'a b', $nested];
+    yield 'quoted inside a substitution' => ['echo "$(printf %s "{{ value }}")"', 'a b', $nested];
+    yield 'backticks' => ['echo `printf %s {{ value }}`', 'a b', $nested];
+    yield 'arithmetic expansion' => ['echo $(( {{ value }} + 1 ))', 'a[$(echo injected >&2)]', $nested];
+    yield 'bracket arithmetic' => ['echo $[ {{ value }} + 1 ]', 'a[$(echo injected >&2)]', $nested];
+    yield 'arithmetic command' => ['(( {{ value }} ))', 'a[$(echo injected >&2)]', $nested];
+
+    yield 'here-document' => ["cat <<EOF\n\"\nEOF\necho {{ value }}", 'a b', $nested];
+    yield 'inside a parameter expansion' => ['echo "${prefix:-"{{ value }}"}"', 'a b', $nested];
+    yield 'dollar quote' => ["echo \$'\\'' {{ value }}", 'a b', 'A "$\'" quote comes before a "{{ name }}" token'];
+
+    $option = 'The command could read the saved value "--output=/evil" as an option';
+    yield 'option, unquoted' => ['echo {{ value }}', '--output=/evil', $option];
+    yield 'option, in double quotes' => ['echo "{{ value }}"', '--output=/evil', $option];
+    yield 'option, in single quotes' => ["echo '{{ value }}'", '--output=/evil', $option];
+    yield 'option, after an empty value' => ['echo {{ empty }}{{ value }}', '--output=/evil', $option];
+
+    yield 'option, after an empty quoted part' => ['echo ""{{ value }}', '--output=/evil', $option];
+    yield 'option, after a variable' => ['echo $prefix{{ value }}', '--output=/evil', $option];
+    yield 'option, after a quoted variable' => ['echo "${prefix}"{{ value }}', '--output=/evil', $option];
+    yield 'option, after a variable ending a word' => ['echo a$prefix{{ value }}', '--output=/evil', $option];
+    yield 'option, after a dash' => ['echo -{{ value }}', '--output=/evil', $option];
+    yield 'option, after an escaped line break' => ["echo \\\n{{ value }}", '--output=/evil', $option];
+    yield 'option, after an operator' => ['true;{{ value }}', '--output=/evil', $option];
+    yield 'option, after a comment' => ["# \"a\necho {{ value }}", '--output=/evil', $option];
+    yield 'negative number' => ['head {{ value }}', '-12', 'The command could read the saved value "-12" as an option'];
+    yield 'option name after 1 dash' => ['echo -{{ value }}', 'n', 'The command could read the saved value "n" as an option'];
+    yield 'option name after 2 dashes' => ['echo --{{ value }}', 'insecure', 'The command could read the saved value "insecure" as an option'];
+    yield 'option name after a variable and a dash' => ['echo $prefix-{{ value }}', 'n', 'The command could read the saved value "n" as an option'];
+    yield 'NUL byte' => ['echo {{ value }}', "a\0b", 'The value of the token "{{ value }}" holds a NUL byte, which a command cannot receive.'];
+    yield 'arithmetic split by an escaped line break' => ["echo \$\\\n[ {{ value }} ]", 'a b', $nested];
+
+    yield 'backslash before the token' => ['echo \\{{ value }}', 'a b', 'A backslash comes right before a "{{ name }}" token'];
+  }
+
+  /**
+   * Tests that a leading dash is kept where it can't start an option.
+   *
+   * @param string $command
+   *   The command, with a token naming the value.
+   * @param string $value
+   *   The saved value.
+   * @param string $expected
+   *   The standard output.
+   */
+  #[DataProvider('dataProviderSavedValueKeepsLeadingDash')]
+  public function testSavedValueKeepsLeadingDash(string $command, string $value, string $expected): void {
+    $this->testObject->savedValueSet('value', $value);
+
+    $this->testObject->commandRun($command);
+
+    $this->assertSame($expected, $this->testObject->testGetStdout());
+  }
+
+  public static function dataProviderSavedValueKeepsLeadingDash(): \Iterator {
+    yield 'inside a word' => ["printf '<%s>' name={{ value }}", '--x', '<name=--x>'];
+    yield 'inside an option' => ["printf '<%s>' --limit={{ value }}", '-1', '<--limit=-1>'];
+    yield 'after a space in quotes' => ["printf '<%s>' \"a {{ value }}\"", '-jane', '<a -jane>'];
+    yield 'after a variable and text' => ["unset prefix; printf '<%s>' \"\${prefix}a{{ value }}\"", '-jane', '<a-jane>'];
+    yield 'after a literal backslash in quotes' => ["printf '%s' \"\\-{{ value }}\"", '-x', '\\--x'];
+    yield 'empty value after a dash' => ["printf '%s' x -{{ value }}", '', 'x-'];
+    yield 'in a comment' => ["printf a # {{ value }}", '--x', 'a'];
+  }
+
+  /**
+   * Tests that the text before a token doesn't change how a value is quoted.
+   *
+   * @param string $command
+   *   The command, with a token naming the value.
+   * @param string $expected
+   *   The standard output.
+   */
+  #[DataProvider('dataProviderSavedValueStaysInOneWord')]
+  public function testSavedValueStaysInOneWord(string $command, string $expected): void {
+    $this->testObject->savedValueSet('value', 'a  b');
+
+    $this->testObject->commandRun($command);
+
+    $this->assertSame($expected, $this->testObject->testGetStdout());
+  }
+
+  public static function dataProviderSavedValueStaysInOneWord(): \Iterator {
+    yield 'double quote in a comment' => ["# \"\nprintf '<%s>' {{ value }}", '<a  b>'];
+    yield 'single quote in a comment' => ["true # it's\nprintf '<%s>' {{ value }}", '<a  b>'];
+    yield 'hash inside a word' => ["printf '<%s>' a#\"{{ value }}\"", '<a#a  b>'];
+    yield 'dollar sign in double quotes' => ["printf '<%s>' \"\${{ value }}\"", '<$a  b>'];
+    yield 'dollar sign ending a single-quoted part' => ["printf '<%s>' 'x$' {{ value }}", '<x$><a  b>'];
+  }
+
+  public function testCommandWithSavedValueInheritsTheEnvironment(): void {
+    $this->testObject->savedValueSet('first', 'one');
+    $this->testObject->savedValueSet('second', 'two');
+
+    $this->testObject->commandRun("printf '%s|%s|%s|%s' {{ first }} {{ second }} '{{ other }}' \"\$PATH\"");
+
+    $this->assertSame('one|two|{{ other }}|' . getenv('PATH'), $this->testObject->testGetStdout());
+  }
+
+  public function testSaveOutputRequiresCommand(): void {
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage('No command has been run.');
+
+    $this->testObject->commandSaveOutput('output');
+  }
+
   public function testRunCapturesErrorOutputSeparately(): void {
     $this->testObject->commandRun('echo oops >&2');
 

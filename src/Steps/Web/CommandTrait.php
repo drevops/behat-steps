@@ -10,8 +10,10 @@ use Behat\Hook\AfterScenario;
 use Behat\Hook\BeforeScenario;
 use Behat\Step\Then;
 use Behat\Step\When;
+use DrevOps\BehatSteps\Extension\Call\Attribute\KeepSavedValueTokens;
 use DrevOps\BehatSteps\Extension\Config\Option;
 use DrevOps\BehatSteps\Steps\Exception\AssertionException;
+use DrevOps\BehatSteps\Steps\Helper\Web\SavedValueTrait;
 use DrevOps\BehatSteps\Steps\Helper\Web\StringTrait;
 
 /**
@@ -21,11 +23,17 @@ use DrevOps\BehatSteps\Steps\Helper\Web\StringTrait;
  * - Assert that the command succeeded or failed.
  * - Assert the exit code, standard output, and error output.
  * - Assert how long the command took to complete.
+ * - Save the standard output for later steps.
  *
  * Commands run through the system shell with the privileges of the process
  * that runs the tests. The command string is passed to the shell verbatim and
  * is subject to shell expansion, so untrusted input must never be
- * interpolated into it.
+ * interpolated into it. The shell reads the value of a `{{ name }}` token
+ * naming a saved value from an environment variable, as 1 word, and doesn't
+ * run it as code. A command that evaluates its own arguments, such as
+ * `sh -c`, still does. The step fails for a token after a command
+ * substitution or shell arithmetic, and for a value that would become an
+ * option.
  *
  * @title Shell commands
  *
@@ -33,6 +41,7 @@ use DrevOps\BehatSteps\Steps\Helper\Web\StringTrait;
  */
 trait CommandTrait {
 
+  use SavedValueTrait;
   use StringTrait;
 
   /**
@@ -82,15 +91,39 @@ trait CommandTrait {
    * @actor:person
    */
   #[When('I run the command :command')]
+  #[KeepSavedValueTokens]
   public function commandRun(string $command): void {
     $this->commandResetState();
+
+    [$command, $environment] = $this->commandBindSavedValues($command);
 
     [
       'exit_code' => $this->commandExitCode,
       'duration' => $this->commandDuration,
       'stdout' => $this->commandStdout,
       'stderr' => $this->commandStderr,
-    ] = $this->commandExecute($command);
+    ] = $this->commandExecute($command, $environment);
+  }
+
+  /**
+   * Save the output of the last command for later steps to use as a token.
+   *
+   * The output is the command's standard output (stdout), without the line
+   * breaks that end it.
+   *
+   * @code
+   * When I run the command "git rev-parse HEAD"
+   * And I save the command output as "commit"
+   * Then the element ".version" should contain "{{ commit }}"
+   * @endcode
+   *
+   * @actor:person
+   */
+  #[When('I save the command output as :name')]
+  public function commandSaveOutput(string $name): void {
+    $this->commandRequireRun();
+
+    $this->savedValueSet($name, rtrim($this->commandStdout, "\r\n"));
   }
 
   /**
@@ -284,6 +317,78 @@ trait CommandTrait {
   }
 
   /**
+   * Replace the tokens naming saved values with environment variables.
+   *
+   * The shell expands a variable without parsing its value as code.
+   *
+   * @param string $command
+   *   The command, with its tokens as written.
+   *
+   * @return array{0: string, 1: array<string, string>}
+   *   The command to run, and the variables it reads keyed by name.
+   *
+   * @throws \RuntimeException
+   *   When a token follows shell syntax that nests or evaluates text, or when a
+   *   value could become an option or holds a NUL byte.
+   */
+  protected function commandBindSavedValues(string $command): array {
+    $result = '';
+    $written = '';
+    $pending = '';
+    $word = NULL;
+    $quote = NULL;
+    $environment = [];
+
+    foreach ($this->savedValueGetRegistry()->split($command) as $piece) {
+      $value = $piece['value'];
+
+      if ($value === NULL) {
+        $result .= $piece['text'];
+        $written .= $piece['text'];
+        $pending .= $piece['text'];
+
+        continue;
+      }
+
+      // Quotes nest inside a substitution or an expansion, a here-document
+      // keeps them as text, and arithmetic evaluates a variable. A shell joins
+      // lines at an escaped line break, so any of these can span 2 lines.
+      if (preg_match('/`|\$\(|\$\[|\(\(|<<|\$\{[^}]*\z/', str_replace("\\\n", '', $written)) === 1) {
+        throw new \RuntimeException(sprintf('The token "%s" comes after a command substitution, shell arithmetic or a here-document, or inside "${ }", where the shell could split or evaluate the saved value. Move the token before it, or run the commands in separate steps.', $piece['text']));
+      }
+
+      [$word, $quote] = $this->savedValueParseWord($pending, $word, $quote, TRUE);
+      $pending = '';
+
+      if ($quote !== '#') {
+        // Match dashes at the start of the word up to the value's first
+        // character. A variable before them can be empty or end in a space.
+        if ($value !== '' && preg_match('/(^|\$(\{[^}]*\}|\w+|[^\w{]))-+.?\z/s', $word . $value[0]) === 1) {
+          throw new \RuntimeException(sprintf('The command could read the saved value "%s" as an option, because the value or the text right before it starts with "-".', $value));
+        }
+
+        $word .= $value;
+      }
+
+      if (str_contains($value, "\0")) {
+        throw new \RuntimeException(sprintf('The value of the token "%s" holds a NUL byte, which a command cannot receive.', $piece['text']));
+      }
+
+      $name = 'BEHAT_STEPS_SAVED_VALUE_' . (count($environment) + 1);
+      $environment[$name] = $value;
+
+      // Closing the open quote first keeps a '$' before the token as text.
+      $result .= match ($quote) {
+        '"' => '""${' . $name . '}""',
+        "'" => '\'"${' . $name . '}"\'',
+        default => '"${' . $name . '}"',
+      };
+    }
+
+    return [$result, $environment];
+  }
+
+  /**
    * Run a shell command and capture its result.
    *
    * Both output pipes are drained as the command runs, and a command running
@@ -291,6 +396,8 @@ trait CommandTrait {
    *
    * @param string $command
    *   The command, passed to the system shell verbatim.
+   * @param array<string, string> $environment
+   *   Environment variables set for the command, on top of the inherited ones.
    *
    * @return array{exit_code: int, duration: float, stdout: string, stderr: string}
    *   The exit code, the duration in seconds, the standard output and the
@@ -299,7 +406,7 @@ trait CommandTrait {
    * @throws \RuntimeException
    *   When the command cannot start, or runs longer than the timeout.
    */
-  public function commandExecute(string $command): array {
+  public function commandExecute(string $command, array $environment = []): array {
     $descriptors = [
       0 => ['pipe', 'r'],
       1 => ['pipe', 'w'],
@@ -307,7 +414,7 @@ trait CommandTrait {
     ];
 
     $started = microtime(TRUE);
-    $process = proc_open($command, $descriptors, $pipes);
+    $process = proc_open($command, $descriptors, $pipes, NULL, $environment === [] ? NULL : $environment + getenv());
 
     if (!is_resource($process)) {
       // @codeCoverageIgnoreStart

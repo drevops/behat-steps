@@ -13,7 +13,7 @@ This view shows what extends what. Select the diagram to zoom in.
 
 The diagram holds 7 inheritance trees, 1 per panel:
 
-- Contexts. `WebRawContext` extends Mink's `RawMinkContext` and implements `BackendAwareInterface`, which the context initializer injects the extension's services through. `DrupalContext` adds `UserAwareInterface`, for the user registry and the authenticator. Your project's context extends 1 of the 3.
+- Contexts. `WebRawContext` extends Mink's `RawMinkContext` and implements `BackendAwareInterface`, which the context initializer injects the extension's services through. It also implements `SavedValueAwareInterface`, for the saved value registry. `DrupalContext` adds `UserAwareInterface`, for the user registry and the authenticator. Your project's context extends 1 of the 3.
 - Backends. A backend declares each capability it provides as an interface it implements, most of them through its own backend interface, so checking whether it provides a capability is an `instanceof`. `DrupalBackend` hands the Drupal work to `Core`, which the `drupal.core` option replaces. `DrushBackend` hands each capability to the commands for its Drush major: `Drush\Commands` for Drush 13, extended by `Drush14\Commands` for what Drush 14 changed. The `drush.commands` option replaces them.
 - Field handlers. 1 handler per field type, all built on `AbstractHandler`. The `drupal.field_handlers` option adds a handler or replaces a shipped one.
 - Creation aliases. A creation alias handles a column an entity can't take as written: `AuthorAlias` turns an author's name into a `uid` before a node is created, and `RolesAlias` assigns a user's roles after the user is created.
@@ -27,6 +27,7 @@ The services the extension builds each have 1 implementation of their interface,
 | --- | --- |
 | `Extension\Registry\BackendRegistryInterface` | `BackendRegistry` |
 | `Extension\Registry\ScenarioTagRegistryInterface` | `ScenarioTagRegistry` |
+| `Extension\Registry\SavedValueRegistryInterface` | `SavedValueRegistry` |
 | `Extension\Registry\UserRegistryInterface` | `UserRegistry` |
 | `Extension\Auth\AuthenticatorInterface`, `FastLogoutInterface`, `UrlLoginInterface` | `Authenticator` |
 | `Extension\Auth\BasicAuthenticatorInterface` | `BasicAuthenticator` |
@@ -49,6 +50,7 @@ These classes are where the library plugs into Behat, Mink and Symfony:
 | `Extension\ServiceContainer\BackendPass` | `Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface` |
 | `Extension\ServiceContainer\Driver\BrowserKitFactory` | `Behat\MinkExtension\ServiceContainer\Driver\BrowserKitFactory`, which it replaces for `browserkit_http` sessions |
 | `Extension\Context\Initializer\BackendAwareInitializer` | `Behat\Behat\Context\Initializer\ContextInitializer` |
+| `Extension\Call\SavedValueFilter` | `Behat\Testwork\Call\Filter\CallFilter` |
 | `Extension\Context\Attribute\HookAttributeReader` | `Behat\Behat\Context\Attribute\AttributeReader` |
 | `Extension\Listener\BackendListener`, `SkipTagListener`, `ExperimentalListener` | `Symfony\Component\EventDispatcher\EventSubscriberInterface` |
 | `Extension\Selector\RegionSelector` | `Behat\Mink\Selector\SelectorInterface` |

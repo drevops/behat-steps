@@ -14,6 +14,7 @@ custom_edit_url: null
 >  - Assert element visibility, attribute values, and viewport positioning.
 >  - Execute JavaScript-based interactions with element state verification.
 >  - Answer browser dialogs, assert their messages and scroll the page.
+>  - Save the text or an attribute of an element for later steps.
 >  - A top offset of N pixels scrolls the top of the element to N pixels
 >  below the top of the viewport. A negative offset scrolls it above the
 >  viewport.
@@ -204,6 +205,34 @@ Focus on an element by CSS selector
 ```gherkin
 When I focus on the element "#edit-name"
 When I focus on the element ".form-text"
+```
+
+</details>
+
+<details>
+  <summary><code>@When I save the text of the element :selector as :name</code></summary>
+
+<br/>
+Save the text of an element for later steps to use as a token
+<br/><br/>
+
+```gherkin
+When I save the text of the element ".order-number" as "order_number"
+And I visit "/orders/{{ order_number }}"
+```
+
+</details>
+
+<details>
+  <summary><code>@When I save the value of the attribute :attribute of the element :selector as :name</code></summary>
+
+<br/>
+Save an attribute of an element for later steps to use as a token
+<br/><br/>
+
+```gherkin
+When I save the value of the attribute "data-id" of the element ".order" as "order_id"
+And I visit "/orders/{{ order_id }}"
 ```
 
 </details>

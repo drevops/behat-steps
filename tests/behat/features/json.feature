@@ -880,3 +880,26 @@ Feature: Check that JsonTrait works
     And the JSON path "$.count" should have the value "5"
     When I send a REST "GET" request to "http://cli:8888/json_valid.json"
     Then the JSON path "$.name" should have the value "John Doe"
+
+  @phpserver
+  Scenario: Assert "When I save the value of the JSON path :path as :name" saves the value
+    When I send a REST "GET" request to "http://cli:8888/json_valid.json"
+    And I save the value of the JSON path "$.name" as "name"
+    And I save the value of the JSON path "$.active" as "active"
+    Then the JSON path "$.name" should have the value "{{ name }}"
+    When I run the command "echo '{{ name }} {{ active }}'"
+    Then the command output should be "John Doe true"
+
+  @test-trait:JsonTrait,RestTrait
+  Scenario: Assert that "When I save the value of the JSON path :path as :name" fails with an error for a null value
+    Given some behat configuration
+    And scenario steps tagged with "@phpserver":
+      """
+      When I send a REST "GET" request to "http://cli:8888/json_valid.json"
+      And I save the value of the JSON path "$.nickname" as "nickname"
+      """
+    When I run "behat --no-colors"
+    Then it should fail with an error:
+      """
+      The JSON path "$.nickname" is null, but a value is required.
+      """

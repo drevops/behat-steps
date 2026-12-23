@@ -9,6 +9,8 @@ use Behat\Behat\EventDispatcher\Event\ExampleTested;
 use Behat\Behat\EventDispatcher\Event\ScenarioTested;
 use Behat\Gherkin\Node\TaggedNodeInterface;
 use DrevOps\BehatSteps\Extension\Registry\BackendRegistryInterface;
+use DrevOps\BehatSteps\Extension\Registry\SavedValueRegistry;
+use DrevOps\BehatSteps\Extension\Registry\SavedValueRegistryInterface;
 use DrevOps\BehatSteps\Extension\Registry\ScenarioTagRegistryInterface;
 use DrevOps\BehatSteps\Extension\Tag;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
@@ -41,11 +43,14 @@ final readonly class BackendListener implements EventSubscriberInterface {
    * @param array<array-key, string> $backends
    *   The configured backend list, as ordered pairs of tag name to registered
    *   backend name. A bare entry carries an integer key and names both.
+   * @param \DrevOps\BehatSteps\Extension\Registry\SavedValueRegistryInterface $savedValueRegistry
+   *   The registry holding the values a scenario saves.
    */
   public function __construct(
     protected BackendRegistryInterface $backendRegistry,
     protected ScenarioTagRegistryInterface $scenarioTagRegistry,
     protected array $backends = [],
+    protected SavedValueRegistryInterface $savedValueRegistry = new SavedValueRegistry(),
   ) {}
 
   /**
@@ -73,6 +78,8 @@ final readonly class BackendListener implements EventSubscriberInterface {
    * scope. A tag that sets a trait option thus applies to a step as well as
    * to a hook.
    *
+   * The values the previous scenario saved are dropped.
+   *
    * Both subscribed events carry a 'BeforeScenarioTested', an example's
    * scenario being the outline row itself.
    *
@@ -82,6 +89,7 @@ final readonly class BackendListener implements EventSubscriberInterface {
    */
   public function prepareScenarioBackends(BeforeScenarioTested $event): void {
     $this->scenarioTagRegistry->setTags(Tag::all($event));
+    $this->savedValueRegistry->clear();
 
     $configured = $this->configuredBackends();
     $scenario = $event->getScenario();

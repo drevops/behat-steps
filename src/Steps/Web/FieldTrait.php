@@ -20,6 +20,7 @@ use Behat\Step\When;
 use DrevOps\BehatSteps\Extension\Browser\Capability\JavascriptCapabilityInterface;
 use DrevOps\BehatSteps\Extension\Config\Option;
 use DrevOps\BehatSteps\Extension\Tag;
+use DrevOps\BehatSteps\Steps\Helper\Web\SavedValueTrait;
 use DrevOps\BehatSteps\Steps\Helper\Web\StringTrait;
 
 /**
@@ -28,6 +29,7 @@ use DrevOps\BehatSteps\Steps\Helper\Web\StringTrait;
  * - Set field values for various input types including selects and WYSIWYG.
  * - Assert field existence, state, and selected options.
  * - Support for specialized widgets like color pickers and rich text editors.
+ * - Save the value of a field for later steps.
  * - Disable browser validation for forms with deferred execution.
  * - The @disable-form-validation tag disables validation for all forms.
  *
@@ -39,6 +41,7 @@ use DrevOps\BehatSteps\Steps\Helper\Web\StringTrait;
  */
 trait FieldTrait {
 
+  use SavedValueTrait;
   use StringTrait;
 
   /**
@@ -439,6 +442,24 @@ JS;
     if ($time !== '') {
       $this->fieldFillDatetimeInput($label, 'end_value', 'time', $time);
     }
+  }
+
+  /**
+   * Save the value of a field for later steps to use as a token.
+   *
+   * An empty field and an unchecked checkbox save an empty value. A field that
+   * takes several values, such as a multiple select, fails the step.
+   *
+   * @code
+   * When I save the value of the field "Reference" as "reference"
+   * And I visit "/orders/{{ reference }}"
+   * @endcode
+   *
+   * @actor:person
+   */
+  #[When('I save the value of the field :field as :name')]
+  public function fieldSaveValue(string $field, string $name): void {
+    $this->savedValueSet($name, $this->fieldGetValue($field));
   }
 
   /**
@@ -940,6 +961,31 @@ JS;
     }
 
     return $field_element;
+  }
+
+  /**
+   * Get the value of a field that holds a single value.
+   *
+   * @param string $field
+   *   The id, name, label or value of the field.
+   *
+   * @return string
+   *   The value, or an empty string for an empty field or an unchecked
+   *   checkbox.
+   *
+   * @throws \Behat\Mink\Exception\ElementNotFoundException
+   *   When the page has no such field.
+   * @throws \Behat\Mink\Exception\ExpectationException
+   *   When the field takes several values, as a multiple select does.
+   */
+  public function fieldGetValue(string $field): string {
+    $value = $this->fieldGet($field)->getValue();
+
+    if (is_array($value)) {
+      throw new ExpectationException(sprintf('The field "%s" takes several values, but a single value is required.', $field), $this->getSession()->getDriver());
+    }
+
+    return (string) $value;
   }
 
   /**

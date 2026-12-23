@@ -14,6 +14,7 @@ use DrevOps\BehatSteps\Extension\Config\Option;
 use DrevOps\BehatSteps\Steps\Helper\Web\DialogTrait;
 use DrevOps\BehatSteps\Steps\Helper\Web\HeadingTrait;
 use DrevOps\BehatSteps\Steps\Helper\Web\PageTrait;
+use DrevOps\BehatSteps\Steps\Helper\Web\SavedValueTrait;
 use DrevOps\BehatSteps\Steps\Helper\Web\StringTrait;
 
 /**
@@ -22,6 +23,7 @@ use DrevOps\BehatSteps\Steps\Helper\Web\StringTrait;
  * - Assert element visibility, attribute values, and viewport positioning.
  * - Execute JavaScript-based interactions with element state verification.
  * - Answer browser dialogs, assert their messages and scroll the page.
+ * - Save the text or an attribute of an element for later steps.
  * - A top offset of N pixels scrolls the top of the element to N pixels
  *   below the top of the viewport. A negative offset scrolls it above the
  *   viewport.
@@ -46,6 +48,7 @@ trait ElementTrait {
   use DialogTrait;
   use HeadingTrait;
   use PageTrait;
+  use SavedValueTrait;
   use StringTrait;
 
   /**
@@ -266,6 +269,42 @@ trait ElementTrait {
     $this->elementGet($selector);
 
     $this->elementExecuteJs($selector, '{{ELEMENT}}.focus();');
+  }
+
+  /**
+   * Save the text of an element for later steps to use as a token.
+   *
+   * @code
+   * When I save the text of the element ".order-number" as "order_number"
+   * And I visit "/orders/{{ order_number }}"
+   * @endcode
+   *
+   * @actor:person
+   */
+  #[When('I save the text of the element :selector as :name')]
+  public function elementSaveText(string $selector, string $name): void {
+    $this->savedValueSet($name, $this->elementGet($selector)->getText());
+  }
+
+  /**
+   * Save an attribute of an element for later steps to use as a token.
+   *
+   * @code
+   * When I save the value of the attribute "data-id" of the element ".order" as "order_id"
+   * And I visit "/orders/{{ order_id }}"
+   * @endcode
+   *
+   * @actor:person
+   */
+  #[When('I save the value of the attribute :attribute of the element :selector as :name')]
+  public function elementSaveAttribute(string $attribute, string $selector, string $name): void {
+    $value = $this->elementGet($selector)->getAttribute($attribute);
+
+    if ($value === NULL) {
+      throw new ExpectationException(sprintf('The attribute "%s" does not exist on the element "%s".', $attribute, $selector), $this->getSession()->getDriver());
+    }
+
+    $this->savedValueSet($name, $value);
   }
 
   /**

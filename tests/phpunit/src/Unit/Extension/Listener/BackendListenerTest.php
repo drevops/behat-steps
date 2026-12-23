@@ -15,6 +15,7 @@ use Behat\Testwork\Environment\Environment;
 use DrevOps\BehatSteps\Backend\BackendInterface;
 use DrevOps\BehatSteps\Extension\Listener\BackendListener;
 use DrevOps\BehatSteps\Extension\Registry\BackendRegistryInterface;
+use DrevOps\BehatSteps\Extension\Registry\SavedValueRegistry;
 use DrevOps\BehatSteps\Extension\Registry\ScenarioTagRegistry;
 use DrevOps\BehatSteps\Tests\UnitTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -263,6 +264,16 @@ class BackendListenerTest extends UnitTestCase {
     $listener->prepareScenarioBackends($this->createEvent([], []));
 
     $this->assertSame([], $this->scenarioTagRegistry->getTags());
+  }
+
+  public function testTheValuesOfOneScenarioDoNotLeakIntoTheNext(): void {
+    $saved_value_registry = new SavedValueRegistry();
+    $saved_value_registry->set('order_id', '42');
+
+    $listener = new BackendListener($this->createMock(BackendRegistryInterface::class), $this->scenarioTagRegistry, static::BACKENDS, $saved_value_registry);
+    $listener->prepareScenarioBackends($this->createEvent([], []));
+
+    $this->assertFalse($saved_value_registry->has('order_id'));
   }
 
   /**

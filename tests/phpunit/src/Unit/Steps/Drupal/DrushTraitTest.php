@@ -88,6 +88,105 @@ class DrushTraitTest extends UnitTestCase {
   }
 
   /**
+   * Tests that a saved value stays inside 1 word of the command.
+   *
+   * @param string $arguments
+   *   The arguments, with a token naming the value.
+   * @param string $value
+   *   The saved value.
+   * @param array<int, string> $expected
+   *   The words Drush receives.
+   */
+  #[DataProvider('dataProviderSavedValueStaysInOneWord')]
+  public function testSavedValueStaysInOneWord(string $arguments, string $value, array $expected): void {
+    $drush = $this->createMock(DrushBackendInterface::class);
+    $drush->expects($this->exactly(2))->method('drushResult')->with('user:info', $expected)->willReturnOnConsecutiveCalls(new DrushResult(0, '', ''), new DrushResult(1, '', ''));
+    $context = $this->createContextWithBackend($drush);
+    $context->savedValueSet('value', $value);
+
+    $context->drushRunWithArguments('user:info', $arguments);
+    $context->drushRunFailingWithArguments('user:info', $arguments);
+  }
+
+  public static function dataProviderSavedValueStaysInOneWord(): \Iterator {
+    $values = [
+      'options' => 'jane --include=/evil',
+      'single quote' => "jane' --include='/evil",
+      'double quote' => 'jane" --include="/evil',
+      'backslash' => 'jane\\ \\" --include',
+      'line break' => "jane\n--include",
+      'multibyte' => 'Zoë 日本',
+      'empty' => '',
+    ];
+
+    foreach ($values as $name => $value) {
+      yield $name . ', unquoted' => ['{{ value }} name', $value, [$value, 'name']];
+      yield $name . ', in double quotes' => ['"a {{ value }}" name', $value, ['a ' . $value, 'name']];
+      yield $name . ', in single quotes' => ["'a {{ value }}' name", $value, ['a ' . $value, 'name']];
+      yield $name . ', in an option' => ['--name={{ value }}', $value, ['--name=' . $value]];
+    }
+
+    yield 'after a doubled backslash' => ['Drupal\\\\{{ value }}', ' --include=/evil', ['Drupal\\ --include=/evil']];
+    yield 'leading dash inside a word' => ['--limit={{ value }}', '-1', ['--limit=-1']];
+    yield 'leading dash after a literal backslash' => ['"\\-{{ value }}"', '-jane', ['\\--jane']];
+    yield 'leading dash after a space in quotes' => ['"a {{ value }}"', '-jane', ['a -jane']];
+  }
+
+  /**
+   * Tests that a saved value can't add an option.
+   *
+   * @param string $command
+   *   The command, with a token naming the value.
+   */
+  #[DataProvider('dataProviderSavedValueCannotStartAnOption')]
+  public function testSavedValueCannotStartAnOption(string $command): void {
+    $drush = $this->createMock(DrushBackendInterface::class);
+    $drush->expects($this->never())->method('drushResult');
+    $context = $this->createContextWithBackend($drush);
+    $context->savedValueSet('value', '--include=/evil');
+    $context->savedValueSet('empty', '');
+
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage('Drush would read the saved value "--include=/evil" as an option, because the value or the text right before it starts with "-".');
+
+    $context->drushRun($command);
+  }
+
+  public static function dataProviderSavedValueCannotStartAnOption(): \Iterator {
+    yield 'unquoted' => ['user:info {{ value }}'];
+    yield 'in double quotes' => ['user:info "{{ value }}"'];
+    yield 'in single quotes' => ["user:info '{{ value }}'"];
+    yield 'after an empty value' => ['user:info {{ empty }}{{ value }}'];
+    yield 'after an empty quoted part' => ['user:info ""{{ value }}'];
+    yield 'after a dash' => ['user:info -{{ value }}'];
+    yield 'as the command' => ['{{ value }}'];
+  }
+
+  public function testSavedValueCannotNameAnOption(): void {
+    $drush = $this->createMock(DrushBackendInterface::class);
+    $drush->expects($this->never())->method('drushResult');
+    $context = $this->createContextWithBackend($drush);
+    $context->savedValueSet('value', 'include=/evil');
+
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage('Drush would read the saved value "include=/evil" as an option');
+
+    $context->drushRun('user:info --{{ value }}');
+  }
+
+  public function testSavedValueRejectsTheBackslashBeforeIt(): void {
+    $drush = $this->createMock(DrushBackendInterface::class);
+    $drush->expects($this->never())->method('drushResult');
+    $context = $this->createContextWithBackend($drush);
+    $context->savedValueSet('value', ' --include=/evil');
+
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage('A backslash comes right before a "{{ name }}" token, so it would escape the saved value. Write the backslash twice.');
+
+    $context->drushRun('user:info Drupal\\{{ value }}');
+  }
+
+  /**
    * Tests that a run keeps stdout followed by stderr as the output.
    *
    * @param string $method

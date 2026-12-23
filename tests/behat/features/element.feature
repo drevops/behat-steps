@@ -1511,3 +1511,31 @@ Feature: Check that ElementTrait works
       """
       The tolerance must be 0 or greater, but "-5" was given.
       """
+
+  @phpserver
+  Scenario: Assert "When I save the text of the element :selector as :name" saves the text
+    When I visit "http://cli:8888/elements.html"
+    And I save the text of the element "#link-element" as "text"
+    And I run the command "echo '{{ text }}'"
+    Then the command output should be "Test Link"
+
+  @phpserver
+  Scenario: Assert "When I save the value of the attribute :attribute of the element :selector as :name" saves the value
+    When I visit "http://cli:8888/elements.html"
+    And I save the value of the attribute "data-custom" of the element "#element-with-attributes" as "custom"
+    And I run the command "echo '{{ custom }}'"
+    Then the command output should be "test-value"
+
+  @test-trait:ElementTrait
+  Scenario: Assert that "When I save the value of the attribute :attribute of the element :selector as :name" fails for a missing attribute
+    Given some behat configuration
+    And scenario steps tagged with "@phpserver":
+      """
+      When I go to "http://cli:8888/elements.html"
+      And I save the value of the attribute "data-missing" of the element "#link-element" as "missing"
+      """
+    When I run "behat --no-colors"
+    Then it should fail with an error:
+      """
+      The attribute "data-missing" does not exist on the element "#link-element".
+      """

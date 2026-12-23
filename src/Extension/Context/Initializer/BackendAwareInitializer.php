@@ -14,9 +14,12 @@ use DrevOps\BehatSteps\Extension\Auth\BasicAuthenticatorInterface;
 use DrevOps\BehatSteps\Extension\Config\TraitOptionResolverFactoryInterface;
 use DrevOps\BehatSteps\Extension\Context\BackendAwareInterface;
 use DrevOps\BehatSteps\Extension\Context\ParametersAwareInterface;
+use DrevOps\BehatSteps\Extension\Context\SavedValueAwareInterface;
 use DrevOps\BehatSteps\Extension\Context\UserAwareInterface;
 use DrevOps\BehatSteps\Extension\Http\HttpClientFactoryInterface;
 use DrevOps\BehatSteps\Extension\Registry\BackendRegistryInterface;
+use DrevOps\BehatSteps\Extension\Registry\SavedValueRegistry;
+use DrevOps\BehatSteps\Extension\Registry\SavedValueRegistryInterface;
 use DrevOps\BehatSteps\Extension\Registry\UserRegistryInterface;
 
 /**
@@ -46,6 +49,8 @@ final readonly class BackendAwareInitializer implements ContextInitializer {
    * @param \DrevOps\BehatSteps\Backend\Experimental\ExperimentalRegistryInterface|null $experimentalRegistry
    *   The registry a context records its experimental code paths to, or NULL
    *   to leave each context with its own.
+   * @param \DrevOps\BehatSteps\Extension\Registry\SavedValueRegistryInterface $savedValueRegistry
+   *   The registry every context saves its values to.
    */
   public function __construct(
     protected BackendRegistryInterface $backendRegistry,
@@ -57,6 +62,7 @@ final readonly class BackendAwareInitializer implements ContextInitializer {
     protected TraitOptionResolverFactoryInterface $traitOptionResolverFactory,
     protected HttpClientFactoryInterface $httpClientFactory,
     protected ?ExperimentalRegistryInterface $experimentalRegistry = NULL,
+    protected SavedValueRegistryInterface $savedValueRegistry = new SavedValueRegistry(),
   ) {}
 
   /**
@@ -69,6 +75,10 @@ final readonly class BackendAwareInitializer implements ContextInitializer {
 
     if ($this->experimentalRegistry instanceof ExperimentalRegistryInterface && $context instanceof ExperimentalAwareInterface) {
       $context->setExperimentalRegistry($this->experimentalRegistry);
+    }
+
+    if ($context instanceof SavedValueAwareInterface) {
+      $context->savedValueSetRegistry($this->savedValueRegistry);
     }
 
     if ($context instanceof UserAwareInterface) {

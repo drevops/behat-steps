@@ -1005,3 +1005,26 @@ Feature: Check that FieldTrait works
       """
       Select with id|name|label "Non-existent select" not found.
       """
+
+  @phpserver
+  Scenario: Assert "When I save the value of the field :field as :name" saves the value
+    When I visit "http://cli:8888/fields.html"
+    And I fill in "field1" with "Saved text"
+    And I save the value of the field "field1" as "text"
+    And I run the command "echo '{{ text }}'"
+    Then the command output should be "Saved text"
+
+  @test-trait:FieldTrait
+  Scenario: Assert that "When I save the value of the field :field as :name" fails for a field with several values
+    Given some behat configuration
+    And scenario steps tagged with "@phpserver":
+      """
+      When I go to "http://cli:8888/fields.html"
+      And I select "Option A" from "multi-select-options"
+      And I save the value of the field "multi-select-options" as "options"
+      """
+    When I run "behat --no-colors"
+    Then it should fail with an error:
+      """
+      The field "multi-select-options" takes several values, but a single value is required.
+      """

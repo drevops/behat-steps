@@ -44,7 +44,7 @@ class ClassNamingTest extends UnitTestCase {
    * A registry holds things and looks them up, and every other suffix is an
    * agent noun for what the service does.
    */
-  protected const ROLE_SUFFIXES = ['Authenticator', 'Factory', 'Initializer', 'Listener', 'Reader', 'Registry', 'Resolver', 'Selector'];
+  protected const ROLE_SUFFIXES = ['Authenticator', 'Factory', 'Filter', 'Initializer', 'Listener', 'Reader', 'Registry', 'Resolver', 'Selector'];
 
   /**
    * Types that sit directly under `src/Extension`.

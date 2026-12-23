@@ -148,6 +148,40 @@ After the run, the console and the summary report list each stale entry, which i
 - `no violation matched`: a matching page was assessed and the entry accepted nothing on it. Before you delete the entry, check that its `selector` is valid and that the run checked its rule on the page in the same state, such as logged in.
 - `no matching page was assessed`: the run never reached the page. Expect this status when you run only part of the suite.
 
+## Reuse a value in later steps
+
+Some values exist only after a scenario starts, such as the ID of an order the site created. Save the value under a name, then write that name as a `{{ name }}` token in any later step of the scenario:
+
+```gherkin
+When I send a REST GET request to "/api/orders/latest"
+And I save the value of the JSON path "$.id" as "order_id"
+And I visit "/orders/{{ order_id }}"
+```
+
+The following table lists the step for each source:
+
+| Source | Step |
+| --- | --- |
+| A JSON response | `I save the value of the JSON path :path as :name` |
+| The text of an element | `I save the text of the element :selector as :name` |
+| An attribute of an element | `I save the value of the attribute :attribute of the element :selector as :name` |
+| A form field | `I save the value of the field :field as :name` |
+| The last command | `I save the command output as :name` |
+
+These rules apply to every saved value:
+
+- The token resolves in step arguments, table cells and multi-line text.
+- The value lasts until the scenario ends. Saving under the same name again replaces it.
+- The value is inserted as plain text after every other token has resolved. A saved `[relative:-1 day]` stays as those characters, and a token inside another token, such as `[relative:{{ offset }}]`, doesn't resolve.
+- A saved value stays 1 word in `I run the command` and in the Drush steps, and the shell doesn't run it as code. Both fail when the value could become an option: when it starts with `-`, as a negative number does, or comes right after a `-`.
+- In `I run the command`, put each token before any command substitution such as `$(...)`, shell arithmetic or here-document. The step fails for a token after one.
+- Keep values you don't control out of commands that evaluate their arguments, such as `sh -c` and `drush php:eval`.
+- A saved URL can point to any host. Before you visit it or send a REST request to it, check its host, because the request carries the scenario's headers and credentials.
+- A name that `mapping.groups` configures is taken, so saving under it fails the step. Pick another name.
+- A `{{ name }}` token that matches no saved value and no mapping fails the step in an argument or a table cell. In multi-line text it stays as written.
+
+To save a value from a step of your own, see [Save a value for later steps](../extending/steps.md#save-a-value-for-later-steps).
+
 ## Entities a scenario creates
 
 ### Automatic cleanup

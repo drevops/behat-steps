@@ -9,6 +9,7 @@ use Behat\Mink\Driver\DriverInterface;
 use Behat\Mink\Element\DocumentElement;
 use Behat\Mink\Element\NodeElement;
 use Behat\Mink\Exception\ElementNotFoundException;
+use Behat\Mink\Exception\ExpectationException;
 use Behat\Mink\Exception\UnsupportedDriverActionException;
 use Behat\Mink\Mink;
 use Behat\Mink\Session;
@@ -173,6 +174,41 @@ class FieldTraitTest extends UnitTestCase {
     yield 'on the feature' => [[], ['disable-form-validation'], TRUE];
     yield 'on both' => [['disable-form-validation'], ['disable-form-validation'], TRUE];
     yield 'skipped on the feature' => [['disable-form-validation'], ['behat-steps-skip:FieldTrait'], FALSE];
+  }
+
+  /**
+   * Tests the text a field's value is returned as.
+   *
+   * @param string|bool|null $value
+   *   The value the browser driver reports.
+   * @param string $expected
+   *   The expected text.
+   */
+  #[DataProvider('dataProviderGetValue')]
+  public function testGetValue(string|bool|null $value, string $expected): void {
+    $field = $this->createMock(NodeElement::class);
+    $field->method('getValue')->willReturn($value);
+    $this->page->method('findField')->with('Total')->willReturn($field);
+
+    $this->assertSame($expected, $this->testObject->fieldGetValue('Total'));
+  }
+
+  public static function dataProviderGetValue(): \Iterator {
+    yield 'text' => ['42', '42'];
+    yield 'empty text' => ['', ''];
+    yield 'no value' => [NULL, ''];
+    yield 'unchecked checkbox' => [FALSE, ''];
+  }
+
+  public function testGetValueThrowsForSeveralValues(): void {
+    $field = $this->createMock(NodeElement::class);
+    $field->method('getValue')->willReturn(['a', 'b']);
+    $this->page->method('findField')->with('Tags')->willReturn($field);
+
+    $this->expectException(ExpectationException::class);
+    $this->expectExceptionMessage('The field "Tags" takes several values, but a single value is required.');
+
+    $this->testObject->fieldGetValue('Tags');
   }
 
 }

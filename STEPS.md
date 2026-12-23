@@ -423,11 +423,17 @@ When the browser time is reset
 >  - Assert that the command succeeded or failed.
 >  - Assert the exit code, standard output, and error output.
 >  - Assert how long the command took to complete.
+>  - Save the standard output for later steps.
 >  
 >  Commands run through the system shell with the privileges of the process
 >  that runs the tests. The command string is passed to the shell verbatim and
 >  is subject to shell expansion, so untrusted input must never be
->  interpolated into it.
+>  interpolated into it. The shell reads the value of a `{{ name }}` token
+>  naming a saved value from an environment variable, as 1 word, and doesn't
+>  run it as code. A command that evaluates its own arguments, such as
+>  `sh -c`, still does. The step fails for a token after a command
+>  substitution or shell arithmetic, and for a value that would become an
+>  option.
 
 
 ### CommandTrait options
@@ -446,6 +452,21 @@ Run a shell command
 ```gherkin
 When I run the command "php -v"
 When I run the command "./vendor/bin/phpunit --version"
+```
+
+</details>
+
+<details>
+  <summary><code>@When I save the command output as :name</code></summary>
+
+<br/>
+Save the output of the last command for later steps to use as a token
+<br/><br/>
+
+```gherkin
+When I run the command "git rev-parse HEAD"
+And I save the command output as "commit"
+Then the element ".version" should contain "{{ commit }}"
 ```
 
 </details>
@@ -1067,6 +1088,7 @@ When I drop the following files on the dropzone ".dropzone":
 >  - Assert element visibility, attribute values, and viewport positioning.
 >  - Execute JavaScript-based interactions with element state verification.
 >  - Answer browser dialogs, assert their messages and scroll the page.
+>  - Save the text or an attribute of an element for later steps.
 >  - A top offset of N pixels scrolls the top of the element to N pixels
 >  below the top of the viewport. A negative offset scrolls it above the
 >  viewport.
@@ -1256,6 +1278,34 @@ Focus on an element by CSS selector
 ```gherkin
 When I focus on the element "#edit-name"
 When I focus on the element ".form-text"
+```
+
+</details>
+
+<details>
+  <summary><code>@When I save the text of the element :selector as :name</code></summary>
+
+<br/>
+Save the text of an element for later steps to use as a token
+<br/><br/>
+
+```gherkin
+When I save the text of the element ".order-number" as "order_number"
+And I visit "/orders/{{ order_number }}"
+```
+
+</details>
+
+<details>
+  <summary><code>@When I save the value of the attribute :attribute of the element :selector as :name</code></summary>
+
+<br/>
+Save an attribute of an element for later steps to use as a token
+<br/><br/>
+
+```gherkin
+When I save the value of the attribute "data-id" of the element ".order" as "order_id"
+And I visit "/orders/{{ order_id }}"
 ```
 
 </details>
@@ -1713,6 +1763,7 @@ Then the element "#main-nav" should have 3 elements matching ".menu-item"
 >  - Set field values for various input types including selects and WYSIWYG.
 >  - Assert field existence, state, and selected options.
 >  - Support for specialized widgets like color pickers and rich text editors.
+>  - Save the value of a field for later steps.
 >  - Disable browser validation for forms with deferred execution.
 >  - The @disable-form-validation tag disables validation for all forms.
 >  
@@ -1934,6 +1985,20 @@ Fill in end datetime field with date and optionally time
 ```gherkin
 When I fill in the end datetime field "Event period" with the date "2024-01-20" and the time "18:00:00"
 When I fill in the end datetime field "Event period" with the date "2024-01-20" and the time ""
+```
+
+</details>
+
+<details>
+  <summary><code>@When I save the value of the field :field as :name</code></summary>
+
+<br/>
+Save the value of a field for later steps to use as a token
+<br/><br/>
+
+```gherkin
+When I save the value of the field "Reference" as "reference"
+And I visit "/orders/{{ reference }}"
 ```
 
 </details>
@@ -2365,6 +2430,7 @@ When I switch to the root document
 >  - Assert JSONPath existence, type, and element counts.
 >  - Compare the response, or the value at a JSONPath, with a JSON document.
 >  - Validate the response against a JSON Schema.
+>  - Save the value at a JSONPath expression for later steps.
 >  
 >  The steps read the response of the last REST request, so send one with
 >  `When I send a REST :method request to :url` first.
@@ -2436,6 +2502,20 @@ Print the last JSON response
 
 ```gherkin
 When I print the last JSON response
+```
+
+</details>
+
+<details>
+  <summary><code>@When I save the value of the JSON path :path as :name</code></summary>
+
+<br/>
+Save the value at a JSONPath for later steps to use as a token
+<br/><br/>
+
+```gherkin
+When I save the value of the JSON path "$.id" as "order_id"
+And I visit "/orders/{{ order_id }}"
 ```
 
 </details>
@@ -3014,14 +3094,19 @@ Then the link "Return to site content" should not be an absolute link
 
 >  Replace `{{ Key }}` tokens in step arguments and table cells.
 >  - Resolve a token against the `mapping.groups` option.
->  - Fail the step when a key is not mapped.
->  
+>  - Fail the step when a key is not mapped and no step has saved a value
+>  under it.
+>  <br/><br/>
 >  Whitespace inside the braces is ignored, so `{{ Key }}` and `{{Key}}`
 >  resolve identically. Keys are unique across groups, so the group a key was
 >  declared in does not take part in the lookup.
 >  <br/><br/>
 >  The transform matches the token's braces rather than a placeholder name, so
 >  1 map covers every string argument without the step opting in.
+>  <br/><br/>
+>  The steps that save a value, such as `I save the value of the field :field as
+>  :name`, define tokens of the same shape for the rest of the scenario. They
+>  can't save under a configured key, unless the scenario skips this trait.
 >  <br/><br/>
 >  Operates on Gherkin text alone: no Mink session and no backend, so the trait
 >  works in any suite.
@@ -3034,7 +3119,7 @@ Then the link "Return to site content" should not be an absolute link
 | Option | Type | Default | Tag | Description |
 | --- | --- | --- | --- | --- |
 | `mapping.enabled` | boolean | `TRUE` | `@behat-steps-skip:MappingTrait` | If `TRUE`, replaces `{{ Key }}` tokens in step arguments and table cells with values from `groups`, though not in multiline text. If `FALSE`, tokens stay as written. |
-| `mapping.groups` | map | `[]` | - | The values `{{ Key }}` tokens resolve to, as a map of group names to maps of keys and their values. Group names only organize the keys, so a key has to be unique across all groups, and it matches as written, case included. A token whose key no group holds fails the step. |
+| `mapping.groups` | map | `[]` | - | The values `{{ Key }}` tokens resolve to, as a map of group names to maps of keys and their values. Group names only organize the keys, so a key has to be unique across all groups, and it matches as written, case included. A token whose key no group holds fails the step, unless an earlier step of the scenario saved a value under that name. A step can't save a value under a key a group holds. |
 
 ## MessageTrait
 
@@ -6482,6 +6567,10 @@ When the draggable views items of the view "draggableviews_demo" and the display
 >  Steps resolve the backend that can run Drush commands, not the first one in
 >  the scenario's order. They work in a scenario driven by any other backend
 >  as long as the suite lists a Drush-capable one.
+>  <br/><br/>
+>  A `{{ name }}` token naming a saved value stays in 1 word of the command. A
+>  value starting with `-` fails the step where Drush would read it as an
+>  option.
 
 
 <details>
