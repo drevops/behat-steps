@@ -1028,7 +1028,7 @@ JS;
     $markup = $this->fieldGetWysiwygValue($this->fieldGetWysiwyg($this->stringFixStepArgument($field)));
     $value = $this->stringFixStepArgument($value);
 
-    return str_contains($markup, $value) || str_contains($this->fieldExtractMarkupText($markup), $this->stringNormalizeWhitespace($value));
+    return str_contains($markup, $value) || str_contains($this->fieldExtractMarkupText($markup), $this->stringNormalizeWhitespace(str_replace("\u{00A0}", ' ', $value)));
   }
 
   /**

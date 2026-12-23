@@ -156,6 +156,7 @@ class FieldTraitTest extends UnitTestCase {
       'text across sections' => ['<section>Welcome</section><section>home</section>', 'Welcome home', TRUE],
       'paragraphs do not run together' => ['<p>Welcome</p><p>home</p>', 'Welcomehome', FALSE],
       'entities' => ['<p>Fish &amp; chips&nbsp;shop</p>', 'Fish & chips shop', TRUE],
+      'non-breaking space in the value' => ['<p>Fish &amp; chips&nbsp;shop</p>', "chips\u{00A0}shop", TRUE],
       'plain text' => ['Welcome home', 'home', TRUE],
       'letter case differs' => ['<p>Welcome</p>', 'welcome', FALSE],
       'absent' => ['<p>Welcome</p>', 'Goodbye', FALSE],

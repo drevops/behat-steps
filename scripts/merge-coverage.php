@@ -82,9 +82,9 @@ function load_subprocess_coverage(string $file): mixed {
     return include $file;
   }
 
-  // The first line break ends the opening marker's line, and the last one
-  // precedes the closing marker.
-  return unserialize(substr($parts[1], strpos($parts[1], PHP_EOL) + 1, -1));
+  // The quote and the line break that end the opening marker's line, and the
+  // line break before the closing marker, are not part of the value.
+  return unserialize(trim($parts[1], "'\r\n"));
 }
 
 $subprocess_files = [];
