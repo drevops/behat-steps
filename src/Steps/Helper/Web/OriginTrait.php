@@ -51,7 +51,8 @@ trait OriginTrait {
       return NULL;
     }
 
-    return preg_match('#^https?://[^/?\#]+#i', $url, $matches) === 1 ? strtolower($matches[0]) : NULL;
+    // A URL can carry credentials, and an origin appears in failure messages.
+    return preg_match('#^(https?://)(?:[^/?\#]*@)?([^/?\#]+)#i', $url, $matches) === 1 ? strtolower($matches[1] . $matches[2]) : NULL;
   }
 
   /**

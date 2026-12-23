@@ -60,6 +60,8 @@ class OriginTraitTest extends UnitTestCase {
     yield 'port' => ['https://example.com:8443/', 'https://example.com:8443'];
     yield 'query without a path' => ['http://example.com?a=/', 'http://example.com'];
     yield 'uppercase' => ['HTTP://Example.com/Page', 'http://example.com'];
+    yield 'credentials' => ['https://user:p@ss@example.com:8443/page', 'https://example.com:8443'];
+    yield 'at sign in the path' => ['http://example.com/@user', 'http://example.com'];
     yield 'blank page' => ['about:blank', NULL];
     yield 'inline page' => ['data:text/html,http://example.com', NULL];
     yield 'browser page' => ['chrome-error://chromewebdata/', NULL];
