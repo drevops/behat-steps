@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace DrevOps\BehatSteps\Tests\Unit\Steps\Drupal;
 
+use Behat\Gherkin\Node\PyStringNode;
 use Behat\Mink\Driver\DriverInterface;
 use Behat\Mink\Exception\ExpectationException;
 use Behat\Mink\Mink;
@@ -31,6 +32,15 @@ class EmailTraitTest extends UnitTestCase {
     ['subject' => 'Your Account Verification code', 'params' => ['body' => 'Codes: http://example.com/code/1 http://example.com/code/2']],
     ['subject' => 'Welcome', 'params' => ['body' => 'Welcome aboard.']],
     ['subject' => 'Monthly report', 'params' => ['body' => 'See attached.', 'attachments' => [['filename' => 'report.pdf'], ['content' => 'An entry without a file name']]]],
+  ];
+
+  /**
+   * Collected messages that each match only a part of a combined condition.
+   */
+  protected const RECIPIENT_MESSAGES = [
+    ['to' => 'jane@example.com', 'subject' => 'Your order', 'body' => "Thank you for your order\n", 'headers' => ['Cc' => 'copy@example.com, second@example.com'], 'params' => []],
+    ['to' => 'bob@example.com,jane@example.com', 'subject' => 'Your order', 'body' => "Your receipt\r\nTotal:  5\r\n", 'headers' => ['bcc' => 'hidden@example.com'], 'params' => ['attachments' => [['filename' => 'invoice.pdf']]]],
+    ['to' => 'bob@example.com', 'subject' => 'Password reset', 'body' => "Reset your password\n", 'headers' => [], 'params' => ['attachments' => [['filename' => 'help.pdf']]]],
   ];
 
   #[DataProvider('dataProviderExtractLinks')]
@@ -247,6 +257,96 @@ class EmailTraitTest extends UnitTestCase {
     yield 'email with other attachments, part of a subject' => ['emailAssertMessageContainsAttachmentWithSubjectContaining', 'summary.pdf', 'report', 'The file "summary.pdf" is not attached to the email with subject containing "report".'];
   }
 
+  #[DataProvider('dataProviderAssertMessageMatchesOneEmail')]
+  public function testAssertMessageMatchesOneEmail(string $method, array $arguments, ?string $expected_message): void {
+    $context = $this->createContext(static::RECIPIENT_MESSAGES);
+
+    if ($expected_message === NULL) {
+      $this->expectNotToPerformAssertions();
+    }
+    else {
+      $this->expectException(ExpectationException::class);
+      $this->expectExceptionMessage($expected_message);
+    }
+
+    $context->{$method}(...$arguments);
+  }
+
+  public static function dataProviderAssertMessageMatchesOneEmail(): \Iterator {
+    $content = 'emailAssertMessageSentToAddressWithContent';
+    yield 'content, same email' => [$content, ['jane@example.com', static::createPyString('Thank you for your order')], NULL];
+    yield 'content, a later email to the address' => [$content, ['jane@example.com', static::createPyString("Your receipt\nTotal:  5")], NULL];
+    yield 'content, whitespace inside differs' => [$content, ['jane@example.com', static::createPyString("Your receipt\nTotal: 5")], 'Unable to find an email sent to the address "jane@example.com" where the field "body" should be "Your receipt'];
+    yield 'content, part of the body' => [$content, ['jane@example.com', static::createPyString('Thank you')], 'Unable to find an email sent to the address "jane@example.com" where the field "body" should be "Thank you" retrieved from test email collector.'];
+    yield 'content, another email' => [$content, ['jane@example.com', static::createPyString('Reset your password')], 'Unable to find an email sent to the address "jane@example.com" where the field "body" should be "Reset your password" retrieved from test email collector.'];
+    yield 'content, no email to the address' => [$content, ['eve@example.com', static::createPyString('Reset your password')], 'Unable to find an email that should be sent to "eve@example.com" retrieved from test email collector.'];
+
+    $containing = 'emailAssertMessageSentToAddressWithContentContaining';
+    yield 'containing, same email' => [$containing, ['jane@example.com', static::createPyString('Total: 5')], NULL];
+    yield 'containing, another email' => [$containing, ['jane@example.com', static::createPyString('password')], 'Unable to find an email sent to the address "jane@example.com" where the field "body" should contain text "password" retrieved from test email collector.'];
+
+    $not_containing = 'emailAssertMessageSentToAddressNotContains';
+    yield 'not containing, text in another email' => [$not_containing, ['jane@example.com', static::createPyString('password')], NULL];
+    yield 'not containing, text in 1 of 2 emails to the address' => [$not_containing, ['jane@example.com', static::createPyString('receipt')], NULL];
+    yield 'not containing, text in another case in 1 of the emails' => [$not_containing, ['jane@example.com', static::createPyString('you')], NULL];
+    yield 'not containing, letters every email to the address has' => [$not_containing, ['jane@example.com', static::createPyString('r')], 'Unable to find an email sent to the address "jane@example.com" where the field "body" should not contain text "r" retrieved from test email collector.'];
+    yield 'not containing, no email to the address' => [$not_containing, ['eve@example.com', static::createPyString('password')], 'Unable to find an email that should be sent to "eve@example.com" retrieved from test email collector.'];
+
+    $no_content = 'emailAssertMessageNotSentToAddressWithContent';
+    yield 'no content, content in another email' => [$no_content, ['jane@example.com', static::createPyString('Reset your password')], NULL];
+    yield 'no content, part of the body' => [$no_content, ['jane@example.com', static::createPyString('Thank you')], NULL];
+    yield 'no content, same email' => [$no_content, ['bob@example.com', static::createPyString('Reset your password')], 'Found an email sent to the address "bob@example.com" where the field "body" is "Reset your password" retrieved from test email collector, but it should not be.'];
+
+    $no_containing = 'emailAssertMessageNotSentToAddressWithContentContaining';
+    yield 'no containing, text in another email' => [$no_containing, ['jane@example.com', static::createPyString('password')], NULL];
+    yield 'no containing, same email' => [$no_containing, ['bob@example.com', static::createPyString('password')], 'Found an email sent to the address "bob@example.com" where the field "body" contains text "password" retrieved from test email collector, but it should not.'];
+    yield 'no containing, cc recipient' => [$no_containing, ['second@example.com', static::createPyString('order')], 'Found an email sent to the address "second@example.com"'];
+    yield 'no containing, cc recipient of another email' => [$no_containing, ['second@example.com', static::createPyString('password')], NULL];
+    yield 'no containing, bcc recipient' => [$no_containing, ['hidden@example.com', static::createPyString('receipt')], 'Found an email sent to the address "hidden@example.com"'];
+
+    $subject = 'emailAssertMessageSentToAddressWithSubject';
+    yield 'subject, same email' => [$subject, ['Your order', 'jane@example.com'], NULL];
+    yield 'subject, part of it' => [$subject, ['order', 'jane@example.com'], 'Unable to find an email with the subject "order" sent to the address "jane@example.com" retrieved from test email collector.'];
+    yield 'subject, another email' => [$subject, ['Password reset', 'jane@example.com'], 'Unable to find an email with the subject "Password reset" sent to the address "jane@example.com" retrieved from test email collector.'];
+
+    $attachment = 'emailAssertMessageContainsAttachmentToAddressWithSubject';
+    yield 'attachment, a later email that matches' => [$attachment, ['invoice.pdf', 'jane@example.com', 'Your order'], NULL];
+    yield 'attachment, another email' => [$attachment, ['help.pdf', 'jane@example.com', 'Your order'], 'The file "help.pdf" is not attached to the email with the subject "Your order" sent to the address "jane@example.com".'];
+    yield 'attachment, no email matches' => [$attachment, ['help.pdf', 'jane@example.com', 'Password reset'], 'Unable to find an email with the subject "Password reset" sent to the address "jane@example.com" retrieved from test email collector.'];
+  }
+
+  #[DataProvider('dataProviderFindMessage')]
+  public function testFindMessage(string $field, string $value, bool $is_exact, ?int $expected): void {
+    $message = $this->createContext(static::RECIPIENT_MESSAGES)->emailFindMessage($field, static::createPyString($value), $is_exact);
+
+    $this->assertSame($expected === NULL ? NULL : static::RECIPIENT_MESSAGES[$expected], $message);
+  }
+
+  public static function dataProviderFindMessage(): \Iterator {
+    yield 'exact, whole subject' => ['subject', 'Password reset', TRUE, 2];
+    yield 'exact, part of a subject' => ['subject', 'Password', TRUE, NULL];
+    yield 'exact, whitespace around the value' => ['subject', ' Password reset ', TRUE, 2];
+    yield 'exact, line breaks' => ['body', "Your receipt\nTotal:  5", TRUE, 1];
+    yield 'partial, collapsed whitespace' => ['body', 'receipt Total: 5', FALSE, 1];
+    yield 'partial, cc header' => ['cc', 'copy@example.com', FALSE, 0];
+    yield 'exact, part of the cc header' => ['cc', 'copy@example.com', TRUE, NULL];
+    yield 'exact, bcc header in lower case' => ['bcc', 'hidden@example.com', TRUE, 1];
+    yield 'field no email has' => ['from', 'site@example.com', FALSE, NULL];
+  }
+
+  public function testFieldIgnoresTopLevelCopyRecipients(): void {
+    $context = $this->createContext([['cc' => 'ignored@example.com', 'headers' => ['Cc' => 'copy@example.com']]]);
+
+    $this->assertNull($context->emailFindMessage('cc', static::createPyString('ignored@example.com')));
+  }
+
+  public function testGetMessagesToAddressWithSubject(): void {
+    $context = $this->createContext(static::RECIPIENT_MESSAGES);
+
+    $this->assertSame([1 => static::RECIPIENT_MESSAGES[1]], $context->emailGetMessagesToAddressWithSubject('bob@example.com', 'Your order'));
+    $this->assertSame([], $context->emailGetMessagesToAddressWithSubject('jane@example.com', 'Password reset'));
+  }
+
   public function testCollectorIsEnabledFollowsTheScenario(): void {
     $context = $this->createCollectorContext();
 
@@ -364,6 +464,13 @@ class EmailTraitTest extends UnitTestCase {
     $session->method('getDriver')->willReturn($this->createStub(DriverInterface::class));
 
     return $session;
+  }
+
+  /**
+   * Creates the multiline argument a step receives.
+   */
+  protected static function createPyString(string $value): PyStringNode {
+    return new PyStringNode(explode("\n", $value), 1);
   }
 
   /**

@@ -53,7 +53,7 @@ When no step says what a scenario needs, an AI coding agent can write a step of 
 | [Drupal\DraggableviewsTrait](#drupaldraggableviewstrait) | 3 | Order items in the Drupal Draggable Views. |
 | [Drupal\DrushTrait](#drupaldrushtrait) | 4 | Run Drush commands and assert their output. |
 | [Drupal\EckTrait](#drupalecktrait) | 5 | Manage Drupal ECK entities of an existing entity type and bundle. |
-| [Drupal\EmailTrait](#drupalemailtrait) | 11 | Test Drupal email functionality with content verification. |
+| [Drupal\EmailTrait](#drupalemailtrait) | 12 | Test Drupal email functionality with content verification. |
 | [Drupal\EntityTrait](#drupalentitytrait) | 3 | Create entities of a type that has no dedicated trait, and reference them. |
 | [Drupal\FileTrait](#drupalfiletrait) | 6 | Manage Drupal file entities with upload and storage operations. |
 | [Drupal\MediaTrait](#drupalmediatrait) | 5 | Manage Drupal media entities with type-specific field handling. |
@@ -2532,7 +2532,7 @@ Find the first link in a collected email whose URL contains a value
   <summary><code>public function emailFindMessage(string $field, PyStringNode $string, bool $is_exact = FALSE): ?array</code></summary>
 
 <br/>
-Find an email message whose field contains a value
+Find the first collected email whose field matches a value
 <br/><br/>
 
 </details>
@@ -2569,6 +2569,15 @@ Get the first collected email by exact or partial subject
 
 <br/>
 Get the collected emails sent to an address
+<br/><br/>
+
+</details>
+
+<details>
+  <summary><code>public function emailGetMessagesToAddressWithSubject(string $address, string $subject): array</code></summary>
+
+<br/>
+Get the collected emails sent to an address with a subject
 <br/><br/>
 
 </details>

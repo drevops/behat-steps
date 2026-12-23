@@ -38,11 +38,19 @@ Feature: Check that EmailTrait works
       """
     And the email field "body" should be:
       """
+      Line one of the test email content
+      Line two of the test email content
       Line three   with   tabs and    spaces
       """
     And the email field "body" should not be:
       """
+      Line one of the test email content
+      Line two of the test email content
       Line three with tabs and spaces
+      """
+    And the email field "body" should not be:
+      """
+      Line two of the test email content
       """
     But the email field "body" should contain:
       """
@@ -1080,3 +1088,157 @@ Feature: Check that EmailTrait works
       """
       Email message number: 0
       """
+
+  @email @same-message
+  Scenario: As a developer, I want each condition of a step to hold on the same email
+    When I send test email to "jane@example.com" with subject "Your order" and attachment "invoice.pdf" and body:
+      """
+      Thank you for your order
+      """
+    And I send test email to "bob@example.com" with subject "Password reset" and attachment "help.pdf" and body:
+      """
+      Reset your password
+      """
+    Then an email with the subject "Your order" should have been sent to the address "jane@example.com"
+    And the file "invoice.pdf" should be attached to the email sent to the address "jane@example.com" with the subject "Your order"
+    And an email should have been sent to the address "jane@example.com" with the content:
+      """
+      Thank you for your order
+      """
+    And an email should have been sent to the address "bob@example.com" with the content containing:
+      """
+      Reset your
+      """
+    And an email should have been sent to the address "jane@example.com" with the content not containing:
+      """
+      Reset your password
+      """
+    And no emails should have been sent to the address "jane@example.com" with the content:
+      """
+      Reset your password
+      """
+    And no emails should have been sent to the address "bob@example.com" with the content containing:
+      """
+      your order
+      """
+
+  @email @same-message
+  Scenario: As a developer, I want the "cc" and "bcc" fields to hold the recipients the email was sent with
+    When I send test email to "to@example.com" with cc "cc@example.com" and bcc "bcc@example.com" with:
+      """
+      Test content
+      """
+    Then the email field "cc" should contain:
+      """
+      cc@example.com
+      """
+    And the email field "bcc" should be:
+      """
+      bcc@example.com
+      """
+    And the email field "cc" should not contain:
+      """
+      bcc@example.com
+      """
+
+  @test-trait:Drupal\EmailTrait @same-message
+  Scenario Outline: Assert that a step fails when 2 emails each match half of it
+    Given some behat configuration
+    And scenario steps tagged with "@email":
+      """
+      When I send test email to "jane@example.com" with subject "Your order" and attachment "invoice.pdf" and body:
+        '''
+        Thank you for your order
+        '''
+      And I send test email to "bob@example.com" with subject "Password reset" and attachment "help.pdf" and body:
+        '''
+        Reset your password
+        '''
+      Then <step>
+        '''
+        Reset your password
+        '''
+      """
+    When I run "behat --no-colors"
+    Then it should fail with an error:
+      """
+      <message>
+      """
+    Examples:
+      | step | message |
+      | an email should have been sent to the address "jane@example.com" with the content: | Unable to find an email sent to the address "jane@example.com" where the field "body" should be "Reset your password" retrieved from test email collector. |
+      | an email should have been sent to the address "jane@example.com" with the content containing: | Unable to find an email sent to the address "jane@example.com" where the field "body" should contain text "Reset your password" retrieved from test email collector. |
+      | an email should have been sent to the address "bob@example.com" with the content not containing: | Unable to find an email sent to the address "bob@example.com" where the field "body" should not contain text "Reset your password" retrieved from test email collector. |
+      | no emails should have been sent to the address "bob@example.com" with the content: | Found an email sent to the address "bob@example.com" where the field "body" is "Reset your password" retrieved from test email collector, but it should not be. |
+      | no emails should have been sent to the address "bob@example.com" with the content containing: | Found an email sent to the address "bob@example.com" where the field "body" contains text "Reset your password" retrieved from test email collector, but it should not. |
+
+  @test-trait:Drupal\EmailTrait @same-message
+  Scenario Outline: Assert that a recipient and subject step fails when 2 emails each match half of it
+    Given some behat configuration
+    And scenario steps tagged with "@email":
+      """
+      When I send test email to "jane@example.com" with subject "Your order" and attachment "invoice.pdf" and body:
+        '''
+        Thank you for your order
+        '''
+      And I send test email to "bob@example.com" with subject "Password reset" and attachment "help.pdf" and body:
+        '''
+        Reset your password
+        '''
+      Then <step>
+      """
+    When I run "behat --no-colors"
+    Then it should fail with an error:
+      """
+      <message>
+      """
+    Examples:
+      | step | message |
+      | an email with the subject "Password reset" should have been sent to the address "jane@example.com" | Unable to find an email with the subject "Password reset" sent to the address "jane@example.com" retrieved from test email collector. |
+      | the file "help.pdf" should be attached to the email sent to the address "jane@example.com" with the subject "Password reset" | Unable to find an email with the subject "Password reset" sent to the address "jane@example.com" retrieved from test email collector. |
+      | the file "help.pdf" should be attached to the email sent to the address "jane@example.com" with the subject "Your order" | The file "help.pdf" is not attached to the email with the subject "Your order" sent to the address "jane@example.com". |
+
+  @test-trait:Drupal\EmailTrait @same-message
+  Scenario: Assert that the "cc" field assertion reads the recipient the email was sent with
+    Given some behat configuration
+    And scenario steps tagged with "@email":
+      """
+      When I send test email to "to@example.com" with cc "cc@example.com" with:
+        '''
+        Test content
+        '''
+      Then the email field "cc" should not contain:
+        '''
+        cc@example.com
+        '''
+      """
+    When I run "behat --no-colors"
+    Then it should fail with an error:
+      """
+      Found an email where the field "cc" contains text "cc@example.com" retrieved from test email collector, but it should not.
+      """
+
+  @test-trait:Drupal\EmailTrait @same-message
+  Scenario Outline: Assert that "should be" fails on a partial match
+    Given some behat configuration
+    And scenario steps tagged with "@email":
+      """
+      When I send test email to "test@example.com" with:
+        '''
+        Test content
+        '''
+      Then the email <subject> should be:
+        '''
+        <value>
+        '''
+      """
+    When I run "behat --no-colors"
+    Then it should fail with an error:
+      """
+      Unable to find an email where the <subject> should be "<value>" retrieved from test email collector.
+      """
+    Examples:
+      | subject               | value      |
+      | field "body"          | Test       |
+      | field "subject"       | Test       |
+      | header "Content-Type" | text/plain |
