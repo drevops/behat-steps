@@ -49,7 +49,7 @@ services:
       - container:amazeeio-ssh-agent ### Local overrides to mount host SSH keys. Automatically removed in CI.
 
   php:
-    image: uselagoon/php-${PHP_VERSION:-8.3}-fpm:26.11.1
+    image: uselagoon/php-${PHP_VERSION:-8.3}-fpm:26.12.1
     <<: [*default-volumes, *default-user]
     environment:
       <<: *default-environment
@@ -57,7 +57,7 @@ services:
       - cli
 
   nginx:
-    image: uselagoon/nginx-drupal:26.11.1@sha256:0e3d6e0ee6c66232ff50a4661f5620fe341baeb0bd4fb078f7785c5c9c1035c7
+    image: uselagoon/nginx-drupal:26.12.1@sha256:90c8a9fa9927ce7fc10b542c4d71b2bba3cb6db272429826e2d3fbfc206e5c90
     <<: [*default-volumes, *default-user]
     environment:
       <<: *default-environment
@@ -68,14 +68,14 @@ services:
       - default
 
   mariadb:
-    image: uselagoon/mariadb-10.11-drupal:26.11.1@sha256:a3cdffbbc855f2e6e42ea8884cc7050925d799528c5d876bf582af0af61d7765
+    image: uselagoon/mariadb-10.11-drupal:26.12.1@sha256:d9615411bc07aa0befd9c5e37d7ac4769da3e46a1e91da49037900747b5e1e90
     environment:
       <<: *default-environment
     ports:
       - "3306"
 
   chrome:
-    image: selenium/standalone-chromium:156.0@sha256:b211549a4c35f11826bc1a7559b9f23ff055198517f8cb7d49ef74df01c5e38d
+    image: selenium/standalone-chromium:156.0@sha256:d0e779c70b1a656007100111274aebef9e40075a24bb6c138de2025de092e1b3
     ports:
       - "7900" # Find the noVNC URL on host with 'ahoy info'.
     expose:
@@ -97,7 +97,7 @@ services:
       - cli
 
   wait_dependencies:
-    image: drevops/docker-wait-for-dependencies:26.10.0@sha256:0a44e138673116e9cfa3e94dd4df29c97f56c0b8f0fdee58c1dc123dd9b52b08
+    image: drevops/docker-wait-for-dependencies:26.12.2@sha256:664504cb1afe72782fe9ae801a14f90fa6f3a4c65b4ec6ed857c67bc96f025c6
     depends_on:
       - cli
       - mariadb
