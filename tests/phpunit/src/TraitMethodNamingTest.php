@@ -44,6 +44,7 @@ class TraitMethodNamingTest extends UnitTestCase {
    * Verbs the published helpers name their action with.
    */
   protected const VERBS = [
+    'Answer',
     'Apply',
     'Assert',
     'Assess',
@@ -88,6 +89,7 @@ class TraitMethodNamingTest extends UnitTestCase {
     'Run',
     'Send',
     'Set',
+    'Start',
     'Substitute',
     'Transpose',
     'Unselect',

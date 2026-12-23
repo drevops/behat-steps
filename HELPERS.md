@@ -34,6 +34,7 @@ When no step says what a scenario needs, an AI coding agent can write a step of 
 | [TableTrait](#tabletrait) | 10 | Interact with HTML table elements and assert their content. |
 | [WaitTrait](#waittrait) | 8 | Wait for time to pass, AJAX to finish or the page to change. |
 | [XmlTrait](#xmltrait) | 9 | Assert XML responses with element and attribute checks. |
+| [DialogTrait](#dialogtrait) | 6 | Answers the browser dialogs of a page and records their messages. |
 | [FixtureDirectoryTrait](#fixturedirectorytrait) | 5 | Resolves fixture files in the directory Mink's `files_path` parameter names. |
 | [HeadingTrait](#headingtrait) | 1 | Finds a heading by its text within the page or an element of it. |
 | [JsonPathTrait](#jsonpathtrait) | 4 | Looks up values in decoded JSON with JSONPath expressions. |
@@ -2097,6 +2098,66 @@ Get the channel element of an RSS 2.0 response
 
 <br/>
 Parse XML content without altering the cached document
+<br/><br/>
+
+</details>
+
+## DialogTrait
+
+[Source](src/Steps/Helper/Web/DialogTrait.php)
+
+> Answers the browser dialogs of a page and records their messages.
+
+<details>
+  <summary><code>public function dialogAnswerConfirmations(bool $is_accepted): void</code></summary>
+
+<br/>
+Answer every confirmation the same way for the rest of the scenario
+<br/><br/>
+
+</details>
+
+<details>
+  <summary><code>public function dialogAnswerPrompts(string $value): void</code></summary>
+
+<br/>
+Answer every prompt with a value for the rest of the scenario
+<br/><br/>
+
+</details>
+
+<details>
+  <summary><code>public function dialogAssertMessageExists(string $message): void</code></summary>
+
+<br/>
+Assert that a dialog with a message opened
+<br/><br/>
+
+</details>
+
+<details>
+  <summary><code>public function dialogAssertMessageNotExists(string $message): void</code></summary>
+
+<br/>
+Assert that no dialog with a message opened
+<br/><br/>
+
+</details>
+
+<details>
+  <summary><code>public function dialogGetMessages(): array</code></summary>
+
+<br/>
+Return the message of every dialog recorded in this scenario
+<br/><br/>
+
+</details>
+
+<details>
+  <summary><code>public function dialogStartRecording(): void</code></summary>
+
+<br/>
+Record the dialogs that open from the next step on
 <br/><br/>
 
 </details>

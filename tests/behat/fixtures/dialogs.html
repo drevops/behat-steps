@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Browser dialogs</title>
+</head>
+<body>
+<h1>Browser dialogs</h1>
+
+<p id="status"></p>
+<p id="result"></p>
+
+<button type="button" id="preview">Preview</button>
+<button type="button" id="archive">Archive</button>
+<button type="button" id="rename">Rename</button>
+<a href="dialogs.html?deleted=1" id="delete">Delete</a>
+
+<script>
+  (function () {
+    function show(text) {
+      document.getElementById('result').textContent = text;
+    }
+
+    if (window.location.search === '?deleted=1') {
+      document.getElementById('status').textContent = 'The item was deleted.';
+    }
+
+    document.getElementById('preview').addEventListener('click', function () {
+      window.alert('The preview is ready.');
+      show('Previewed');
+    });
+
+    document.getElementById('archive').addEventListener('click', function () {
+      show(window.confirm('Archive this item?\nIt moves to the archive.') ? 'Archived' : 'Kept');
+    });
+
+    document.getElementById('rename').addEventListener('click', function () {
+      var name = window.prompt('Enter a new name', 'Untitled');
+      show(name === null ? 'Name unchanged' : 'Renamed to ' + name);
+    });
+
+    document.getElementById('delete').addEventListener('click', function (event) {
+      if (!window.confirm('Are you sure you want to delete this item?')) {
+        event.preventDefault();
+      }
+    });
+  })();
+</script>
+</body>
+</html>
