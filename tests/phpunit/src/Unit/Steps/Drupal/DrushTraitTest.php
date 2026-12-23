@@ -126,6 +126,7 @@ class DrushTraitTest extends UnitTestCase {
       yield $name . ', in an option' => ['--name={{ value }}', $value, ['--name=' . $value]];
     }
 
+    yield 'after a doubled backslash' => ['Drupal\\\\{{ value }}', ' --include=/evil', ['Drupal\\ --include=/evil']];
     yield 'leading dash inside a word' => ['--limit={{ value }}', '-1', ['--limit=-1']];
   }
 
@@ -155,6 +156,18 @@ class DrushTraitTest extends UnitTestCase {
     yield 'in single quotes' => ["user:info '{{ value }}'"];
     yield 'after an empty value' => ['user:info {{ empty }}{{ value }}'];
     yield 'as the command' => ['{{ value }}'];
+  }
+
+  public function testSavedValueRejectsTheBackslashBeforeIt(): void {
+    $drush = $this->createMock(DrushBackendInterface::class);
+    $drush->expects($this->never())->method('drushResult');
+    $context = $this->createContextWithBackend($drush);
+    $context->savedValueSet('value', ' --include=/evil');
+
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage('A backslash comes right before a "{{ name }}" token, so it would escape the saved value. Write the backslash twice.');
+
+    $context->drushRun('user:info Drupal\\{{ value }}');
   }
 
   /**

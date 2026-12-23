@@ -93,6 +93,9 @@ trait SavedValueTrait {
    *
    * @return string|null
    *   The quote character, or NULL outside quotes.
+   *
+   * @throws \RuntimeException
+   *   When the command line ends in a backslash that escapes what follows.
    */
   protected function savedValueFindOpenQuote(string $command_line): ?string {
     $quote = NULL;
@@ -103,6 +106,10 @@ trait SavedValueTrait {
 
       if ($char === '\\' && $quote !== "'") {
         $i++;
+
+        if ($i === $length) {
+          throw new \RuntimeException('A backslash comes right before a "{{ name }}" token, so it would escape the saved value. Write the backslash twice.');
+        }
 
         continue;
       }
