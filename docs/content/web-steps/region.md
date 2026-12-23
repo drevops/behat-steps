@@ -1,7 +1,7 @@
 ---
 title: "Page regions - Web steps"
 sidebar_label: "Page regions"
-sidebar_position: 20
+sidebar_position: 21
 description: "Interact with and assert against named page regions."
 custom_edit_url: null
 ---

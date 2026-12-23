@@ -28,6 +28,7 @@ use DrevOps\BehatSteps\Steps\Web\MappingTrait;
 use DrevOps\BehatSteps\Steps\Web\MessageTrait;
 use DrevOps\BehatSteps\Steps\Web\MetatagTrait;
 use DrevOps\BehatSteps\Steps\Web\ModalTrait;
+use DrevOps\BehatSteps\Steps\Web\PageHealthTrait;
 use DrevOps\BehatSteps\Steps\Web\PathTrait;
 use DrevOps\BehatSteps\Steps\Web\RandomTrait;
 use DrevOps\BehatSteps\Steps\Web\RegionTrait;
@@ -79,6 +80,7 @@ class WebContext extends WebRawContext {
   use MessageTrait;
   use MetatagTrait;
   use ModalTrait;
+  use PageHealthTrait;
   use PathTrait;
   use RandomTrait;
   use RegionTrait;
@@ -92,7 +94,7 @@ class WebContext extends WebRawContext {
   /**
    * Rejects a suite that registers more than 1 context carrying this class.
    *
-   * Each registers the same 29 web traits. Behat reports that as a
+   * Each registers every web trait. Behat reports that as a
    * 'RedundantStepException' naming the first step text it reached.
    *
    * The exception says nothing about the cause.

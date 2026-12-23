@@ -34,6 +34,7 @@ use DrevOps\BehatSteps\Steps\Web\JavascriptTrait;
 use DrevOps\BehatSteps\Steps\Web\MappingTrait;
 use DrevOps\BehatSteps\Steps\Web\MessageTrait;
 use DrevOps\BehatSteps\Steps\Web\ModalTrait;
+use DrevOps\BehatSteps\Steps\Web\PageHealthTrait;
 use DrevOps\BehatSteps\Steps\Web\RandomTrait;
 use DrevOps\BehatSteps\Steps\Web\RestTrait;
 use DrevOps\BehatSteps\Steps\Web\TableTrait;
@@ -74,6 +75,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 #[CoversTrait(MappingTrait::class)]
 #[CoversTrait(MessageTrait::class)]
 #[CoversTrait(ModalTrait::class)]
+#[CoversTrait(PageHealthTrait::class)]
 #[CoversTrait(RandomTrait::class)]
 #[CoversTrait(RestTrait::class)]
 #[CoversTrait(TableTrait::class)]

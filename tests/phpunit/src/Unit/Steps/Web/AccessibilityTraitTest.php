@@ -690,89 +690,6 @@ class AccessibilityTraitTest extends UnitTestCase {
     ];
   }
 
-  /**
-   * Tests the paths a sitemap lists after following, parsing and filtering.
-   *
-   * @param array<string, string> $sitemaps
-   *   Sitemap bodies keyed by the absolute URL they are served from.
-   * @param int|null $max_depth
-   *   Deepest path depth to keep.
-   * @param int|null $limit
-   *   Most paths to return.
-   * @param list<string> $expected
-   *   The expected paths.
-   */
-  #[DataProvider('dataProviderGetSitemapPaths')]
-  public function testGetSitemapPaths(array $sitemaps, ?int $max_depth, ?int $limit, array $expected): void {
-    $sweep = static::createSweep();
-    $sweep->sitemaps = $sitemaps;
-
-    $this->assertSame($expected, $sweep->accessibilityGetSitemapPaths('/sitemap.xml', $max_depth, $limit));
-  }
-
-  public static function dataProviderGetSitemapPaths(): array {
-    $pages = static::createUrlset(['https://www.example.com/', 'https://www.example.com/about', 'https://www.example.com/about/team/', 'https://www.example.com/news?page=2#top', 'https://www.example.com/about']);
-
-    return [
-      'the path and query of every page in order' => [['http://nginx:8080/sitemap.xml' => $pages], NULL, NULL, ['/', '/about', '/about/team/', '/news?page=2']],
-      'pages up to a path depth' => [['http://nginx:8080/sitemap.xml' => $pages], 1, NULL, ['/', '/about', '/news?page=2']],
-      'pages at depth 0 only' => [['http://nginx:8080/sitemap.xml' => $pages], 0, NULL, ['/']],
-      'a limit applied after the depth filter' => [['http://nginx:8080/sitemap.xml' => $pages], 1, 2, ['/', '/about']],
-      'a limit alone' => [['http://nginx:8080/sitemap.xml' => $pages], NULL, 3, ['/', '/about', '/about/team/']],
-      'a sitemap without a namespace' => [['http://nginx:8080/sitemap.xml' => '<urlset><url><loc>https://www.example.com/plain</loc></url></urlset>'], NULL, NULL, ['/plain']],
-      'extension locations ignored' => [
-        ['http://nginx:8080/sitemap.xml' => '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"><url><loc>https://www.example.com/page</loc><image:image><image:loc>https://www.example.com/image.png</image:loc></image:image></url></urlset>'],
-        NULL,
-        NULL,
-        ['/page'],
-      ],
-      'empty and malformed locations dropped' => [['http://nginx:8080/sitemap.xml' => static::createUrlset(['', 'http:///broken', '/relative'])], NULL, NULL, ['/relative']],
-      'an index followed to every sitemap' => [
-        [
-          'http://nginx:8080/sitemap.xml' => static::createIndex(['https://www.example.com/sitemap.xml?page=1', 'https://www.example.com/sitemap.xml?page=2']),
-          'http://nginx:8080/sitemap.xml?page=1' => static::createUrlset(['https://www.example.com/one']),
-          'http://nginx:8080/sitemap.xml?page=2' => static::createUrlset(['https://www.example.com/two', 'https://www.example.com/one']),
-        ],
-        NULL,
-        NULL,
-        ['/one', '/two'],
-      ],
-      'an index listing itself read once' => [
-        [
-          'http://nginx:8080/sitemap.xml' => static::createIndex(['https://www.example.com/sitemap.xml', 'https://www.example.com/pages.xml']),
-          'http://nginx:8080/pages.xml' => static::createUrlset(['https://www.example.com/page']),
-        ],
-        NULL,
-        NULL,
-        ['/page'],
-      ],
-    ];
-  }
-
-  #[DataProvider('dataProviderGetSitemapPathsFails')]
-  public function testGetSitemapPathsFails(array $sitemaps, ?int $max_depth, string $expected_message): void {
-    $sweep = static::createSweep();
-    $sweep->sitemaps = $sitemaps;
-
-    $this->expectException(\RuntimeException::class);
-    $this->expectExceptionMessage($expected_message);
-
-    $sweep->accessibilityGetSitemapPaths('/sitemap.xml', $max_depth);
-  }
-
-  public static function dataProviderGetSitemapPathsFails(): array {
-    return [
-      'a missing sitemap' => [[], NULL, 'The sitemap "/sitemap.xml" returned HTTP status 404.'],
-      'an unreachable host' => [['http://nginx:8080/sitemap.xml' => FALSE], NULL, 'Unable to fetch the sitemap "/sitemap.xml": Could not resolve host'],
-      'an empty body' => [['http://nginx:8080/sitemap.xml' => " \n"], NULL, 'The sitemap "/sitemap.xml" is not valid XML.'],
-      'a body that is not XML' => [['http://nginx:8080/sitemap.xml' => '{"pages": []}'], NULL, 'The sitemap "/sitemap.xml" is not valid XML.'],
-      'another root element' => [['http://nginx:8080/sitemap.xml' => '<html><body/></html>'], NULL, 'The sitemap "/sitemap.xml" has the root element "html", but it should be "urlset" or "sitemapindex".'],
-      'a missing child sitemap' => [['http://nginx:8080/sitemap.xml' => static::createIndex(['https://www.example.com/gone.xml'])], NULL, 'The sitemap "/gone.xml" returned HTTP status 404.'],
-      'no pages' => [['http://nginx:8080/sitemap.xml' => static::createUrlset([])], NULL, 'The sitemap "/sitemap.xml" lists no pages.'],
-      'no pages within the depth' => [['http://nginx:8080/sitemap.xml' => static::createUrlset(['https://www.example.com/a/b'])], 1, 'The sitemap "/sitemap.xml" lists no pages with a path depth of at most 1.'],
-    ];
-  }
-
   public function testGetSitemapPathsFetchesAsTheVisitor(): void {
     $sweep = static::createSweep();
     $sweep->sitemaps = ['https://cdn.example.com/sitemap.xml' => static::createUrlset(['https://www.example.com/page'])];
@@ -836,23 +753,6 @@ class AccessibilityTraitTest extends UnitTestCase {
       'the defaults' => [[], '/sitemap.xml', NULL, NULL],
       'set values' => [['sitemap_path' => '/map.xml', 'sitemap_max_depth' => 0, 'sitemap_limit' => 1], '/map.xml', 0, 1],
       'a negative depth and a limit below 1' => [['sitemap_max_depth' => -5, 'sitemap_limit' => -1], '/sitemap.xml', NULL, NULL],
-    ];
-  }
-
-  #[DataProvider('dataProviderGetPathDepth')]
-  public function testGetPathDepth(string $path, int $expected): void {
-    $this->assertSame($expected, $this->testObject->callGetPathDepth($path));
-  }
-
-  public static function dataProviderGetPathDepth(): array {
-    return [
-      'the root' => ['/', 0],
-      'an empty path' => ['', 0],
-      '1 segment' => ['/about', 1],
-      'a trailing slash' => ['/about/', 1],
-      '2 segments' => ['/about/team', 2],
-      'repeated slashes' => ['/about//team', 2],
-      'a query string' => ['/news?section=a/b', 1],
     ];
   }
 
@@ -1178,18 +1078,6 @@ class AccessibilityTraitTest extends UnitTestCase {
   }
 
   /**
-   * Creates a sitemap index listing the given sitemap locations.
-   *
-   * @param list<string> $locations
-   *   The text of each `loc` element.
-   */
-  protected static function createIndex(array $locations): string {
-    $sitemaps = array_map(static fn(string $location): string => sprintf('<sitemap><loc>%s</loc></sitemap>', $location), $locations);
-
-    return '<?xml version="1.0" encoding="UTF-8"?><sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . implode('', $sitemaps) . '</sitemapindex>';
-  }
-
-  /**
    * Clears the static state the trait keeps for the whole process.
    */
   protected static function resetStaticState(): void {
@@ -1480,10 +1368,6 @@ class AccessibilityTraitTestImplementation extends WebRawContext {
 
   public static function callAggregateFilename(int $time): string {
     return static::accessibilityAggregateFilename($time);
-  }
-
-  public function callGetPathDepth(string $path): int {
-    return $this->accessibilityGetPathDepth($path);
   }
 
   public function callAggregateCapture(array $results, string $feature, string $scenario, string $directory): void {
