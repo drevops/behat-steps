@@ -758,12 +758,12 @@ class Core implements CoreInterface, AuthenticationCapabilityInterface, Creation
     // 'AccountCancellation' exists from Drupal 11.5, and 11.4 has only
     // 'user_cancel()'.
     if (class_exists(AccountCancellation::class)) {
-      // @codeCoverageIgnoreStart
       \Drupal::service(AccountCancellation::class)->cancel([], $uid, 'user_cancel_delete');
-      // @codeCoverageIgnoreEnd
     }
     else {
+      // @codeCoverageIgnoreStart
       user_cancel([], $uid, 'user_cancel_delete');
+      // @codeCoverageIgnoreEnd
     }
 
     // Either call schedules the deletion via batch, so the batch runs to
