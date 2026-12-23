@@ -31,32 +31,32 @@ Feature: Check that MediaLibraryTrait works
       | path      |
       | image.png |
     And the following "image" media exist:
-      | name              | field_media_image |
-      | [TEST] Old photo  | image.png         |
-      | [TEST] Filler 01 | image.png         |
-      | [TEST] Filler 02 | image.png         |
-      | [TEST] Filler 03 | image.png         |
-      | [TEST] Filler 04 | image.png         |
-      | [TEST] Filler 05 | image.png         |
-      | [TEST] Filler 06 | image.png         |
-      | [TEST] Filler 07 | image.png         |
-      | [TEST] Filler 08 | image.png         |
-      | [TEST] Filler 09 | image.png         |
-      | [TEST] Filler 10 | image.png         |
-      | [TEST] Filler 11 | image.png         |
-      | [TEST] Filler 12 | image.png         |
-      | [TEST] Filler 13 | image.png         |
-      | [TEST] Filler 14 | image.png         |
-      | [TEST] Filler 15 | image.png         |
-      | [TEST] Filler 16 | image.png         |
-      | [TEST] Filler 17 | image.png         |
-      | [TEST] Filler 18 | image.png         |
-      | [TEST] Filler 19 | image.png         |
-      | [TEST] Filler 20 | image.png         |
-      | [TEST] Filler 21 | image.png         |
-      | [TEST] Filler 22 | image.png         |
-      | [TEST] Filler 23 | image.png         |
-      | [TEST] Filler 24 | image.png         |
+      | name                | field_media_image | created    |
+      | [TEST] Old photo    | image.png         | 1577836800 |
+      | [TEST] Old photo 01 | image.png         | 1767225600 |
+      | [TEST] Old photo 02 | image.png         | 1767225600 |
+      | [TEST] Old photo 03 | image.png         | 1767225600 |
+      | [TEST] Old photo 04 | image.png         | 1767225600 |
+      | [TEST] Old photo 05 | image.png         | 1767225600 |
+      | [TEST] Old photo 06 | image.png         | 1767225600 |
+      | [TEST] Old photo 07 | image.png         | 1767225600 |
+      | [TEST] Old photo 08 | image.png         | 1767225600 |
+      | [TEST] Old photo 09 | image.png         | 1767225600 |
+      | [TEST] Old photo 10 | image.png         | 1767225600 |
+      | [TEST] Old photo 11 | image.png         | 1767225600 |
+      | [TEST] Old photo 12 | image.png         | 1767225600 |
+      | [TEST] Old photo 13 | image.png         | 1767225600 |
+      | [TEST] Old photo 14 | image.png         | 1767225600 |
+      | [TEST] Old photo 15 | image.png         | 1767225600 |
+      | [TEST] Old photo 16 | image.png         | 1767225600 |
+      | [TEST] Old photo 17 | image.png         | 1767225600 |
+      | [TEST] Old photo 18 | image.png         | 1767225600 |
+      | [TEST] Old photo 19 | image.png         | 1767225600 |
+      | [TEST] Old photo 20 | image.png         | 1767225600 |
+      | [TEST] Old photo 21 | image.png         | 1767225600 |
+      | [TEST] Old photo 22 | image.png         | 1767225600 |
+      | [TEST] Old photo 23 | image.png         | 1767225600 |
+      | [TEST] Old photo 24 | image.png         | 1767225600 |
     And I am logged in as a user with the role "administrator"
     When I visit "/node/add/article"
     And I select the media "[TEST] Old photo" in the media library field "Media"

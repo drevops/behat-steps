@@ -56,6 +56,13 @@ trait MediaLibraryTrait {
   protected const string MEDIA_LIBRARY_ADDED_SELECTOR = '.media-library-widget-modal .js-media-library-add-form-added-media';
 
   /**
+   * CSS selector of the link to the next page of items.
+   *
+   * The mini pager of the Claro theme has no `rel` attribute.
+   */
+  protected const string MEDIA_LIBRARY_NEXT_PAGE_SELECTOR = '#media-library-content .js-pager__items a[rel="next"], #media-library-content .js-pager__items .pager__item--next a';
+
+  /**
    * The longest text of the dialog's errors a failure message quotes.
    */
   protected const int MEDIA_LIBRARY_ERROR_LENGTH = 200;
@@ -83,7 +90,7 @@ trait MediaLibraryTrait {
    *
    * The field is named by its label or its ID, and the item by its whole name.
    * An item that is not on the first page of the library is looked for with the
-   * library's name filter.
+   * library's name filter, on every page of its results.
    *
    * @code
    * When I select the media "Team photo" in the media library field "Image"
@@ -320,15 +327,22 @@ trait MediaLibraryTrait {
     $filter = $page->find('css', '#media-library-content .views-exposed-form input[name="name"]');
     $submit = $page->find('css', '#media-library-content .views-exposed-form [type="submit"]');
 
-    if ($item !== NULL || $filter === NULL || $submit === NULL) {
-      return $item;
+    if ($item === NULL && $filter !== NULL && $submit !== NULL) {
+      $filter->setValue($name);
+      $submit->click();
+      $this->pageChangeWaitForAjax($this->mediaLibraryGetTimeout());
+      $item = $page->find('xpath', $xpath);
     }
 
-    $filter->setValue($name);
-    $submit->click();
-    $this->pageChangeWaitForAjax($this->mediaLibraryGetTimeout());
+    // The filter matches a part of a name, so its results can fill more than
+    // 1 page.
+    while ($item === NULL && ($next = $page->find('css', self::MEDIA_LIBRARY_NEXT_PAGE_SELECTOR)) instanceof NodeElement) {
+      $next->click();
+      $this->pageChangeWaitForAjax($this->mediaLibraryGetTimeout());
+      $item = $page->find('xpath', $xpath);
+    }
 
-    return $page->find('xpath', $xpath);
+    return $item;
   }
 
   /**
