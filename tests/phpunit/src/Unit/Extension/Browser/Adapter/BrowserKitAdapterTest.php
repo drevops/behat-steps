@@ -101,11 +101,14 @@ class BrowserKitAdapterTest extends UnitTestCase {
     $attributes = ['HttpOnly' => TRUE, 'SameSite' => 'Lax'];
 
     yield 'jar over HTTPS' => ['https://example.com/', [], ['Secure' => TRUE] + $attributes];
-    yield 'response over HTTP' => ['http://example.com/', ['id=1; Path=/; Secure'], ['Secure' => TRUE] + $attributes];
-    yield 'response over HTTP in lowercase' => ['http://example.com/', ['id=1;secure'], ['Secure' => TRUE] + $attributes];
-    yield 'response over HTTP without the flag' => ['http://example.com/', ['id=secure; Path=/'], ['Secure' => FALSE] + $attributes];
-    yield 'last header wins' => ['http://example.com/', ['id=1; Secure', 'id=1'], ['Secure' => FALSE] + $attributes];
-    yield 'response setting another cookie' => ['http://example.com/', ['id2=1; Secure'], ['Secure' => NULL] + $attributes];
+    yield 'response over HTTP' => ['http://example.com/', ['id=1; Path=/; HttpOnly; SameSite=Lax; Secure'], ['Secure' => TRUE] + $attributes];
+    yield 'response over HTTP in lowercase' => ['http://example.com/', ['id=1;httponly;samesite=Lax;secure'], ['Secure' => TRUE] + $attributes];
+    yield 'response over HTTP without the flag' => ['http://example.com/', ['id=1; HttpOnly; SameSite=Lax'], ['Secure' => FALSE] + $attributes];
+    yield 'last header wins' => ['http://example.com/', ['id=1; HttpOnly; SameSite=Lax; Secure', 'id=1; HttpOnly; SameSite=Lax'], ['Secure' => FALSE] + $attributes];
+    yield 'response setting another cookie' => ['http://example.com/', ['id2=1; HttpOnly; SameSite=Lax; Secure'], ['Secure' => NULL] + $attributes];
+    yield 'response setting another value' => ['http://example.com/', ['id=old; HttpOnly; SameSite=Lax; Secure'], ['Secure' => NULL] + $attributes];
+    yield 'response setting another path' => ['http://example.com/', ['id=1; HttpOnly; SameSite=Lax', 'id=1; Path=/admin; HttpOnly; SameSite=Lax; Secure'], ['Secure' => FALSE] + $attributes];
+    yield 'malformed header' => ['http://example.com/', ['malformed'], ['Secure' => NULL] + $attributes];
     yield 'response setting no cookie' => ['http://example.com/', [], ['Secure' => NULL] + $attributes];
   }
 

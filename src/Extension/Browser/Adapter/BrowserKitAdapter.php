@@ -108,7 +108,7 @@ class BrowserKitAdapter extends BrowserAdapterBase implements CookieCapabilityIn
     $is_https = parse_url($this->driver->getCurrentUrl(), PHP_URL_SCHEME) === 'https';
 
     return [
-      'Secure' => $is_https ? $cookie->isSecure() : $this->cookieFindSecureInResponse($name),
+      'Secure' => $is_https ? $cookie->isSecure() : $this->cookieFindSecureInResponse($cookie),
       'HttpOnly' => $cookie->isHttpOnly(),
       'SameSite' => (string) $cookie->getSameSite(),
     ];
@@ -148,21 +148,39 @@ class BrowserKitAdapter extends BrowserAdapterBase implements CookieCapabilityIn
   /**
    * Finds whether the last response set a cookie as secure.
    *
-   * @param string $name
-   *   The cookie name.
+   * The native parameter type is 'object': a narrower one would load the
+   * browser driver's classes with this adapter, which must load without them.
+   *
+   * @param \Symfony\Component\BrowserKit\Cookie $cookie
+   *   The cookie, as the jar holds it.
    *
    * @return bool|null
    *   Whether the cookie is secure, or NULL when the response did not set it.
    */
-  protected function cookieFindSecureInResponse(string $name): ?bool {
+  protected function cookieFindSecureInResponse(object $cookie): ?bool {
+    // The parser drops 'Secure' unless the URL is an HTTPS one.
+    $url = (string) preg_replace('#^http:#i', 'https:', $this->driver->getCurrentUrl());
+    $identify = static fn(Cookie $cookie): array => [
+      $cookie->getName(),
+      $cookie->getRawValue(),
+      $cookie->getPath(),
+      $cookie->getDomain(),
+      $cookie->isHttpOnly(),
+      $cookie->getSameSite(),
+    ];
     $is_secure = NULL;
 
     foreach ((array) $this->httpClient()->getInternalResponse()->getHeader('Set-Cookie', FALSE) as $header) {
-      $parts = array_map(trim(...), explode(';', (string) $header));
-      $pair = array_shift($parts);
+      try {
+        $candidate = Cookie::fromString((string) $header, $url);
+      }
+      catch (\InvalidArgumentException) {
+        // The jar ignores a malformed header too.
+        continue;
+      }
 
-      if (str_starts_with($pair, $name . '=')) {
-        $is_secure = in_array('secure', array_map(strtolower(...), $parts), TRUE);
+      if ($identify($candidate) === $identify($cookie)) {
+        $is_secure = $candidate->isSecure();
       }
     }
 
