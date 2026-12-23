@@ -893,6 +893,8 @@ trait EmailTrait {
    *   "to", "cc" or "bcc", or NULL when the address is not a recipient.
    */
   protected function emailFindRecipientField(array $message, string $address): ?string {
+    $address = $this->emailExtractAddresses($address)[0];
+
     foreach (['to', 'cc', 'bcc'] as $field) {
       if (in_array($address, $this->emailExtractAddresses($this->emailGetFieldValue($message, $field)), TRUE)) {
         return $field;
@@ -903,24 +905,21 @@ trait EmailTrait {
   }
 
   /**
-   * Extract the addresses from a list of recipients.
+   * Extract the bare addresses from a list of recipients.
    *
    * @param string $recipients
    *   The comma-separated recipients, each a bare address or a display name
    *   followed by an address in angle brackets.
    *
-   * @return array<int, string>
-   *   Each recipient as written, followed by the bare addresses of those that
-   *   have a display name.
+   * @return non-empty-list<string>
+   *   The address of each recipient, without its display name.
    */
   protected function emailExtractAddresses(string $recipients): array {
-    // A quoted display name can contain a comma, so split only on the commas
-    // outside quotes.
-    $entries = array_map(trim(...), preg_split('/,(?=(?:[^"]*"[^"]*")*[^"]*$)/', $recipients) ?: []);
+    // A quoted display name can contain a comma or an address, so drop the
+    // quoted names before splitting. An unpaired quote stays in place.
+    $unquoted = preg_replace('/"(?:[^"\\\\]++|\\\\.)*+"/s', '', $recipients) ?? $recipients;
 
-    preg_match_all('/<([^<>]+)>$/m', implode("\n", $entries), $matches);
-
-    return array_merge($entries, array_map(trim(...), $matches[1]));
+    return array_map(static fn(string $entry): string => str_ends_with($entry, '>') ? trim((string) strrchr($entry, '<'), '<> ') : $entry, $this->stringSplitCommaSeparated($unquoted));
   }
 
   /**

@@ -363,6 +363,10 @@ class EmailTraitTest extends UnitTestCase {
     yield 'quoted display name with a comma in bcc' => [['headers' => ['Bcc' => 'first@example.com, "Doe, Jane" <jane@example.com>']], 'jane@example.com', TRUE];
     yield 'address after a quoted display name' => [['to' => '"Doe, Jane" <jane@example.com>, bob@example.com'], 'bob@example.com', TRUE];
     yield 'several display names' => [['to' => 'Jane <jane@example.com>, Bob <bob@example.com>'], 'bob@example.com', TRUE];
+    yield 'address before an escaped quote' => [['to' => 'jane@example.com, "A \" B" <bob@example.com>'], 'jane@example.com', TRUE];
+    yield 'address before an unpaired quote' => [['to' => 'jane@example.com, A " B <bob@example.com>'], 'jane@example.com', TRUE];
+    yield 'address after many quoted display names' => [['to' => str_repeat('"Doe, John" <john@example.com>, ', 20000) . 'jane@example.com'], 'jane@example.com', TRUE];
+    yield 'address inside a quoted display name' => [['to' => '"A, jane@example.com, B" <bob@example.com>'], 'jane@example.com', FALSE];
     yield 'part of an address' => [['to' => 'Jane <mary-jane@example.com>'], 'jane@example.com', FALSE];
     yield 'address used as a display name' => [['to' => '"jane@example.com" <bob@example.com>'], 'jane@example.com', FALSE];
     yield 'no recipients' => [[], 'jane@example.com', FALSE];
