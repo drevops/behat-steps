@@ -27,6 +27,7 @@ use DrevOps\BehatSteps\Extension\Config\TraitOptionResolverFactory;
 use DrevOps\BehatSteps\Extension\Config\TraitOptionResolverFactoryInterface;
 use DrevOps\BehatSteps\Extension\Config\TraitOptionResolverInterface;
 use DrevOps\BehatSteps\Extension\Context\BackendAwareInterface;
+use DrevOps\BehatSteps\Extension\Context\SavedValueAwareInterface;
 use DrevOps\BehatSteps\Extension\Http\HttpClientFactory;
 use DrevOps\BehatSteps\Extension\Http\HttpClientFactoryInterface;
 use DrevOps\BehatSteps\Extension\Http\HttpIdentity;
@@ -37,6 +38,7 @@ use DrevOps\BehatSteps\Extension\ServiceContainer\BehatStepsExtension;
 use DrevOps\BehatSteps\Extension\Tag;
 use DrevOps\BehatSteps\Steps\Helper\Web\LastStepTrait;
 use DrevOps\BehatSteps\Steps\Helper\Web\RequestHeadersTrait;
+use DrevOps\BehatSteps\Steps\Helper\Web\SavedValueTrait;
 use DrevOps\BehatSteps\Steps\Helper\Web\StringTrait;
 use Symfony\Component\BrowserKit\AbstractBrowser;
 use Symfony\Component\HttpClient\HttpClient;
@@ -46,8 +48,8 @@ use Symfony\Component\HttpClient\HttpClient;
  *
  * Provides backend access, authentication delegation, option resolution,
  * prerequisite checks, the hook dispatcher and the experimental registry, and
- * composes 3 of the web helper traits. It registers no step definitions and references no Drupal
- * class.
+ * composes 4 of the web helper traits. It registers no step definitions and
+ * references no Drupal class.
  *
  * A context composed out of a chosen set of traits extends this class.
  * 'WebContext' adds the whole web vocabulary, and 'DrupalContext' adds the
@@ -60,7 +62,7 @@ use Symfony\Component\HttpClient\HttpClient;
  * @see \DrevOps\BehatSteps\WebContext
  * @see \DrevOps\BehatSteps\DrupalContext
  */
-class WebRawContext extends RawMinkContext implements BackendAwareInterface, ExperimentalAwareInterface {
+class WebRawContext extends RawMinkContext implements BackendAwareInterface, ExperimentalAwareInterface, SavedValueAwareInterface {
 
   use ExperimentalAwareTrait;
   use LastStepTrait;
@@ -68,6 +70,7 @@ class WebRawContext extends RawMinkContext implements BackendAwareInterface, Exp
     setParameters as protected setParameterValues;
   }
   use RequestHeadersTrait;
+  use SavedValueTrait;
   use StringTrait;
 
   /**

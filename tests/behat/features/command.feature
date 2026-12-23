@@ -207,3 +207,22 @@ Feature: Check that CommandTrait works
       """
       The duration must be 0 or greater, but "-1" was given.
       """
+
+  Scenario: Assert "When I save the command output as :name" saves the output without its trailing line break
+    When I run the command "echo hello"
+    And I save the command output as "greeting"
+    And I run the command "echo '{{ greeting }} world'"
+    Then the command output should be "hello world"
+
+  @test-trait:CommandTrait
+  Scenario: Assert that "When I save the command output as :name" fails when no command has run
+    Given some behat configuration
+    And scenario steps:
+      """
+      When I save the command output as "greeting"
+      """
+    When I run "behat --no-colors"
+    Then it should fail with an exception:
+      """
+      No command has been run.
+      """

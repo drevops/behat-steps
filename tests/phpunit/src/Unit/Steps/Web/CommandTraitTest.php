@@ -50,6 +50,20 @@ class CommandTraitTest extends UnitTestCase {
     $this->testObject->commandAssertDurationMoreThan('0');
   }
 
+  public function testSaveOutputDropsOnlyTheTrailingLineBreaks(): void {
+    $this->testObject->commandRun("printf ' a\\nb \\n\\n'");
+    $this->testObject->commandSaveOutput('output');
+
+    $this->assertSame(" a\nb ", $this->testObject->savedValueSubstitute('{{ output }}'));
+  }
+
+  public function testSaveOutputRequiresCommand(): void {
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage('No command has been run.');
+
+    $this->testObject->commandSaveOutput('output');
+  }
+
   public function testRunCapturesErrorOutputSeparately(): void {
     $this->testObject->commandRun('echo oops >&2');
 

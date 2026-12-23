@@ -15,11 +15,13 @@ custom_edit_url: null
 >  - Assert that the command succeeded or failed.
 >  - Assert the exit code, standard output, and error output.
 >  - Assert how long the command took to complete.
+>  - Save the standard output for later steps.
 >  
 >  Commands run through the system shell with the privileges of the process
 >  that runs the tests. The command string is passed to the shell verbatim and
 >  is subject to shell expansion, so untrusted input must never be
->  interpolated into it.
+>  interpolated into it. That includes a `{{ name }}` token whose saved value
+>  came from a page or a response the suite doesn't control.
 
 ## Options
 
@@ -39,6 +41,21 @@ Run a shell command
 ```gherkin
 When I run the command "php -v"
 When I run the command "./vendor/bin/phpunit --version"
+```
+
+</details>
+
+<details>
+  <summary><code>@When I save the command output as :name</code></summary>
+
+<br/>
+Save the output of the last command for later steps to use as a token
+<br/><br/>
+
+```gherkin
+When I run the command "git rev-parse HEAD"
+And I save the command output as "commit"
+Then the element ".version" should contain "{{ commit }}"
 ```
 
 </details>

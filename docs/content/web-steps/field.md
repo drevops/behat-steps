@@ -14,6 +14,7 @@ custom_edit_url: null
 >  - Set field values for various input types including selects and WYSIWYG.
 >  - Assert field existence, state, and selected options.
 >  - Support for specialized widgets like color pickers and rich text editors.
+>  - Save the value of a field for later steps.
 >  - Disable browser validation for forms with deferred execution.
 >  - The @disable-form-validation tag disables validation for all forms.
 >  
@@ -236,6 +237,20 @@ Fill in end datetime field with date and optionally time
 ```gherkin
 When I fill in the end datetime field "Event period" with the date "2024-01-20" and the time "18:00:00"
 When I fill in the end datetime field "Event period" with the date "2024-01-20" and the time ""
+```
+
+</details>
+
+<details>
+  <summary><code>@When I save the value of the field :field as :name</code></summary>
+
+<br/>
+Save the value of a field for later steps to use as a token
+<br/><br/>
+
+```gherkin
+When I save the value of the field "Reference" as "reference"
+And I visit "/orders/{{ reference }}"
 ```
 
 </details>

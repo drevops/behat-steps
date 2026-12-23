@@ -16,6 +16,7 @@ custom_edit_url: null
 >  - Assert JSONPath existence, type, and element counts.
 >  - Compare the response, or the value at a JSONPath, with a JSON document.
 >  - Validate the response against a JSON Schema.
+>  - Save the value at a JSONPath expression for later steps.
 >  
 >  The steps read the response of the last REST request, so send one with
 >  `When I send a REST :method request to :url` first.
@@ -88,6 +89,20 @@ Print the last JSON response
 
 ```gherkin
 When I print the last JSON response
+```
+
+</details>
+
+<details>
+  <summary><code>@When I save the value of the JSON path :path as :name</code></summary>
+
+<br/>
+Save the value at a JSONPath for later steps to use as a token
+<br/><br/>
+
+```gherkin
+When I save the value of the JSON path "$.id" as "order_id"
+And I visit "/orders/{{ order_id }}"
 ```
 
 </details>

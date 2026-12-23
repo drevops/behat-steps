@@ -86,12 +86,13 @@ Each context keeps its own resolver, so register the adapter in every context th
 
 ## Swap a registry or an authenticator
 
-The container builds the 3 registries and 2 authenticators from the classes that `*.class` container parameters name. To put a class of your own in place of 1 of them, set its parameter from your extension. The shipped classes are final, so your class implements the interface. The registry interfaces sit in `DrevOps\BehatSteps\Extension\Registry`, and the authenticator interfaces in `DrevOps\BehatSteps\Extension\Auth`. The following table lists each parameter:
+The container builds the 4 registries and 2 authenticators from the classes that `*.class` container parameters name. To put a class of your own in place of 1 of them, set its parameter from your extension. The shipped classes are final, so your class implements the interface. The registry interfaces sit in `DrevOps\BehatSteps\Extension\Registry`, and the authenticator interfaces in `DrevOps\BehatSteps\Extension\Auth`. The following table lists each parameter:
 
 | Parameter | Shipped class | Your class implements | The container passes |
 | --- | --- | --- | --- |
 | `behat_steps.backend_registry.class` | `BackendRegistry` | `BackendRegistryInterface` | An empty array, followed by 1 `registerBackend()` call for each backend the extension registers |
 | `behat_steps.scenario_tag_registry.class` | `ScenarioTagRegistry` | `ScenarioTagRegistryInterface` | Nothing |
+| `behat_steps.saved_value_registry.class` | `SavedValueRegistry` | `SavedValueRegistryInterface` | Nothing |
 | `behat_steps.user_registry.class` | `UserRegistry` | `UserRegistryInterface` | Nothing |
 | `behat_steps.authenticator.class` | `Authenticator` | `AuthenticatorInterface`, and optionally `FastLogoutInterface` and `UrlLoginInterface` | `@mink`, `@behat_steps.user_registry`, `@behat_steps.backend_registry`, `@behat_steps.basic_authenticator`, `%mink.parameters%` and `%behat_steps.parameters%` |
 | `behat_steps.basic_authenticator.class` | `BasicAuthenticator` | `BasicAuthenticatorInterface` | `@mink` and `%mink.parameters%` |

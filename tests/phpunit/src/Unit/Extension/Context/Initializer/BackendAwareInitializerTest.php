@@ -13,9 +13,11 @@ use DrevOps\BehatSteps\Extension\Config\TraitOptionResolverFactoryInterface;
 use DrevOps\BehatSteps\Extension\Context\BackendAwareInterface;
 use DrevOps\BehatSteps\Extension\Context\Initializer\BackendAwareInitializer;
 use DrevOps\BehatSteps\Extension\Context\ParametersAwareInterface;
+use DrevOps\BehatSteps\Extension\Context\SavedValueAwareInterface;
 use DrevOps\BehatSteps\Extension\Context\UserAwareInterface;
 use DrevOps\BehatSteps\Extension\Http\HttpClientFactoryInterface;
 use DrevOps\BehatSteps\Extension\Registry\BackendRegistryInterface;
+use DrevOps\BehatSteps\Extension\Registry\SavedValueRegistryInterface;
 use DrevOps\BehatSteps\Extension\Registry\UserRegistryInterface;
 use DrevOps\BehatSteps\Tests\UnitTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -104,6 +106,23 @@ class BackendAwareInitializerTest extends UnitTestCase {
     $context->expects($this->never())->method('setExperimentalRegistry');
 
     $this->createInitializer()->initializeContext($context);
+  }
+
+  public function testEverySavedValueAwareContextReceivesTheSameRegistry(): void {
+    $registries = [];
+    $initializer = $this->createInitializer();
+
+    foreach (range(1, 2) as $ignored) {
+      $context = $this->createMock(SavedValueAwareInterface::class);
+      $context->expects($this->once())->method('savedValueSetRegistry')->willReturnCallback(static function (SavedValueRegistryInterface $registry) use (&$registries): void {
+        $registries[] = $registry;
+      });
+
+      $initializer->initializeContext($context);
+    }
+
+    $this->assertCount(2, $registries);
+    $this->assertSame($registries[0], $registries[1]);
   }
 
   /**

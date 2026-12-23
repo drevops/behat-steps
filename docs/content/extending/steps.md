@@ -46,7 +46,7 @@ class SpecContext extends WebRawContext {
 }
 ```
 
-`WebRawContext` also composes 3 of the web helper traits (`LastStepTrait`, `RequestHeadersTrait` and `StringTrait`), so your own step definitions reach them on `$this`. A step trait that composes 1 of those helper traits as well shares its state with the context.
+`WebRawContext` also composes 4 of the web helper traits (`LastStepTrait`, `RequestHeadersTrait`, `SavedValueTrait` and `StringTrait`), so your own step definitions reach them on `$this`. A step trait that composes 1 of those helper traits as well shares its state with the context.
 
 ### Register what it creates
 
@@ -58,6 +58,19 @@ $created = $this->backendFor(ContentCapabilityInterface::class)
   ->createEntity($stub);
 $this->entityLifecycleRegister($created, 'mid');
 ```
+
+### Save a value for later steps
+
+To let later steps use a value your step has, save it with `savedValueSet()`:
+
+```php
+#[When('I save the ID of the current order as :name')]
+public function orderSaveId(string $name): void {
+  $this->savedValueSet($name, $this->orderGetCurrentId());
+}
+```
+
+`orderGetCurrentId()` stands for a method of your own that returns a string. [Reuse a value in later steps](../guides/usage.md#reuse-a-value-in-later-steps) covers how the `{{ name }}` token resolves.
 
 ### A step that sends its own request
 

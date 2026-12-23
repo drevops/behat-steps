@@ -8,6 +8,7 @@ use Behat\Mink\Driver\DriverInterface;
 use Behat\Mink\Element\DocumentElement;
 use Behat\Mink\Element\NodeElement;
 use Behat\Mink\Exception\ElementNotFoundException;
+use Behat\Mink\Exception\ExpectationException;
 use Behat\Mink\Mink;
 use Behat\Mink\Session;
 use DrevOps\BehatSteps\Steps\Web\ElementTrait;
@@ -97,6 +98,27 @@ class ElementTraitTest extends UnitTestCase {
       'centered by default' => [[], 'element.scrollIntoView({ behavior: "auto", block: "center", inline: "center" });'],
       'aligned to the top when switched off' => [['element' => ['scroll_into_view_center' => FALSE]], 'element.scrollIntoView(true);'],
     ];
+  }
+
+  public function testSaveAttributeKeepsAnEmptyValue(): void {
+    $element = $this->createMock(NodeElement::class);
+    $element->method('getAttribute')->with('alt')->willReturn('');
+    $this->page->method('find')->willReturn($element);
+
+    $this->testObject->elementSaveAttribute('alt', 'img', 'alt_text');
+
+    $this->assertSame('[]', $this->testObject->savedValueSubstitute('[{{ alt_text }}]'));
+  }
+
+  public function testSaveAttributeThrowsWhenTheAttributeIsMissing(): void {
+    $element = $this->createMock(NodeElement::class);
+    $element->method('getAttribute')->with('alt')->willReturn(NULL);
+    $this->page->method('find')->willReturn($element);
+
+    $this->expectException(ExpectationException::class);
+    $this->expectExceptionMessage('The attribute "alt" does not exist on the element "img".');
+
+    $this->testObject->elementSaveAttribute('alt', 'img', 'alt_text');
   }
 
 }

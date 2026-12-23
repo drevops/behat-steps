@@ -16,6 +16,7 @@ use Behat\Step\When;
 use DrevOps\BehatSteps\Steps\Helper\Web\FixtureDirectoryTrait;
 use DrevOps\BehatSteps\Steps\Helper\Web\JsonPathTrait;
 use DrevOps\BehatSteps\Steps\Helper\Web\RestResponseTrait;
+use DrevOps\BehatSteps\Steps\Helper\Web\SavedValueTrait;
 use DrevOps\BehatSteps\Steps\Helper\Web\StringTrait;
 use JsonSchema\Validator;
 
@@ -27,6 +28,7 @@ use JsonSchema\Validator;
  * - Assert JSONPath existence, type, and element counts.
  * - Compare the response, or the value at a JSONPath, with a JSON document.
  * - Validate the response against a JSON Schema.
+ * - Save the value at a JSONPath expression for later steps.
  *
  * The steps read the response of the last REST request, so send one with
  * `When I send a REST :method request to :url` first.
@@ -68,6 +70,7 @@ trait JsonTrait {
   use FixtureDirectoryTrait;
   use JsonPathTrait;
   use RestResponseTrait;
+  use SavedValueTrait;
   use StringTrait;
 
   /**
@@ -164,6 +167,29 @@ trait JsonTrait {
     $data = $this->jsonDecodeLoose($this->jsonGetContent());
 
     print (string) json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+  }
+
+  /**
+   * Save the value at a JSONPath for later steps to use as a token.
+   *
+   * A JSON boolean is saved as "true" or "false".
+   *
+   * @code
+   * When I save the value of the JSON path "$.id" as "order_id"
+   * And I visit "/orders/{{ order_id }}"
+   * @endcode
+   *
+   * @actor:person
+   */
+  #[When('I save the value of the JSON path :path as :name')]
+  public function jsonSaveValue(string $path, string $name): void {
+    $value = $this->jsonGetScalar($path);
+
+    if ($value === NULL) {
+      throw new ExpectationException(sprintf('The JSON path "%s" is null, but a value is required.', $path), $this->httpRestSession()->getDriver());
+    }
+
+    $this->savedValueSet($name, $this->jsonPathFormatScalar($value));
   }
 
   /**

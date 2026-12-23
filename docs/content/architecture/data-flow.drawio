@@ -47,7 +47,7 @@
         <mxCell id="n-2-1" value="&lt;b&gt;2.1 Behat builds fresh contexts&lt;/b&gt;&lt;br&gt;1 set per scenario,&lt;br&gt;before its events and hooks" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;strokeWidth=1.5;fontFamily=Helvetica;fontSize=13;fontColor=#263238;spacing=8;fillColor=#ffffff;strokeColor=#546E7A;dashed=1;" vertex="1" parent="band-behat">
           <mxGeometry x="470" y="50" width="300" height="70" as="geometry" />
         </mxCell>
-        <mxCell id="n-3-1" value="&lt;b&gt;3.1 Behat matches the Gherkin line&lt;/b&gt;&lt;br&gt;to a #[Given], #[When] or #[Then] attribute,&lt;br&gt;and calls the method" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;strokeWidth=1.5;fontFamily=Helvetica;fontSize=13;fontColor=#263238;spacing=8;fillColor=#ffffff;strokeColor=#546E7A;dashed=1;" vertex="1" parent="band-behat">
+        <mxCell id="n-3-1" value="&lt;b&gt;3.1 Behat matches the Gherkin line&lt;/b&gt;&lt;br&gt;to a step attribute, SavedValueFilter fills in&lt;br&gt;the saved values, and Behat calls the method" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;strokeWidth=1.5;fontFamily=Helvetica;fontSize=13;fontColor=#263238;spacing=8;fillColor=#ffffff;strokeColor=#546E7A;dashed=1;" vertex="1" parent="band-behat">
           <mxGeometry x="1210" y="50" width="300" height="80" as="geometry" />
         </mxCell>
         <mxCell id="n-3-3a" value="&lt;b&gt;3.3a Mink session&lt;/b&gt;&lt;br&gt;getSession() drives the browser driver:&lt;br&gt;BrowserKit, Selenium2 or Chrome" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;strokeWidth=1.5;fontFamily=Helvetica;fontSize=13;fontColor=#263238;spacing=8;fillColor=#ffffff;strokeColor=#546E7A;dashed=1;" vertex="1" parent="band-behat">
@@ -68,7 +68,7 @@
         <mxCell id="n-2-3" value="&lt;b&gt;2.3 SkipTagListener&lt;/b&gt;&lt;br&gt;rejects a @behat-steps-skip: tag&lt;br&gt;that names no composed trait" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;strokeWidth=1.5;fontFamily=Helvetica;fontSize=13;fontColor=#263238;spacing=8;fillColor=#ffffff;strokeColor=#6A1B9A;" vertex="1" parent="band-steps">
           <mxGeometry x="470" y="160" width="300" height="80" as="geometry" />
         </mxCell>
-        <mxCell id="n-2-4" value="&lt;b&gt;2.4 BackendListener&lt;/b&gt;&lt;br&gt;the backend order:&lt;br&gt;@backend: tags first, then the configured list" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;strokeWidth=1.5;fontFamily=Helvetica;fontSize=13;fontColor=#263238;spacing=8;fillColor=#ffffff;strokeColor=#6A1B9A;" vertex="1" parent="band-steps">
+        <mxCell id="n-2-4" value="&lt;b&gt;2.4 BackendListener&lt;/b&gt;&lt;br&gt;clears the saved values; sets the backend order:&lt;br&gt;@backend: tags first, then the configured list" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;strokeWidth=1.5;fontFamily=Helvetica;fontSize=13;fontColor=#263238;spacing=8;fillColor=#ffffff;strokeColor=#6A1B9A;" vertex="1" parent="band-steps">
           <mxGeometry x="470" y="270" width="300" height="80" as="geometry" />
         </mxCell>
         <mxCell id="n-2-5" value="&lt;b&gt;2.5 BeforeScenario hooks&lt;/b&gt;&lt;br&gt;skipTag() skips a switched-off trait;&lt;br&gt;assertPrerequisites() fails what the site can't run" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;strokeWidth=1.5;fontFamily=Helvetica;fontSize=13;fontColor=#263238;spacing=8;fillColor=#ffffff;strokeColor=#1565C0;" vertex="1" parent="band-steps">

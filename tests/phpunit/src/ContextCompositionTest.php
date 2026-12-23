@@ -9,6 +9,7 @@ use DrevOps\BehatSteps\DrupalContext;
 use DrevOps\BehatSteps\Extension\Context\UserAwareInterface;
 use DrevOps\BehatSteps\Steps\Helper\Web\LastStepTrait;
 use DrevOps\BehatSteps\Steps\Helper\Web\RequestHeadersTrait;
+use DrevOps\BehatSteps\Steps\Helper\Web\SavedValueTrait;
 use DrevOps\BehatSteps\Steps\Helper\Web\StringTrait;
 use DrevOps\BehatSteps\Tests\Unit\Extension\Fixtures\BareMinkContext;
 use DrevOps\BehatSteps\WebContext;
@@ -118,7 +119,7 @@ class ContextCompositionTest extends UnitTestCase {
   }
 
   public function testTheRootContextComposesTheWebHelpersOnly(): void {
-    $expected = [LastStepTrait::class, RequestHeadersTrait::class, StringTrait::class];
+    $expected = [LastStepTrait::class, RequestHeadersTrait::class, SavedValueTrait::class, StringTrait::class];
     $composed = static::collectComposedTraits(WebRawContext::class, 'Steps/Helper');
 
     $this->assertSame($expected, $composed);

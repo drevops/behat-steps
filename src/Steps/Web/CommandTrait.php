@@ -12,6 +12,7 @@ use Behat\Step\Then;
 use Behat\Step\When;
 use DrevOps\BehatSteps\Extension\Config\Option;
 use DrevOps\BehatSteps\Steps\Exception\AssertionException;
+use DrevOps\BehatSteps\Steps\Helper\Web\SavedValueTrait;
 use DrevOps\BehatSteps\Steps\Helper\Web\StringTrait;
 
 /**
@@ -21,11 +22,13 @@ use DrevOps\BehatSteps\Steps\Helper\Web\StringTrait;
  * - Assert that the command succeeded or failed.
  * - Assert the exit code, standard output, and error output.
  * - Assert how long the command took to complete.
+ * - Save the standard output for later steps.
  *
  * Commands run through the system shell with the privileges of the process
  * that runs the tests. The command string is passed to the shell verbatim and
  * is subject to shell expansion, so untrusted input must never be
- * interpolated into it.
+ * interpolated into it. That includes a `{{ name }}` token whose saved value
+ * came from a page or a response the suite doesn't control.
  *
  * @title Shell commands
  *
@@ -33,6 +36,7 @@ use DrevOps\BehatSteps\Steps\Helper\Web\StringTrait;
  */
 trait CommandTrait {
 
+  use SavedValueTrait;
   use StringTrait;
 
   /**
@@ -91,6 +95,27 @@ trait CommandTrait {
       'stdout' => $this->commandStdout,
       'stderr' => $this->commandStderr,
     ] = $this->commandExecute($command);
+  }
+
+  /**
+   * Save the output of the last command for later steps to use as a token.
+   *
+   * The output is the command's standard output (stdout), without the line
+   * breaks that end it.
+   *
+   * @code
+   * When I run the command "git rev-parse HEAD"
+   * And I save the command output as "commit"
+   * Then the element ".version" should contain "{{ commit }}"
+   * @endcode
+   *
+   * @actor:person
+   */
+  #[When('I save the command output as :name')]
+  public function commandSaveOutput(string $name): void {
+    $this->commandRequireRun();
+
+    $this->savedValueSet($name, rtrim($this->commandStdout, "\r\n"));
   }
 
   /**

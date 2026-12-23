@@ -114,6 +114,43 @@ class MappingTraitTest extends UnitTestCase {
     $this->assertSame([['path'], ['{{ User Login }}']], $this->testObject->mappingTransformTable($table)->getRows());
   }
 
+  public function testTokenNamingSavedValueStaysAsWritten(): void {
+    $this->testObject->savedValueSet('order_id', '42');
+
+    $this->assertSame('/user/login?order={{ order_id }}', $this->testObject->mappingTransformValue('{{ User Login }}?order={{ order_id }}'));
+
+    $table = new TableNode([['{{ order_id }}', '{{ Home }}']]);
+    $this->assertSame([['{{ order_id }}', '/']], $this->testObject->mappingTransformTable($table)->getRows());
+  }
+
+  /**
+   * Tests that no value can be saved under a configured key.
+   *
+   * @param string $key
+   *   A configured key.
+   */
+  #[DataProvider('dataProviderConfiguredKeyIsReserved')]
+  public function testConfiguredKeyIsReserved(string $key): void {
+    $this->testObject->mappingBeforeScenario($this->createBeforeScenarioScope());
+
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage(sprintf('The value cannot be saved as "%s", because the "mapping.groups" option already defines that name. Save it under another name.', $key));
+
+    $this->testObject->savedValueSet($key, '42');
+  }
+
+  public static function dataProviderConfiguredKeyIsReserved(): \Iterator {
+    yield 'first group' => ['User Login'];
+    yield 'second group' => ['Home'];
+  }
+
+  public function testSkippedScenarioReservesNoKey(): void {
+    $this->testObject->mappingBeforeScenario($this->createBeforeScenarioScope(['behat-steps-skip:MappingTrait']));
+    $this->testObject->savedValueSet('Home', '42');
+
+    $this->assertSame('42', $this->testObject->savedValueSubstitute('{{ Home }}'));
+  }
+
   public function testUnskippedScenarioResolvesTokens(): void {
     $this->testObject->mappingBeforeScenario($this->createBeforeScenarioScope());
 
