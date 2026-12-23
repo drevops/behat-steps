@@ -22,6 +22,8 @@ use DrevOps\BehatSteps\Extension\Config\Option;
 use DrevOps\BehatSteps\Extension\Tag;
 use DrevOps\BehatSteps\Steps\Helper\Web\LastStepTrait;
 use DrevOps\BehatSteps\Steps\Helper\Web\StringTrait;
+use Symfony\Component\Yaml\Exception\ParseException;
+use Symfony\Component\Yaml\Yaml;
 use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 
 /**
@@ -43,6 +45,27 @@ use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
  * `accessibilityNormalizeResults()`. The first performs the assessment and
  * returns raw results; the second remaps raw output into the canonical shape
  * the rest of the trait reads.
+ *
+ * Narrowing the checks. `excluded_selectors` leaves parts of every page out,
+ * for markup the project doesn't own, such as an embedded widget.
+ * `disabled_rules` switches single rules off, for a rule that doesn't apply
+ * to the site. Neither appears in the reports.
+ *
+ * Baseline. `baseline_file` names a YAML file of known violations, for debt
+ * the project is working through:
+ *
+ * @code
+ * - rule: color-contrast
+ *   page: /events/*
+ *   selector: .legacy-calendar
+ *   reason: Replaced in the calendar rebuild.
+ * @endcode
+ *
+ * An entry accepts the violations of its rule on the pages it matches, and a
+ * selector narrows it to the elements matching the selector or inside a
+ * match. An accepted violation is reported apart from the failures and
+ * doesn't fail the scenario. An entry that matched nothing in the run is
+ * listed as stale in the console and in the run's summary report.
  *
  * Reporting. Each scenario writes its own HTML and JUnit report. After the
  * whole suite, a single cross-page `accessibility_report_<timestamp>.html`
@@ -114,6 +137,15 @@ trait AccessibilityTrait {
    * @var array<int, array{feature: string, scenario: string, threshold: string, fail_on_incomplete: bool, impacts: array<int, string>, results: array<int, array{url: string, rules: string, result: array<string, mixed>}>, skipped: array<int, array{url: string, reason: string}>}>
    */
   protected static array $accessibilityAggregate = [];
+
+  /**
+   * Baseline entries by file path, with what each matched in the suite.
+   *
+   * The static `@AfterSuite` hook reads it to list the stale entries.
+   *
+   * @var array<string, array<int, array{rule: string, page: string, selector: string|null, reason: string, is_page_assessed: bool, is_matched: bool}>>
+   */
+  protected static array $accessibilityBaselines = [];
 
   /**
    * Report directory captured in the instance phase for the static renderer.
@@ -308,6 +340,12 @@ trait AccessibilityTrait {
   #[AfterSuite]
   public static function accessibilityAfterSuite(AfterSuiteScope $scope): void {
     static::accessibilityWriteAggregateReport();
+
+    $stale = static::accessibilityCollectStaleEntries();
+
+    if ($stale !== []) {
+      fwrite(STDOUT, PHP_EOL . static::accessibilityFormatStaleEntries($stale) . PHP_EOL);
+    }
   }
 
   /**
@@ -714,15 +752,23 @@ trait AccessibilityTrait {
    * When the suite hook has not run, the live working directory is used.
    */
   public function accessibilityGetReportDir(): string {
-    $directory = $this->getOptionString('accessibility', 'report_dir');
+    return $this->accessibilityResolvePath($this->getOptionString('accessibility', 'report_dir'));
+  }
 
-    if (str_starts_with($directory, '/')) {
-      return $directory;
+  /**
+   * Resolve a path against the directory the run was launched from.
+   *
+   * @param string $path
+   *   An absolute path, which is returned unchanged, or a relative one.
+   */
+  protected function accessibilityResolvePath(string $path): string {
+    if (str_starts_with($path, '/')) {
+      return $path;
     }
 
     $base = self::$accessibilityBaseDir ?? (getcwd() ?: '.');
 
-    return $base . '/' . $directory;
+    return $base . '/' . $path;
   }
 
   /**
@@ -760,6 +806,43 @@ trait AccessibilityTrait {
    */
   public function accessibilityGetDefaultRules(): string {
     return $this->getOptionString('accessibility', 'default_rules');
+  }
+
+  /**
+   * Return the CSS selectors of the elements left out of every assessment.
+   *
+   * Default: none. An excluded element is left out with everything in it.
+   *
+   * @return array<int, string>
+   *   CSS selectors.
+   */
+  public function accessibilityGetExcludedSelectors(): array {
+    return array_values($this->getOptionArray('accessibility', 'excluded_selectors'));
+  }
+
+  /**
+   * Return the IDs of the engine rules switched off in every assessment.
+   *
+   * Default: none.
+   *
+   * @return array<int, string>
+   *   Rule IDs, such as `color-contrast`.
+   */
+  public function accessibilityGetDisabledRules(): array {
+    return array_values($this->getOptionArray('accessibility', 'disabled_rules'));
+  }
+
+  /**
+   * Return the path of the YAML file of accepted violations.
+   *
+   * Default: NULL, so no violation is accepted. An empty option value maps to
+   * NULL, and a relative one is resolved against the directory the run was
+   * launched from.
+   */
+  public function accessibilityGetBaselineFile(): ?string {
+    $file = $this->getOptionString('accessibility', 'baseline_file');
+
+    return $file === '' ? NULL : $this->accessibilityResolvePath($file);
   }
 
   /**
@@ -860,8 +943,9 @@ trait AccessibilityTrait {
    * Execute the engine against the current page and return raw results.
    *
    * Default: injects `accessibilityGetJs()`, runs the engine with the
-   * given rule identifier, returns the engine's native output. Override
-   * to call a different engine.
+   * given rule identifier, returns the engine's native output. The run leaves
+   * out `accessibilityGetExcludedSelectors()` and
+   * `accessibilityGetDisabledRules()`. Override to call a different engine.
    *
    * The return value is passed to `accessibilityNormalizeResults()` before
    * any other trait method reads it, so the raw shape does not have to match
@@ -878,10 +962,23 @@ trait AccessibilityTrait {
     $driver = $session->getDriver();
     $driver->executeScript($this->accessibilityGetJs());
 
-    $tag_list = json_encode($this->stringSplitCommaSeparated($rules));
+    $options = ['runOnly' => ['type' => 'tag', 'values' => $this->stringSplitCommaSeparated($rules)]];
+    $disabled_rules = $this->accessibilityGetDisabledRules();
+
+    if ($disabled_rules !== []) {
+      $options['rules'] = array_fill_keys($disabled_rules, ['enabled' => FALSE]);
+    }
+
+    $excluded_selectors = $this->accessibilityGetExcludedSelectors();
+    // The engine reads each entry as a path through nested frames, so a
+    // selector in the top document is a path of 1.
+    $context = $excluded_selectors === [] ? 'document' : json_encode(['exclude' => array_map(static fn(string $selector): array => [$selector], $excluded_selectors)]);
+
+    // The engine throws some option errors before it returns a promise.
     $driver->executeScript(sprintf(
-      'window.__accessibilityResults = null; axe.run(document, { runOnly: { type: "tag", values: %s } }).then(function (r) { window.__accessibilityResults = r; }).catch(function (e) { window.__accessibilityResults = { error: String(e) }; });',
-      $tag_list
+      'window.__accessibilityResults = null; (function () { var fail = function (e) { window.__accessibilityResults = { error: String(e) }; }; try { axe.run(%s, %s).then(function (r) { window.__accessibilityResults = r; }).catch(fail); } catch (e) { fail(e); } })();',
+      $context,
+      json_encode($options)
     ));
 
     $session->wait(30000, 'window.__accessibilityResults !== null');
@@ -1061,24 +1158,33 @@ trait AccessibilityTrait {
   /**
    * Run the engine, normalize the result, record it for the scenario.
    *
+   * The violations the baseline accepts are moved from `violations` to
+   * `accepted`, each with the `reason` of the entry that accepted it.
+   *
    * @param string $rules
    *   Engine-specific rule identifier.
    *
    * @return array<string, mixed>
    *   Normalized result.
+   *
+   * @throws \RuntimeException
+   *   When the baseline file can't be read or holds an invalid entry.
    */
   public function accessibilityAssess(string $rules): array {
-    $raw = $this->accessibilityRunEngine($rules);
-    $normalized = $this->accessibilityNormalizeResults($raw);
+    $this->accessibilityReadBaseline();
 
+    $raw = $this->accessibilityRunEngine($rules);
     $url = $this->getSession()->getCurrentUrl();
+    $normalized = $this->accessibilityApplyBaseline($this->accessibilityNormalizeResults($raw), $url);
+
     $this->accessibilityResults[] = ['url' => $url, 'rules' => $rules, 'result' => $normalized];
     $this->accessibilityLastCheckedUrl = $url;
 
     if ($this->accessibilityGetPrintCli()) {
-      fwrite(STDOUT, sprintf(PHP_EOL . '[accessibility] %s: %d violations, %d passes, %d incomplete (rules: %s)' . PHP_EOL,
+      fwrite(STDOUT, sprintf(PHP_EOL . '[accessibility] %s: %d violations, %d accepted, %d passes, %d incomplete (rules: %s)' . PHP_EOL,
         $this->accessibilityFormatUrl($url),
         count($normalized['violations'] ?? []),
+        count($normalized['accepted']),
         count($normalized['passes'] ?? []),
         count($normalized['incomplete'] ?? []),
         $rules
@@ -1086,6 +1192,303 @@ trait AccessibilityTrait {
     }
 
     return $normalized;
+  }
+
+  /**
+   * Read the entries of the configured baseline file.
+   *
+   * A file is read once per suite.
+   *
+   * @return array<int, array{rule: string, page: string, selector: string|null, reason: string, is_page_assessed: bool, is_matched: bool}>
+   *   The entries in file order, or an empty array when no file is configured.
+   *
+   * @throws \RuntimeException
+   *   When the file can't be read, isn't valid YAML or holds an invalid entry.
+   */
+  protected function accessibilityReadBaseline(): array {
+    $file = $this->accessibilityGetBaselineFile();
+
+    if ($file === NULL) {
+      return [];
+    }
+
+    if (isset(self::$accessibilityBaselines[$file])) {
+      return self::$accessibilityBaselines[$file];
+    }
+
+    if (!is_file($file) || !is_readable($file)) {
+      throw new \RuntimeException(sprintf('The accessibility baseline file "%s" does not exist or is not readable.', $file));
+    }
+
+    try {
+      $items = Yaml::parseFile($file) ?? [];
+    }
+    catch (ParseException $exception) {
+      throw new \RuntimeException(sprintf('The accessibility baseline file "%s" is not valid YAML: %s', $file, $exception->getMessage()), 0, $exception);
+    }
+
+    if (!is_array($items) || !array_is_list($items)) {
+      throw new \RuntimeException(sprintf('The accessibility baseline file "%s" should hold a list of entries.', $file));
+    }
+
+    $entries = [];
+
+    foreach ($items as $index => $item) {
+      $entries[] = $this->accessibilityParseBaselineEntry($item, $index + 1, $file);
+    }
+
+    self::$accessibilityBaselines[$file] = $entries;
+
+    return $entries;
+  }
+
+  /**
+   * Parse 1 entry of a baseline file.
+   *
+   * An unknown key is rejected, because an entry with a misspelled `selector`
+   * would accept the rule's violations on the whole page.
+   *
+   * @param mixed $item
+   *   The entry as the file holds it.
+   * @param int $position
+   *   The 1-based position of the entry, for failure messages.
+   * @param string $file
+   *   Path of the baseline file, for failure messages.
+   *
+   * @return array{rule: string, page: string, selector: string|null, reason: string, is_page_assessed: bool, is_matched: bool}
+   *   The entry, with nothing matched yet.
+   *
+   * @throws \RuntimeException
+   *   When the entry isn't a map, has an unknown key, lacks a required one or
+   *   holds a value that isn't a non-empty string.
+   */
+  protected function accessibilityParseBaselineEntry(mixed $item, int $position, string $file): array {
+    $label = sprintf('The entry %d of the accessibility baseline file "%s"', $position, $file);
+
+    if (!is_array($item)) {
+      throw new \RuntimeException($label . ' should be a map with the keys "rule", "page" and "reason", and optionally "selector".');
+    }
+
+    $unknown = array_diff(array_keys($item), ['rule', 'page', 'selector', 'reason']);
+
+    if ($unknown !== []) {
+      throw new \RuntimeException(sprintf('%s has the unknown key "%s".', $label, reset($unknown)));
+    }
+
+    $values = [];
+
+    foreach (['rule', 'page', 'selector', 'reason'] as $key) {
+      if ($key === 'selector' && !array_key_exists($key, $item)) {
+        continue;
+      }
+
+      $value = $item[$key] ?? NULL;
+
+      if (!is_string($value) || trim($value) === '') {
+        throw new \RuntimeException(sprintf('%s has no "%s", but it should be a non-empty string.', $label, $key));
+      }
+
+      $values[$key] = trim($value);
+    }
+
+    return [
+      'rule' => $values['rule'],
+      'page' => $values['page'],
+      'selector' => $values['selector'] ?? NULL,
+      'reason' => $values['reason'],
+      'is_page_assessed' => FALSE,
+      'is_matched' => FALSE,
+    ];
+  }
+
+  /**
+   * Move the violations the baseline accepts out of a result's violations.
+   *
+   * A violation is split when an entry's selector covers only some of its
+   * elements: the rest stay a violation. An element that several entries match
+   * takes the reason of the first, and each of those entries counts as
+   * matched.
+   *
+   * @param array<string, mixed> $result
+   *   A normalized result.
+   * @param string $url
+   *   URL of the assessed page.
+   *
+   * @return array<string, mixed>
+   *   The result with the `violations` that remain and an `accepted` list.
+   */
+  protected function accessibilityApplyBaseline(array $result, string $url): array {
+    $entries = [];
+
+    foreach ($this->accessibilityReadBaseline() as $index => $entry) {
+      if ($this->accessibilityPageMatches($entry['page'], $this->accessibilityFormatUrl($url))) {
+        $entries[$index] = $entry;
+      }
+    }
+
+    $file = (string) $this->accessibilityGetBaselineFile();
+    $violations = [];
+    $accepted = [];
+
+    foreach (array_keys($entries) as $index) {
+      self::$accessibilityBaselines[$file][$index]['is_page_assessed'] = TRUE;
+    }
+
+    foreach ($result['violations'] ?? [] as $violation) {
+      $nodes = $violation['nodes'] ?? [];
+      $remaining = $nodes;
+      $is_accepted = FALSE;
+
+      foreach ($entries as $index => $entry) {
+        if ($entry['rule'] !== ($violation['id'] ?? '')) {
+          continue;
+        }
+
+        $matched = $entry['selector'] === NULL ? $nodes : $this->accessibilityFilterNodes($nodes, $entry['selector']);
+
+        // A violation without elements is accepted by an entry that names no
+        // selector.
+        if ($matched === [] && ($nodes !== [] || $entry['selector'] !== NULL)) {
+          continue;
+        }
+
+        self::$accessibilityBaselines[$file][$index]['is_matched'] = TRUE;
+        $claimed = array_intersect_key($remaining, $matched);
+
+        if ($claimed === [] && $is_accepted) {
+          continue;
+        }
+
+        $is_accepted = TRUE;
+        $remaining = array_diff_key($remaining, $claimed);
+        $accepted[] = ['nodes' => array_values($claimed), 'reason' => $entry['reason']] + $violation;
+      }
+
+      if (!$is_accepted) {
+        $violations[] = $violation;
+      }
+      elseif ($remaining !== []) {
+        $violations[] = ['nodes' => array_values($remaining)] + $violation;
+      }
+    }
+
+    return ['violations' => $violations, 'accepted' => $accepted] + $result;
+  }
+
+  /**
+   * Check whether a page matches the page of a baseline entry.
+   *
+   * @param string $pattern
+   *   A page, where `*` stands for any run of characters, slashes included.
+   * @param string $page
+   *   The assessed page, as accessibilityFormatUrl() returns it.
+   */
+  protected function accessibilityPageMatches(string $pattern, string $page): bool {
+    return preg_match('#^' . str_replace('\*', '.*', preg_quote($pattern, '#')) . '$#s', $page) === 1;
+  }
+
+  /**
+   * Keep the nodes that match a selector or sit inside an element that does.
+   *
+   * The engine names an element by its own selector, so the match is made in
+   * the page. A target is a path of selectors: each entry after the first is
+   * inside the frame the previous one names, and an entry that is itself a
+   * list descends through shadow roots.
+   *
+   * A selector the browser can't parse matches nothing, so the violations it
+   * was meant to accept still fail.
+   *
+   * @param array<int, array<string, mixed>> $nodes
+   *   The nodes of a normalized violation.
+   * @param string $selector
+   *   A CSS selector.
+   *
+   * @return array<int, array<string, mixed>>
+   *   The matching nodes, under their original keys.
+   */
+  protected function accessibilityFilterNodes(array $nodes, string $selector): array {
+    if ($nodes === []) {
+      return [];
+    }
+
+    $script = <<<'JS'
+return JSON.stringify((function (targets, selector) {
+  var isWithin = function (target) {
+    var root = document;
+    for (var i = 0; i < target.length; i++) {
+      var path = [].concat(target[i]);
+      var element = null;
+      for (var j = 0; j < path.length; j++) {
+        element = root ? root.querySelector(path[j]) : null;
+        if (!element) {
+          return false;
+        }
+        if (element.closest(selector)) {
+          return true;
+        }
+        root = element.shadowRoot;
+      }
+      root = element ? element.contentDocument : null;
+    }
+    return false;
+  };
+  return targets.map(function (target) {
+    try {
+      return isWithin(target);
+    }
+    catch (e) {
+      return false;
+    }
+  });
+})(%s, %s));
+JS;
+
+    $targets = array_map(static fn(array $node): array => array_values($node['target'] ?? []), array_values($nodes));
+    $matches = json_decode((string) $this->getSession()->evaluateScript(sprintf($script, json_encode($targets), json_encode($selector))), TRUE);
+    $matches = is_array($matches) ? $matches : [];
+
+    return array_filter($nodes, static fn(int $index): bool => ($matches[$index] ?? FALSE) === TRUE, ARRAY_FILTER_USE_KEY);
+  }
+
+  /**
+   * Collect the baseline entries that matched no violation in the suite.
+   *
+   * @return array<int, array{rule: string, page: string, selector: string|null, reason: string, is_page_assessed: bool, is_matched: bool}>
+   *   The stale entries, in file order.
+   */
+  protected static function accessibilityCollectStaleEntries(): array {
+    $entries = array_merge(...array_values(self::$accessibilityBaselines));
+
+    return array_values(array_filter($entries, static fn(array $entry): bool => !$entry['is_matched']));
+  }
+
+  /**
+   * Format the stale baseline entries for the console, 1 line per entry.
+   *
+   * @param array<int, array{rule: string, page: string, selector: string|null, reason: string, is_page_assessed: bool, is_matched: bool}> $entries
+   *   The stale entries.
+   */
+  protected static function accessibilityFormatStaleEntries(array $entries): string {
+    $lines = [sprintf('[accessibility] Stale baseline entries (%d):', count($entries))];
+
+    foreach ($entries as $entry) {
+      $lines[] = sprintf('  %s on "%s"%s: %s', $entry['rule'], $entry['page'], $entry['selector'] === NULL ? '' : sprintf(' within "%s"', $entry['selector']), static::accessibilityDescribeStaleEntry($entry));
+    }
+
+    return implode(PHP_EOL, $lines);
+  }
+
+  /**
+   * Describe why a baseline entry is stale.
+   *
+   * A run of part of the suite leaves pages out, so an entry whose page was
+   * never assessed is told apart from one whose violation is gone.
+   *
+   * @param array{rule: string, page: string, selector: string|null, reason: string, is_page_assessed: bool, is_matched: bool} $entry
+   *   The stale entry.
+   */
+  protected static function accessibilityDescribeStaleEntry(array $entry): string {
+    return $entry['is_page_assessed'] ? 'no violation matched' : 'no matching page was assessed';
   }
 
   /**
@@ -1105,7 +1508,8 @@ trait AccessibilityTrait {
    *   Engine-specific rule identifier.
    *
    * @throws \RuntimeException
-   *   When no path is given, or no page could be assessed.
+   *   When no path is given, no page could be assessed, or the baseline file
+   *   is invalid.
    * @throws \Behat\Mink\Exception\ExpectationException
    *   Outside automatic mode, when an assessed page holds a violation at or
    *   above the threshold, or an incomplete finding the scenario fails on.
@@ -1116,6 +1520,9 @@ trait AccessibilityTrait {
     if ($paths === []) {
       throw new \RuntimeException('The list of pages to assess is empty.');
     }
+
+    // Read ahead of the loop, which records an exception as a skipped page.
+    $this->accessibilityReadBaseline();
 
     $results = [];
     $skipped = [];
@@ -1538,6 +1945,7 @@ h3 { font-size: 1rem; margin-top: 1.5rem; }
 .issue { border: 1px solid #d0d7de; border-radius: 6px; padding: .75rem 1rem; margin: .5rem 0; }
 .issue.violation { border-left: 4px solid #cf222e; }
 .issue.incomplete { border-left: 4px solid #9a6700; }
+.issue.accepted { border-left: 4px solid #57606a; }
 .impact { display: inline-block; padding: .1rem .5rem; border-radius: 3px; font-size: .75rem; font-weight: 600; text-transform: uppercase; margin-right: .5rem; }
 .impact.critical { background: #cf222e; color: white; }
 .impact.serious { background: #d1242f; color: white; }
@@ -1573,12 +1981,18 @@ HTML;
       $url = htmlspecialchars($this->accessibilityFormatUrl((string) $result['url']), ENT_QUOTES);
       $rules = htmlspecialchars((string) $result['rules'], ENT_QUOTES);
       $violations = $result['result']['violations'] ?? [];
+      $accepted = $result['result']['accepted'] ?? [];
       $incomplete = $result['result']['incomplete'] ?? [];
       $passes_count = count($result['result']['passes'] ?? []);
 
-      $section = sprintf('<section class="page"><h2>%s</h2><p class="meta">Rules: <code>%s</code> &middot; %d violations &middot; %d incomplete &middot; %d passes</p>', $url, $rules, count($violations), count($incomplete), $passes_count);
+      $section = sprintf('<section class="page"><h2>%s</h2><p class="meta">Rules: <code>%s</code> &middot; %d violations &middot; %d accepted &middot; %d incomplete &middot; %d passes</p>', $url, $rules, count($violations), count($accepted), count($incomplete), $passes_count);
 
       $section .= $this->accessibilityRenderIssueList('Violations', 'violation', $violations);
+
+      if ($accepted !== []) {
+        $section .= $this->accessibilityRenderIssueList('Accepted by the baseline', 'accepted', $accepted);
+      }
+
       $section .= $this->accessibilityRenderIssueList('Incomplete (needs human review)', 'incomplete', $incomplete);
       $section .= '</section>';
       $body_sections[] = $section;
@@ -1592,12 +2006,12 @@ HTML;
   }
 
   /**
-   * Render a single issue list (violations or incomplete) as HTML.
+   * Render a single issue list as HTML.
    *
    * @param string $heading
    *   Section heading.
    * @param string $css_class
-   *   CSS class applied to each issue ('violation' or 'incomplete').
+   *   CSS class applied to each issue: 'violation', 'accepted' or 'incomplete'.
    * @param array<int, array<string, mixed>> $issues
    *   Issues to render.
    */
@@ -1619,6 +2033,10 @@ HTML;
 
       if ($help_url !== '') {
         $out .= sprintf(' (<a href="%s" target="_blank" rel="noopener">docs</a>)', $help_url);
+      }
+
+      if (isset($issue['reason'])) {
+        $out .= sprintf('<p class="meta">Reason: %s</p>', htmlspecialchars((string) $issue['reason'], ENT_QUOTES));
       }
 
       foreach ($issue['nodes'] ?? [] as $node) {
@@ -1644,7 +2062,8 @@ HTML;
    *
    * Violations below the threshold are recorded as passing cases carrying
    * the finding in `<system-out>`, so they stay visible without failing the
-   * report.
+   * report. Violations the baseline accepts are recorded the same way, marked
+   * `[accepted]` and with the reason.
    *
    * A violation emits 1 `<testcase>` per affected node and a passed rule
    * emits 1 `<testcase>` with no node. A page a sweep skipped emits 1
@@ -1666,8 +2085,10 @@ HTML;
       $tests = 0;
       $failures = 0;
 
-      foreach ($violations as $violation) {
-        $is_failing = $this->accessibilityFilterViolations([$violation], $threshold) !== [];
+      foreach ([...$violations, ...($result['result']['accepted'] ?? [])] as $violation) {
+        $reason = $violation['reason'] ?? NULL;
+        $is_failing = $reason === NULL && $this->accessibilityFilterViolations([$violation], $threshold) !== [];
+        $marker = $reason === NULL ? '[advisory] ' : sprintf('[accepted] Reason: %s' . PHP_EOL, $reason);
         $rule_id = (string) ($violation['id'] ?? 'unknown');
         $impact = (string) ($violation['impact'] ?? 'unknown');
         $help = (string) ($violation['help'] ?? '');
@@ -1682,7 +2103,7 @@ HTML;
           $tests++;
 
           if (!$is_failing) {
-            $cases_xml .= sprintf('<testcase classname="%s" name="%s"><system-out>%s</system-out></testcase>', $classname, $name, htmlspecialchars('[advisory] ' . $details, ENT_XML1 | ENT_QUOTES));
+            $cases_xml .= sprintf('<testcase classname="%s" name="%s"><system-out>%s</system-out></testcase>', $classname, $name, htmlspecialchars($marker . $details, ENT_XML1 | ENT_QUOTES));
             continue;
           }
 
@@ -1730,6 +2151,7 @@ HTML;
    */
   protected static function accessibilityAggregateReset(): void {
     self::$accessibilityAggregate = [];
+    self::$accessibilityBaselines = [];
     self::$accessibilityAggregateReportDir = NULL;
   }
 
@@ -1797,7 +2219,7 @@ HTML;
     }
 
     $time = time();
-    $data = static::accessibilityAggregateData(self::$accessibilityAggregate, date('Y-m-d H:i', $time));
+    $data = static::accessibilityAggregateData(self::$accessibilityAggregate, date('Y-m-d H:i', $time), static::accessibilityCollectStaleEntries());
     file_put_contents($directory . '/' . static::accessibilityAggregateFilename($time), static::accessibilityRenderAggregate($data));
   }
 
@@ -1822,7 +2244,8 @@ HTML;
    *
    * @return array<string, array<string, mixed>>
    *   1 entry per unique URL, in first-seen order, each holding its
-   *   violations, incomplete and passes counts, and visiting scenarios.
+   *   violations, accepted, incomplete and passes counts, and visiting
+   *   scenarios.
    */
   protected static function accessibilityAggregatePages(array $aggregate): array {
     $blank = static::accessibilityGetBlankUrls();
@@ -1838,6 +2261,7 @@ HTML;
 
         $pages[$url] ??= [
           'violations' => $result['result']['violations'] ?? [],
+          'accepted' => count($result['result']['accepted'] ?? []),
           'incomplete' => count($result['result']['incomplete'] ?? []),
           'passes' => count($result['result']['passes'] ?? []),
           'scenarios' => [],
@@ -1940,13 +2364,15 @@ HTML;
    *   The accumulated per-scenario results.
    * @param string $generated
    *   Human-readable generation timestamp.
+   * @param array<int, array{rule: string, page: string, selector: string|null, reason: string, is_page_assessed: bool, is_matched: bool}> $stale
+   *   The stale baseline entries.
    *
    * @return array<string, mixed>
    *   Render-ready data: `generated`, `page_count`, `scenario_count`,
-   *   `total_violations`, `totals`, `pages`, `rules`, `skipped`, and
-   *   `scenarios`.
+   *   `total_violations`, `total_accepted`, `totals`, `pages`, `rules`,
+   *   `skipped`, `stale`, and `scenarios`.
    */
-  protected static function accessibilityAggregateData(array $aggregate, string $generated): array {
+  protected static function accessibilityAggregateData(array $aggregate, string $generated, array $stale = []): array {
     $deduped = static::accessibilityAggregatePages($aggregate);
     $rollup = static::accessibilityAggregateRollup($deduped, static::accessibilityAggregateImpacts($aggregate));
     $totals = $rollup['totals'];
@@ -1968,6 +2394,7 @@ HTML;
       $pages[] = [
         'url' => (string) $url,
         'violations' => $chips,
+        'accepted' => (int) ($page['accepted'] ?? 0),
         'incomplete' => (int) ($page['incomplete'] ?? 0),
         'passes' => (int) ($page['passes'] ?? 0),
         'scenarios' => implode(', ', array_keys($page['scenarios'] ?? [])),
@@ -2002,6 +2429,18 @@ HTML;
       }
     }
 
+    $stale_entries = [];
+
+    foreach ($stale as $entry) {
+      $stale_entries[] = [
+        'rule' => $entry['rule'],
+        'page' => $entry['page'],
+        'selector' => (string) $entry['selector'],
+        'reason' => $entry['reason'],
+        'status' => static::accessibilityDescribeStaleEntry($entry),
+      ];
+    }
+
     $scenarios = [];
 
     foreach ($aggregate as $entry) {
@@ -2018,9 +2457,11 @@ HTML;
           'url' => $url,
           'rules' => (string) ($result['rules'] ?? ''),
           'violation_count' => count($result['result']['violations'] ?? []),
+          'accepted_count' => count($result['result']['accepted'] ?? []),
           'incomplete_count' => count($result['result']['incomplete'] ?? []),
           'passes_count' => count($result['result']['passes'] ?? []),
           'violations' => static::accessibilityAggregateFindings($result['result']['violations'] ?? []),
+          'accepted' => static::accessibilityAggregateFindings($result['result']['accepted'] ?? []),
           'incomplete' => static::accessibilityAggregateFindings($result['result']['incomplete'] ?? []),
         ];
       }
@@ -2039,10 +2480,12 @@ HTML;
       'page_count' => count($deduped),
       'scenario_count' => count($aggregate),
       'total_violations' => array_sum($totals),
+      'total_accepted' => array_sum(array_column($deduped, 'accepted')),
       'totals' => $totals,
       'pages' => $pages,
       'rules' => $rules,
       'skipped' => $skipped,
+      'stale' => $stale_entries,
       'scenarios' => $scenarios,
     ];
   }
@@ -2051,10 +2494,11 @@ HTML;
    * Flatten normalized findings into render-ready rows.
    *
    * @param array<int, array<string, mixed>> $issues
-   *   Normalized violations or incomplete findings.
+   *   Normalized violations, accepted violations or incomplete findings.
    *
    * @return array<int, array<string, mixed>>
-   *   Each finding with its impact, id, help, helpUrl, and flattened nodes.
+   *   Each finding with its impact, id, help, helpUrl, reason, and flattened
+   *   nodes. The reason is empty for a finding the baseline doesn't accept.
    */
   protected static function accessibilityAggregateFindings(array $issues): array {
     $findings = [];
@@ -2074,6 +2518,7 @@ HTML;
         'id' => (string) ($issue['id'] ?? ''),
         'help' => (string) ($issue['help'] ?? ''),
         'helpUrl' => (string) ($issue['helpUrl'] ?? ''),
+        'reason' => (string) ($issue['reason'] ?? ''),
         'nodes' => $nodes,
       ];
     }
@@ -2110,6 +2555,10 @@ HTML;
           $issue_html .= sprintf(' (<a href="%s" target="_blank" rel="noopener">docs</a>)', htmlspecialchars((string) $issue['helpUrl'], ENT_QUOTES));
         }
 
+        if (((string) ($issue['reason'] ?? '')) !== '') {
+          $issue_html .= sprintf('<p class="meta">Reason: %s</p>', htmlspecialchars((string) $issue['reason'], ENT_QUOTES));
+        }
+
         foreach ($issue['nodes'] ?? [] as $node) {
           $issue_html .= sprintf('<div class="node"><strong>%s</strong><br><code>%s</code></div>', htmlspecialchars((string) ($node['target'] ?? ''), ENT_QUOTES), htmlspecialchars((string) ($node['html'] ?? ''), ENT_QUOTES));
         }
@@ -2130,6 +2579,7 @@ HTML;
       . sprintf('<div class="card ser"><span class="num">%d</span><span class="lbl">serious</span></div>', (int) ($totals[self::ACCESSIBILITY_IMPACT_SERIOUS] ?? 0))
       . sprintf('<div class="card mod"><span class="num">%d</span><span class="lbl">moderate</span></div>', (int) ($totals[self::ACCESSIBILITY_IMPACT_MODERATE] ?? 0))
       . sprintf('<div class="card min"><span class="num">%d</span><span class="lbl">minor</span></div>', (int) ($totals[self::ACCESSIBILITY_IMPACT_MINOR] ?? 0))
+      . sprintf('<div class="card "><span class="num">%d</span><span class="lbl">accepted</span></div>', (int) ($data['total_accepted'] ?? 0))
       . '</section>';
 
     $rows = [];
@@ -2142,11 +2592,11 @@ HTML;
       }
 
       $vtypes = $chips === [] ? '<span class="muted">&mdash;</span>' : implode('', $chips);
-      $rows[] = sprintf('<tr class="%s"><td class="url">%s</td><td class="vtypes">%s</td><td class="n">%d</td><td class="n">%d</td><td class="muted">%s</td></tr>', $chips === [] ? 'good' : 'bad', htmlspecialchars((string) ($page['url'] ?? ''), ENT_QUOTES), $vtypes, (int) ($page['incomplete'] ?? 0), (int) ($page['passes'] ?? 0), htmlspecialchars((string) ($page['scenarios'] ?? ''), ENT_QUOTES));
+      $rows[] = sprintf('<tr class="%s"><td class="url">%s</td><td class="vtypes">%s</td><td class="n">%d</td><td class="n">%d</td><td class="n">%d</td><td class="muted">%s</td></tr>', $chips === [] ? 'good' : 'bad', htmlspecialchars((string) ($page['url'] ?? ''), ENT_QUOTES), $vtypes, (int) ($page['accepted'] ?? 0), (int) ($page['incomplete'] ?? 0), (int) ($page['passes'] ?? 0), htmlspecialchars((string) ($page['scenarios'] ?? ''), ENT_QUOTES));
     }
 
     $pages_section = '<section><h2>Pages assessed</h2><p class="meta">Each URL is listed once, even when several scenarios visit it. Violations are broken down by rule, with the number of affected elements.</p>'
-      . '<table><thead><tr><th>URL</th><th>Violations by type</th><th>Incomplete</th><th>Passes</th><th>Seen in scenarios</th></tr></thead><tbody>'
+      . '<table><thead><tr><th>URL</th><th>Violations by type</th><th>Accepted</th><th>Incomplete</th><th>Passes</th><th>Seen in scenarios</th></tr></thead><tbody>'
       . implode('', $rows) . '</tbody></table></section>';
 
     $skipped_rows = [];
@@ -2158,6 +2608,16 @@ HTML;
     $skipped_section = $skipped_rows === [] ? '' : '<section><h2>Pages not assessed</h2><p class="meta">Pages a sweep could not visit or assess, with the reason.</p>'
       . '<table><thead><tr><th>URL</th><th>Reason</th><th>Scenario</th></tr></thead><tbody>'
       . implode('', $skipped_rows) . '</tbody></table></section>';
+
+    $stale_rows = [];
+
+    foreach ($data['stale'] ?? [] as $entry) {
+      $stale_rows[] = sprintf('<tr><td class="url">%s</td><td class="url">%s</td><td class="url">%s</td><td>%s</td><td class="muted">%s</td></tr>', htmlspecialchars((string) ($entry['rule'] ?? ''), ENT_QUOTES), htmlspecialchars((string) ($entry['page'] ?? ''), ENT_QUOTES), htmlspecialchars((string) ($entry['selector'] ?? ''), ENT_QUOTES), htmlspecialchars((string) ($entry['reason'] ?? ''), ENT_QUOTES), htmlspecialchars((string) ($entry['status'] ?? ''), ENT_QUOTES));
+    }
+
+    $stale_section = $stale_rows === [] ? '' : '<section><h2>Stale baseline entries</h2><p class="meta">Entries of the baseline file that matched no violation in this run.</p>'
+      . '<table><thead><tr><th>Rule</th><th>Page</th><th>Selector</th><th>Reason</th><th>Status</th></tr></thead><tbody>'
+      . implode('', $stale_rows) . '</tbody></table></section>';
 
     if (($data['rules'] ?? []) === []) {
       $rules_section = '<section><h2>Violations by rule</h2><p class="meta">No violations found.</p></section>';
@@ -2186,7 +2646,7 @@ HTML;
       $sections = [];
 
       foreach ($scenario['pages'] ?? [] as $page) {
-        $sections[] = sprintf('<div class="page-detail"><h4>%s</h4><p class="meta">Rules: <code>%s</code> &middot; %d violations &middot; %d incomplete &middot; %d passes</p>%s%s</div>', htmlspecialchars((string) ($page['url'] ?? ''), ENT_QUOTES), htmlspecialchars((string) ($page['rules'] ?? ''), ENT_QUOTES), (int) ($page['violation_count'] ?? 0), (int) ($page['incomplete_count'] ?? 0), (int) ($page['passes_count'] ?? 0), $issue_list('Violations', 'violation', $page['violations'] ?? []), $issue_list('Incomplete (needs human review)', 'incomplete', $page['incomplete'] ?? []));
+        $sections[] = sprintf('<div class="page-detail"><h4>%s</h4><p class="meta">Rules: <code>%s</code> &middot; %d violations &middot; %d accepted &middot; %d incomplete &middot; %d passes</p>%s%s%s</div>', htmlspecialchars((string) ($page['url'] ?? ''), ENT_QUOTES), htmlspecialchars((string) ($page['rules'] ?? ''), ENT_QUOTES), (int) ($page['violation_count'] ?? 0), (int) ($page['accepted_count'] ?? 0), (int) ($page['incomplete_count'] ?? 0), (int) ($page['passes_count'] ?? 0), $issue_list('Violations', 'violation', $page['violations'] ?? []), ($page['accepted'] ?? []) === [] ? '' : $issue_list('Accepted by the baseline', 'accepted', $page['accepted']), $issue_list('Incomplete (needs human review)', 'incomplete', $page['incomplete'] ?? []));
       }
 
       $detail[] = sprintf('<div class="scenario"><h3>%s <span class="muted">%s</span></h3><p class="meta">threshold: <code>%s</code> &middot; fail on incomplete: <code>%s</code></p>%s</div>', htmlspecialchars((string) ($scenario['scenario'] ?? ''), ENT_QUOTES), htmlspecialchars((string) ($scenario['feature'] ?? ''), ENT_QUOTES), htmlspecialchars((string) ($scenario['threshold'] ?? ''), ENT_QUOTES), ($scenario['fail_on_incomplete'] ?? FALSE) ? 'yes' : 'no', implode('', $sections));
@@ -2195,7 +2655,7 @@ HTML;
     $scenarios_section = '<section><h2>Per-scenario detail</h2><p class="meta">Every page each scenario assessed, in order, with its full findings embedded.</p>' . implode('', $detail) . '</section>';
 
     $generated = htmlspecialchars((string) ($data['generated'] ?? ''), ENT_QUOTES);
-    $body = $cards . $pages_section . $skipped_section . $rules_section . $scenarios_section;
+    $body = $cards . $pages_section . $skipped_section . $stale_section . $rules_section . $scenarios_section;
 
     return <<<HTML
 <!doctype html>
@@ -2256,6 +2716,7 @@ td.vtypes { line-height: 1.5; }
 .issue { border: 1px solid #d0d7de; border-radius: 6px; padding: .6rem .85rem; margin: .4rem 0; font-size: .9rem; }
 .issue.violation { border-left: 4px solid #cf222e; }
 .issue.incomplete { border-left: 4px solid #9a6700; }
+.issue.accepted { border-left: 4px solid #57606a; }
 a { color: #0969da; }
 </style>
 </head>
@@ -2281,6 +2742,9 @@ HTML;
       new Option('default_rules', default: 'wcag2a,wcag2aa', description: 'The comma-separated axe-core tags that select the rules to check, in automatic mode and in the step that names no tags.'),
       new Option('failure_threshold', default: 'any', description: 'The impact at which a violation fails the scenario: `critical`, `serious`, `moderate` or `minor` fails on that impact or a worse one, `any` on every violation and `never` on none. Any other value fails on every violation, like `any`. An `@accessibility:VALUE` tag overrides it for 1 scenario.'),
       new Option('fail_on_incomplete', default: FALSE, description: "If `TRUE`, a finding axe-core can't decide fails the scenario, whatever the threshold. If `FALSE`, it doesn't. `@accessibility:strict` sets it to `TRUE` for 1 scenario."),
+      new Option('excluded_selectors', default: [], description: "The CSS selectors of the elements to leave out of every check, each with everything inside it. Use it for markup the project doesn't own, such as an embedded widget. A selector doesn't reach inside a shadow root, so name the shadow host instead. An excluded element appears in no report."),
+      new Option('disabled_rules', default: [], description: "The axe-core rule IDs to switch off on every page, such as `color-contrast`. Use it for a rule that doesn't apply to the site. An ID axe-core doesn't know fails the assessment."),
+      new Option('baseline_file', default: '', description: "The path of a YAML file listing known violations, which are reported as accepted and don't fail the scenario. Use it for debt the project is working through, so new violations still fail. A relative path resolves against the directory the run was launched from. An empty value accepts nothing."),
       new Option('cdn_url', default: 'https://cdn.jsdelivr.net/npm/axe-core@4.11.4/axe.min.js', description: 'The URL of the axe-core script the trait loads into each page it assesses, or the absolute path of a local copy. The script is read once per run.'),
       new Option('fetch_timeout', default: 10, description: 'The time, in seconds, an attempt to fetch the axe-core script over HTTP can go without receiving data before it fails.'),
       new Option('fetch_attempts', default: 3, description: 'The number of attempts to fetch the axe-core script before the step fails, with a pause after each failed attempt that grows by half a second. A value below 1 counts as 1.'),

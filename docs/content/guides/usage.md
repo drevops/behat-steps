@@ -101,6 +101,53 @@ Under a profile that lists no backend providing `LogCapabilityInterface`, such a
 
 Setting `fail_on_errors` to `FALSE` or tagging the scenario `@error` won't help with an unmet prerequisite. Both decide what happens to errors that were read, and without the table or a backend to read it through, there's nothing to read.
 
+## Narrow the accessibility checks
+
+`AccessibilityTrait` checks the whole page against every rule its tags select. When a page has violations you can't fix today, narrow the check and keep the threshold as it is, so a new violation still fails. Pick the option that matches the reason:
+
+| Option | Use it when | In the reports |
+| --- | --- | --- |
+| `excluded_selectors` | Part of the page isn't yours to fix, such as an embedded chat widget | Nothing from that part appears |
+| `disabled_rules` | A rule doesn't apply to your site at all | The rule doesn't appear |
+| `baseline_file` | The violation is yours, and you plan to fix it | The violation appears as accepted, with your reason |
+
+This profile sets all 3:
+
+```php
+'steps' => [
+  'accessibility' => [
+    'excluded_selectors' => ['.chat-widget'],
+    'disabled_rules' => ['region'],
+    'baseline_file' => 'tests/behat/accessibility-baseline.yml',
+  ],
+],
+```
+
+To narrow the checks for 1 context only, set the same options in its `config` argument. A list there replaces the profile's list.
+
+The baseline file is a YAML list with an entry per known violation:
+
+```yaml
+- rule: color-contrast
+  page: /events/*
+  selector: .legacy-calendar
+  reason: Replaced in the calendar rebuild.
+```
+
+| Key | Required | Holds |
+| --- | --- | --- |
+| `rule` | Yes | The axe-core rule ID, as the failure message and the reports show it |
+| `page` | Yes | The page as the reports show it: the path with its query string, or the full URL for a page outside `base_url`. `*` stands for any characters, slashes included. Quote a value that starts with `*` |
+| `selector` | No | A CSS selector. The entry accepts only elements that match it or sit inside a match. Without it, the entry accepts every violation of the rule on the page |
+| `reason` | Yes | Why the violation is accepted |
+
+An entry with a missing or unknown key fails the assessment. The baseline covers violations only, so a finding axe-core can't decide still fails a scenario tagged `@accessibility:strict`.
+
+After the run, the console and the summary report list each stale entry, which is an entry that matched no violation. Stale entries don't fail the run. Each one has a status:
+
+- `no violation matched`: a matching page was assessed and the entry accepted nothing on it. Before you delete the entry, check that its `selector` is valid and that the run checked its rule on the page in the same state, such as logged in.
+- `no matching page was assessed`: the run never reached the page. Expect this status when you run only part of the suite.
+
 ## Entities a scenario creates
 
 ### Automatic cleanup

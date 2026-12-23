@@ -97,6 +97,27 @@ When no step says what a scenario needs, an AI coding agent can write a step of 
 >  returns raw results; the second remaps raw output into the canonical shape
 >  the rest of the trait reads.
 >  <br/><br/>
+>  Narrowing the checks. `excluded_selectors` leaves parts of every page out,
+>  for markup the project doesn't own, such as an embedded widget.
+>  `disabled_rules` switches single rules off, for a rule that doesn't apply
+>  to the site. Neither appears in the reports.
+>  <br/><br/>
+>  Baseline. `baseline_file` names a YAML file of known violations, for debt
+>  the project is working through:
+>  <br/><br/>
+>  ```
+>  - rule: color-contrast
+>    page: /events/*
+>    selector: .legacy-calendar
+>    reason: Replaced in the calendar rebuild.
+>  ```
+>  <br/><br/>
+>  An entry accepts the violations of its rule on the pages it matches, and a
+>  selector narrows it to the elements matching the selector or inside a
+>  match. An accepted violation is reported apart from the failures and
+>  doesn't fail the scenario. An entry that matched nothing in the run is
+>  listed as stale in the console and in the run's summary report.
+>  <br/><br/>
 >  Reporting. Each scenario writes its own HTML and JUnit report. After the
 >  whole suite, a single cross-page `accessibility_report_<timestamp>.html`
 >  (timestamp `YYYYMMDD_HHMMSS`) is written to the same directory,
@@ -121,6 +142,9 @@ When no step says what a scenario needs, an AI coding agent can write a step of 
 | `accessibility.default_rules` | string | `'wcag2a,wcag2aa'` | - | The comma-separated axe-core tags that select the rules to check, in automatic mode and in the step that names no tags. |
 | `accessibility.failure_threshold` | string | `'any'` | - | The impact at which a violation fails the scenario: `critical`, `serious`, `moderate` or `minor` fails on that impact or a worse one, `any` on every violation and `never` on none. Any other value fails on every violation, like `any`. An `@accessibility:VALUE` tag overrides it for 1 scenario. |
 | `accessibility.fail_on_incomplete` | boolean | `FALSE` | - | If `TRUE`, a finding axe-core can't decide fails the scenario, whatever the threshold. If `FALSE`, it doesn't. `@accessibility:strict` sets it to `TRUE` for 1 scenario. |
+| `accessibility.excluded_selectors` | map | `[]` | - | The CSS selectors of the elements to leave out of every check, each with everything inside it. Use it for markup the project doesn't own, such as an embedded widget. A selector doesn't reach inside a shadow root, so name the shadow host instead. An excluded element appears in no report. |
+| `accessibility.disabled_rules` | map | `[]` | - | The axe-core rule IDs to switch off on every page, such as `color-contrast`. Use it for a rule that doesn't apply to the site. An ID axe-core doesn't know fails the assessment. |
+| `accessibility.baseline_file` | string | `''` | - | The path of a YAML file listing known violations, which are reported as accepted and don't fail the scenario. Use it for debt the project is working through, so new violations still fail. A relative path resolves against the directory the run was launched from. An empty value accepts nothing. |
 | `accessibility.cdn_url` | string | `'https://cdn.jsdelivr.net/npm/axe-core@4.11.4/axe.min.js'` | - | The URL of the axe-core script the trait loads into each page it assesses, or the absolute path of a local copy. The script is read once per run. |
 | `accessibility.fetch_timeout` | integer | `10` | - | The time, in seconds, an attempt to fetch the axe-core script over HTTP can go without receiving data before it fails. |
 | `accessibility.fetch_attempts` | integer | `3` | - | The number of attempts to fetch the axe-core script before the step fails, with a pause after each failed attempt that grows by half a second. A value below 1 counts as 1. |

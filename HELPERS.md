@@ -6,7 +6,7 @@ When no step says what a scenario needs, an AI coding agent can write a step of 
 
 | Class | Helpers | Description |
 | --- | --- | --- |
-| [AccessibilityTrait](#accessibilitytrait) | 26 | Assess accessibility of rendered pages. |
+| [AccessibilityTrait](#accessibilitytrait) | 29 | Assess accessibility of rendered pages. |
 | [BasicAuthTrait](#basicauthtrait) | 1 | Keep HTTP basic authentication applied across session resets. |
 | [BrowserTimeTrait](#browsertimetrait) | 2 | Set the time and the timezone a page's JavaScript reads in the browser. |
 | [CommandTrait](#commandtrait) | 2 | Run local shell commands and assert on their result. |
@@ -145,6 +145,15 @@ Return the base tag name that enables automatic mode (no `@` prefix)
 </details>
 
 <details>
+  <summary><code>public function accessibilityGetBaselineFile(): ?string</code></summary>
+
+<br/>
+Return the path of the YAML file of accepted violations
+<br/><br/>
+
+</details>
+
+<details>
   <summary><code>public static function accessibilityGetBlankUrls(): array</code></summary>
 
 <br/>
@@ -167,6 +176,24 @@ Return the URL used by the default accessibilityGetJs() implementation
 
 <br/>
 Return the default rule identifier passed to the engine
+<br/><br/>
+
+</details>
+
+<details>
+  <summary><code>public function accessibilityGetDisabledRules(): array</code></summary>
+
+<br/>
+Return the IDs of the engine rules switched off in every assessment
+<br/><br/>
+
+</details>
+
+<details>
+  <summary><code>public function accessibilityGetExcludedSelectors(): array</code></summary>
+
+<br/>
+Return the CSS selectors of the elements left out of every assessment
 <br/><br/>
 
 </details>

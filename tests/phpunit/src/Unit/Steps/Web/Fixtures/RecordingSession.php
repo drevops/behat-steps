@@ -10,7 +10,8 @@ use Behat\Mink\Session;
 /**
  * Recording test double for a Mink session.
  *
- * Records each visit and reports the last visited URL as the current one.
+ * Records each visit and script, and reports the last visited URL as the
+ * current one.
  */
 class RecordingSession extends Session {
 
@@ -32,6 +33,18 @@ class RecordingSession extends Session {
    * A URL after whose visit the session can no longer report its URL.
    */
   public string $failCurrentUrlAfter = '';
+
+  /**
+   * Scripts evaluated, in order.
+   *
+   * @var list<string>
+   */
+  public array $scripts = [];
+
+  /**
+   * The value every evaluated script returns.
+   */
+  public mixed $scriptResult = NULL;
 
   /**
    * The URL of the last successful visit.
@@ -59,6 +72,15 @@ class RecordingSession extends Session {
     }
 
     return $this->currentUrl;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function evaluateScript(string $script): mixed {
+    $this->scripts[] = $script;
+
+    return $this->scriptResult;
   }
 
 }
