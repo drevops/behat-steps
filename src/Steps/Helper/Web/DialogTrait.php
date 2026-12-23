@@ -302,7 +302,10 @@ trait DialogTrait {
       return 'No dialog messages were recorded.';
     }
 
-    return sprintf('The recorded dialog messages are: "%s".', implode('", "', array_map($this->stringNormalizeWhitespace(...), $messages)));
+    // A message can hold terminal escape sequences.
+    $printable = array_map(static fn(string $message): string => trim((string) preg_replace('/[\p{Cc}\s]+/u', ' ', $message)), $messages);
+
+    return sprintf('The recorded dialog messages are: "%s".', implode('", "', $printable));
   }
 
 }

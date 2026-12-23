@@ -182,6 +182,7 @@ class DialogTraitTest extends UnitTestCase {
     yield 'line break' => [["Delete?\nIt is final."], 'Delete? It is final.', TRUE, 'The recorded dialog messages are: "Delete? It is final.".'];
     yield 'part of a message' => [['Ready to go', 'Done'], 'Ready', FALSE, 'The recorded dialog messages are: "Ready to go", "Done".'];
     yield 'another case' => [['ready'], 'Ready', FALSE, 'The recorded dialog messages are: "ready".'];
+    yield 'control characters' => [["\x1b[2JReady"], 'Ready', FALSE, 'The recorded dialog messages are: "[2JReady".'];
     yield 'empty message' => [[''], '', TRUE, 'The recorded dialog messages are: "".'];
   }
 
