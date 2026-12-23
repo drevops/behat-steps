@@ -153,6 +153,7 @@ class FieldTraitTest extends UnitTestCase {
       'markup' => ['<p><strong>Welcome</strong> home</p>', '<strong>Welcome</strong>', TRUE],
       'text across inline elements' => ['<p><strong>Wel</strong>come home</p>', 'Welcome home', TRUE],
       'text across paragraphs' => ['<p>Welcome</p><p>home</p>', 'Welcome home', TRUE],
+      'text across sections' => ['<section>Welcome</section><section>home</section>', 'Welcome home', TRUE],
       'paragraphs do not run together' => ['<p>Welcome</p><p>home</p>', 'Welcomehome', FALSE],
       'entities' => ['<p>Fish &amp; chips&nbsp;shop</p>', 'Fish & chips shop', TRUE],
       'plain text' => ['Welcome home', 'home', TRUE],

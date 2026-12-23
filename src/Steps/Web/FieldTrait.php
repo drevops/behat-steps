@@ -1042,7 +1042,7 @@ JS;
    */
   protected function fieldExtractMarkupText(string $markup): string {
     // Text on either side of a block boundary does not run together.
-    $spaced = (string) preg_replace('/<(?=\/?(?:address|blockquote|br|dd|div|dl|dt|figcaption|figure|h[1-6]|hr|li|ol|p|pre|table|td|th|tr|ul)\b)/i', ' <', $markup);
+    $spaced = (string) preg_replace('/<(?=\/?(?:address|article|aside|blockquote|br|caption|dd|details|div|dl|dt|fieldset|figcaption|figure|footer|form|h[1-6]|header|hr|legend|li|main|nav|ol|p|pre|section|summary|table|td|th|tr|ul)\b)/i', ' <', $markup);
     $text = html_entity_decode(strip_tags($spaced), ENT_QUOTES | ENT_HTML5, 'UTF-8');
 
     return $this->stringNormalizeWhitespace(str_replace("\u{00A0}", ' ', $text));

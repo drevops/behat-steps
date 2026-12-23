@@ -56,6 +56,19 @@ trait MediaLibraryTrait {
   protected const string MEDIA_LIBRARY_ADDED_SELECTOR = '.media-library-widget-modal .js-media-library-add-form-added-media';
 
   /**
+   * XPath of an item of the open library, given the literal of its name.
+   *
+   * The grid display shows the name in the last element after the preview, and
+   * the table display in a column of its own.
+   */
+  protected const string MEDIA_LIBRARY_ITEM_XPATH = <<<'XPATH'
+    //*[@id = "media-library-content"]//*[contains(concat(" ", normalize-space(@class), " "), " js-media-library-item ")][
+      .//*[contains(concat(" ", normalize-space(@class), " "), " js-media-library-item-preview ")]/following-sibling::div[last()][normalize-space(.) = %1$s]
+      or .//td[contains(concat(" ", normalize-space(@class), " "), " views-field-name ")][normalize-space(.) = %1$s]
+    ]
+    XPATH;
+
+  /**
    * CSS selector of the link to the next page of items.
    *
    * The mini pager of the Claro theme has no `rel` attribute.
@@ -68,20 +81,23 @@ trait MediaLibraryTrait {
   protected const int MEDIA_LIBRARY_ERROR_LENGTH = 200;
 
   /**
-   * Expression telling whether the shown upload form accepts an extension.
+   * Expression telling whether the shown upload form accepts a file name.
    *
    * Drupal passes the extensions of a file input to its client-side
-   * validation. An input without them is left to the server to validate.
+   * validation. An extension can have several parts, such as "tar.gz". An input
+   * without extensions is left to the server to validate.
    */
   protected const string MEDIA_LIBRARY_ACCEPTS_SCRIPT = <<<'JS'
-    (function (extension) {
+    (function (file) {
       var input = document.querySelector('.js-media-library-add-form input[type="file"]');
       var elements = (typeof drupalSettings !== 'undefined' && drupalSettings.file && drupalSettings.file.elements) || {};
       var selector = Object.keys(elements).filter(function (key) {
         var element = document.querySelector(key);
         return element !== null && (element === input || element.contains(input));
       })[0];
-      return !selector || elements[selector].toLowerCase().split(',').indexOf(extension) !== -1;
+      return !selector || elements[selector].split(',').some(function (extension) {
+        return file.toLowerCase().endsWith('.' + extension.trim().toLowerCase());
+      });
     }(%s))
     JS;
 
@@ -223,10 +239,9 @@ trait MediaLibraryTrait {
    */
   public function mediaLibraryAttachFile(string $path, string $field): void {
     $file = basename($path);
-    $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
 
     do {
-      $input = $this->mediaLibraryFindFileInput($extension);
+      $input = $this->mediaLibraryFindFileInput($file);
     } while ($input === NULL && $this->mediaLibraryOpenNextType());
 
     if ($input === NULL) {
@@ -322,7 +337,7 @@ trait MediaLibraryTrait {
    */
   protected function mediaLibraryFindItem(string $name): ?NodeElement {
     $page = $this->getSession()->getPage();
-    $xpath = sprintf('//*[@id = "media-library-content"]//*[contains(concat(" ", normalize-space(@class), " "), " js-media-library-item ")][.//*[normalize-space(.) = %s]]', (new Escaper())->escapeLiteral($this->stringNormalizeWhitespace($name)));
+    $xpath = sprintf(self::MEDIA_LIBRARY_ITEM_XPATH, (new Escaper())->escapeLiteral($this->stringNormalizeWhitespace($name)));
     $item = $page->find('xpath', $xpath);
     $filter = $page->find('css', '#media-library-content .views-exposed-form input[name="name"]');
     $submit = $page->find('css', '#media-library-content .views-exposed-form [type="submit"]');
@@ -348,16 +363,16 @@ trait MediaLibraryTrait {
   /**
    * Find the file input of the media type the open library shows.
    *
-   * @param string $extension
-   *   The extension the input has to accept, in lower case.
+   * @param string $file
+   *   The name of the file the input has to accept.
    *
    * @return \Behat\Mink\Element\NodeElement|null
    *   The input, or NULL when the media type takes no such file.
    */
-  protected function mediaLibraryFindFileInput(string $extension): ?NodeElement {
+  protected function mediaLibraryFindFileInput(string $file): ?NodeElement {
     $input = $this->getSession()->getPage()->find('css', self::MEDIA_LIBRARY_DIALOG_SELECTOR . ' .js-media-library-add-form input[type="file"]');
 
-    if ($input === NULL || !$this->getSession()->evaluateScript('return ' . sprintf(self::MEDIA_LIBRARY_ACCEPTS_SCRIPT, json_encode($extension)) . ';')) {
+    if ($input === NULL || !$this->getSession()->evaluateScript('return ' . sprintf(self::MEDIA_LIBRARY_ACCEPTS_SCRIPT, json_encode($file)) . ';')) {
       return NULL;
     }
 

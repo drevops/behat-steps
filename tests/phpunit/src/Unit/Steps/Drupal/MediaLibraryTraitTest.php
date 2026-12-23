@@ -7,6 +7,7 @@ namespace DrevOps\BehatSteps\Tests\Unit\Steps\Drupal;
 use Behat\Mink\Driver\DriverInterface;
 use Behat\Mink\Element\DocumentElement;
 use Behat\Mink\Element\NodeElement;
+use Behat\Mink\Exception\ElementNotFoundException;
 use Behat\Mink\Exception\ExpectationException;
 use Behat\Mink\Mink;
 use Behat\Mink\Session;
@@ -149,6 +150,37 @@ class MediaLibraryTraitTest extends UnitTestCase {
       'grid display' => ['.js-click-to-select-trigger'],
       'table display' => ['input[type="checkbox"]'],
       'neither' => [NULL],
+    ];
+  }
+
+  #[DataProvider('dataProviderGetItemMatchesTheNameOnly')]
+  public function testGetItemMatchesTheNameOnly(string $item, string $name, bool $is_found): void {
+    $document = new \DOMDocument();
+    $document->loadHTML('<div id="media-library-content">' . $item . '</div>', LIBXML_NOERROR);
+    $xpath = new \DOMXPath($document);
+    $element = $this->createStub(NodeElement::class);
+    $this->page->method('find')->willReturnCallback(static fn(string $type, string $locator): ?NodeElement => $type === 'xpath' && $xpath->evaluate(sprintf('count(%s)', $locator)) === 1.0 ? $element : NULL);
+    $this->page->method('findAll')->willReturn([]);
+
+    if (!$is_found) {
+      $this->expectException(ElementNotFoundException::class);
+      $this->expectExceptionMessage(sprintf('Media item of the media library field "Media" with name "%s" not found.', $name));
+    }
+
+    $this->assertSame($element, $this->testObject->mediaLibraryGetItem($name, 'Media'));
+  }
+
+  public static function dataProviderGetItemMatchesTheNameOnly(): array {
+    $grid = '<div class="js-media-library-item"><article><div class="js-media-library-item-preview">Preview</div><div>Draft</div><div><div> Team  photo </div></div></article></div>';
+    $table = '<table><tr class="media-library-item js-media-library-item"><td class="views-field views-field-name">Team photo</td><td class="views-field views-field-uid">admin</td></tr></table>';
+
+    return [
+      'grid, name' => [$grid, 'Team photo', TRUE],
+      'grid, part of the name' => [$grid, 'Team', FALSE],
+      'grid, preview' => [$grid, 'Preview', FALSE],
+      'grid, status' => [$grid, 'Draft', FALSE],
+      'table, name' => [$table, 'Team photo', TRUE],
+      'table, author' => [$table, 'admin', FALSE],
     ];
   }
 
