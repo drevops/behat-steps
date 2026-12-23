@@ -706,13 +706,14 @@ Feature: Check that UserTrait works
     And I should see "You have used a one-time login link."
 
   Scenario: Assert "Then the user :name should have the :operation access to the :content_type content with the title :title" and its negation
-    Given the following users exist:
-      | name          | roles          |
-      | access_editor | content_editor |
+    Given the role "Access Editor" has the permissions "access content, edit own article content, use editorial transition create_new_draft"
+    And the following users exist:
+      | name          | roles         |
+      | access_editor | Access Editor |
     And the following "article" content exists:
-      | title                | status | author        |
-      | [TEST] Access own    | 1      | access_editor |
-      | [TEST] Access others | 1      | admin         |
+      | title                | moderation_state | author        |
+      | [TEST] Access own    | published        | access_editor |
+      | [TEST] Access others | published        | admin         |
     Then the user "access_editor" should have the "view" access to the "article" content with the title "[TEST] Access others"
     And the user "access_editor" should have the "update" access to the "article" content with the title "[TEST] Access own"
     And the user "access_editor" should not have the "update" access to the "article" content with the title "[TEST] Access others"
@@ -743,13 +744,14 @@ Feature: Check that UserTrait works
     Given some behat configuration
     And scenario steps:
       """
-      Given the following users exist:
-        | name          | roles          |
-        | access_editor | content_editor |
+      Given the role "Access Editor" has the permissions "access content, edit own article content, use editorial transition create_new_draft"
+      And the following users exist:
+        | name          | roles         |
+        | access_editor | Access Editor |
       And the following "article" content exists:
-        | title                | status | author        |
-        | [TEST] Access own    | 1      | access_editor |
-        | [TEST] Access others | 1      | admin         |
+        | title                | moderation_state | author        |
+        | [TEST] Access own    | published        | access_editor |
+        | [TEST] Access others | published        | admin         |
       Then the user "access_editor" <step>
       """
     When I run "behat --no-colors"
