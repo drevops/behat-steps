@@ -1,0 +1,27 @@
+<!--
+This is a fixture document used to test AccessibilityTrait.
+
+Every violation sits in a part of the page a selector can name:
+- An image without an alt attribute and a button without a name in ".widget".
+- An image without an alt attribute in ".shadow-widget", inside a shadow root.
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Widget Page</title>
+</head>
+<body>
+  <main>
+    <h1>Widget Page</h1>
+    <div class="widget">
+      <img src="/image.png" width="200" height="100">
+      <button></button>
+    </div>
+    <div id="shadow-host"></div>
+  </main>
+  <script>
+    document.getElementById('shadow-host').attachShadow({ mode: 'open' }).innerHTML = '<div class="shadow-widget"><img src="/image.png" width="200" height="100"></div>';
+  </script>
+</body>
+</html>

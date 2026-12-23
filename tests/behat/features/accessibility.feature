@@ -373,3 +373,183 @@ Feature: Check that AccessibilityTrait works
       """
       The sitemap "/sites/default/files/json_valid.json" is not valid XML.
       """
+
+  @test-trait:AccessibilityTrait @a11y-baseline
+  Scenario: Excluded selectors leave parts of the page out
+    Given a configuration with the step options:
+      """
+      'accessibility' => ['excluded_selectors' => ['.widget', '#shadow-host']],
+      """
+    And some behat configuration
+    And scenario steps tagged with "@javascript @phpserver":
+      """
+      Given I visit "http://cli:8888/accessibility_widget.html"
+      Then the page should pass accessibility checks
+      """
+    When I run "behat --no-colors"
+    Then it should pass
+
+  @test-trait:AccessibilityTrait @a11y-baseline
+  Scenario: Disabled rules are not checked
+    Given a configuration with the step options:
+      """
+      'accessibility' => ['disabled_rules' => ['image-alt', 'button-name']],
+      """
+    And some behat configuration
+    And scenario steps tagged with "@javascript @phpserver":
+      """
+      Given I visit "http://cli:8888/accessibility_widget.html"
+      Then the page should pass accessibility checks
+      """
+    When I run "behat --no-colors"
+    Then it should pass
+
+  @test-trait:AccessibilityTrait @a11y-baseline
+  Scenario: A context narrows the checks for itself
+    Given a context with the arguments:
+      """
+      'config' => ['accessibility' => ['excluded_selectors' => ['.widget'], 'disabled_rules' => ['image-alt']]],
+      """
+    And some behat configuration
+    And scenario steps tagged with "@javascript @phpserver":
+      """
+      Given I visit "http://cli:8888/accessibility_widget.html"
+      Then the page should pass accessibility checks
+      """
+    When I run "behat --no-colors"
+    Then it should pass
+
+  @test-trait:AccessibilityTrait @a11y-baseline
+  Scenario: An unknown disabled rule fails the assessment
+    Given a configuration with the step options:
+      """
+      'accessibility' => ['disabled_rules' => ['no-such-rule']],
+      """
+    And some behat configuration
+    And scenario steps tagged with "@javascript @phpserver":
+      """
+      Given I visit "http://cli:8888/accessibility_widget.html"
+      Then the page should pass accessibility checks
+      """
+    When I run "behat --no-colors"
+    Then it should fail with an exception:
+      """
+      Accessibility engine failed:
+      """
+    And the output should contain:
+      """
+      no-such-rule
+      """
+
+  @test-trait:AccessibilityTrait @a11y-baseline
+  Scenario: A baseline accepts matching violations and lists stale entries
+    Given a configuration with the step options:
+      """
+      'accessibility' => ['baseline_file' => 'accessibility-baseline.yml'],
+      """
+    And a file named "accessibility-baseline.yml" with:
+      """
+      - rule: image-alt
+        page: http://cli:8888/*
+        selector: .widget
+        reason: Replaced in the widget rebuild.
+      - rule: image-alt
+        page: http://cli:8888/accessibility_widget.html
+        selector: .shadow-widget
+        reason: Waiting for the vendor.
+      - rule: button-name
+        page: "*/accessibility_widget.html"
+        reason: Replaced in the widget rebuild.
+      - rule: link-name
+        page: "*/accessibility_widget.html"
+        reason: Fixed already.
+      - rule: link-name
+        page: /never-visited
+        reason: Not visited.
+      """
+    And some behat configuration
+    And scenario steps tagged with "@javascript @phpserver":
+      """
+      Given I visit "http://cli:8888/accessibility_widget.html"
+      Then the page should pass accessibility checks
+      """
+    When I run "behat --no-colors"
+    Then it should pass
+    And the output should contain:
+      """
+      [accessibility] Stale baseline entries (2):
+        link-name on "*/accessibility_widget.html": no violation matched
+        link-name on "/never-visited": no matching page was assessed
+      """
+    And a file matching ".logs/test_results/accessibility/junit-*.xml" should contain:
+      """
+      [accepted] Reason: Waiting for the vendor.
+      """
+    And a file matching ".logs/test_results/accessibility/junit-*.xml" should not contain:
+      """
+      <failure
+      """
+    And a file matching ".logs/test_results/accessibility/accessibility_report_*.html" should contain:
+      """
+      <h2>Stale baseline entries</h2>
+      """
+
+  @test-trait:AccessibilityTrait @a11y-baseline
+  Scenario: A violation the baseline does not list still fails
+    Given a configuration with the step options:
+      """
+      'accessibility' => ['baseline_file' => 'accessibility-baseline.yml'],
+      """
+    And a file named "accessibility-baseline.yml" with:
+      """
+      - rule: image-alt
+        page: "*"
+        selector: .widget
+        reason: Replaced in the widget rebuild.
+      - rule: button-name
+        page: "*"
+        selector: "["
+        reason: The selector is invalid.
+      """
+    And some behat configuration
+    And scenario steps tagged with "@javascript @phpserver":
+      """
+      Given I visit "http://cli:8888/accessibility_widget.html"
+      Then the page should pass accessibility checks
+      """
+    When I run "behat --no-colors"
+    Then it should fail with an error:
+      """
+      violation [critical] button-name
+      """
+    And the output should contain:
+      """
+      -> #shadow-host img
+      """
+    And the output should not contain:
+      """
+      -> .widget > img
+      """
+
+  @test-trait:AccessibilityTrait @a11y-baseline
+  Scenario: A baseline entry without a reason is rejected
+    Given a configuration with the step options:
+      """
+      'accessibility' => ['baseline_file' => 'accessibility-baseline.yml'],
+      """
+    And a file named "accessibility-baseline.yml" with:
+      """
+      - rule: image-alt
+        page: "*"
+      """
+    And some behat configuration
+    And scenario steps tagged with "@javascript @phpserver":
+      """
+      Given I visit "http://cli:8888/accessibility_widget.html"
+      Then the page should pass accessibility checks
+      """
+    When I run "behat --no-colors"
+    Then it should fail with an exception:
+      """
+      has no "reason", but it should be a non-empty string.
+      """

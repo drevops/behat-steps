@@ -94,7 +94,19 @@ $profile = (new Profile('default', ['autoload' => ['%paths.base%/tests/behat/boo
     // Example values of the options the step traits declare, keyed by trait
     // group. STEPS.md lists every group and option.
     'steps' => [
-      'accessibility' => ['sitemap_path' => '/sitemap.xml', 'sitemap_max_depth' => -1, 'sitemap_limit' => 0],
+      'accessibility' => [
+        'sitemap_path' => '/sitemap.xml',
+        'sitemap_max_depth' => -1,
+        'sitemap_limit' => 0,
+        // An 'excluded_selectors' entry such as '.chat-widget' leaves that
+        // element out, and a 'disabled_rules' entry such as 'color-contrast'
+        // switches that rule off.
+        'excluded_selectors' => [],
+        'disabled_rules' => [],
+        // A path such as 'tests/behat/accessibility-baseline.yml' names the
+        // file of accepted violations.
+        'baseline_file' => '',
+      ],
       'browser_time' => ['enabled' => TRUE],
       'entity' => ['enabled' => TRUE],
       'javascript' => ['enabled' => TRUE, 'fail_on_errors' => TRUE],

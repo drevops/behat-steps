@@ -258,7 +258,7 @@ class AccessibilityTraitTest extends UnitTestCase {
     return [
       'aggregate title' => ['<h1>Accessibility report - aggregate</h1>'],
       'generation timestamp passed in by the writer' => ['generated 2026-01-02 03:04'],
-      'seven summary cards in the specified order with counts' => [
+      'eight summary cards in the specified order with counts' => [
         '<section class="cards">'
           . '<div class="card "><span class="num">2</span><span class="lbl">pages assessed</span></div>'
           . '<div class="card "><span class="num">2</span><span class="lbl">scenarios</span></div>'
@@ -267,6 +267,7 @@ class AccessibilityTraitTest extends UnitTestCase {
           . '<div class="card ser"><span class="num">1</span><span class="lbl">serious</span></div>'
           . '<div class="card mod"><span class="num">0</span><span class="lbl">moderate</span></div>'
           . '<div class="card min"><span class="num">0</span><span class="lbl">minor</span></div>'
+          . '<div class="card "><span class="num">0</span><span class="lbl">accepted</span></div>'
           . '</section>',
       ],
       'critical chip carries its affected-element count' => ['<span class="vtype critical">image-alt <b>2</b></span>'],
@@ -279,7 +280,7 @@ class AccessibilityTraitTest extends UnitTestCase {
       'scenario detail shows the overridden threshold' => ['threshold: <code>critical</code>'],
       'scenario detail shows fail-on-incomplete' => ['fail on incomplete: <code>yes</code>'],
       'scenario detail shows the rules string' => ['Rules: <code>wcag2a,wcag2aa</code>'],
-      'scenario detail shows the page counts' => ['2 violations &middot; 1 incomplete &middot; 3 passes'],
+      'scenario detail shows the page counts' => ['2 violations &middot; 0 accepted &middot; 1 incomplete &middot; 3 passes'],
       'scenario detail has a violations heading' => ['<h5>Violations</h5>'],
       'scenario detail has an incomplete heading' => ['<h5>Incomplete (needs human review)</h5>'],
       'scenario detail renders the incomplete finding' => ['<span class="rule-id">aria-valid-attr</span>'],
@@ -932,6 +933,202 @@ class AccessibilityTraitTest extends UnitTestCase {
     $this->assertStringContainsString('skipped message="Engine failed."', (string) file_get_contents(static::$tmp . '/reports/junit-feature__scenario.xml'));
   }
 
+  #[DataProvider('dataProviderAssessAppliesBaseline')]
+  public function testAssessAppliesBaseline(string $baseline, ?string $script_result, array $expected_violations, array $expected_accepted): void {
+    $sweep = static::createSweep(['http://nginx:8080/events/2026/may' => static::createRawCards()]);
+    $sweep->session->scriptResult = $script_result;
+    $sweep->session->visit('http://nginx:8080/events/2026/may');
+    $this->writeBaseline($sweep, $baseline);
+
+    $result = $sweep->accessibilityAssess('wcag2a');
+
+    $this->assertSame($expected_violations, static::listIssues($result['violations']));
+    $this->assertSame($expected_accepted, static::listIssues($result['accepted']));
+  }
+
+  public static function dataProviderAssessAppliesBaseline(): array {
+    $both = ['image-alt' => ['.a', '.b']];
+
+    return [
+      'an empty file accepts nothing' => ['', NULL, [['image-alt', ['.a', '.b'], NULL], ['no-nodes', [], NULL]], []],
+      'an entry accepts its rule on the exact page' => ["- {rule: image-alt, page: /events/2026/may, reason: Known.}", NULL, [['no-nodes', [], NULL]], [['image-alt', $both['image-alt'], 'Known.']]],
+      'a wildcard spans path segments' => ["- {rule: image-alt, page: /events/*, reason: Known.}", NULL, [['no-nodes', [], NULL]], [['image-alt', $both['image-alt'], 'Known.']]],
+      'a page is matched whole' => ["- {rule: image-alt, page: /events, reason: Known.}", NULL, [['image-alt', $both['image-alt'], NULL], ['no-nodes', [], NULL]], []],
+      'a dot in a page is literal' => ["- {rule: image-alt, page: /events/2026.may, reason: Known.}", NULL, [['image-alt', $both['image-alt'], NULL], ['no-nodes', [], NULL]], []],
+      'another rule is left alone' => ["- {rule: link-name, page: '*', reason: Known.}", NULL, [['image-alt', $both['image-alt'], NULL], ['no-nodes', [], NULL]], []],
+      'a selector splits the violation' => ["- {rule: image-alt, page: '*', selector: .card, reason: Known.}", '[false,true]', [['image-alt', ['.a'], NULL], ['no-nodes', [], NULL]], [['image-alt', ['.b'], 'Known.']]],
+      'a selector that covers every element accepts the violation' => ["- {rule: image-alt, page: '*', selector: .card, reason: Known.}", '[true,true]', [['no-nodes', [], NULL]], [['image-alt', $both['image-alt'], 'Known.']]],
+      'a selector that matches nothing accepts nothing' => ["- {rule: image-alt, page: '*', selector: .card, reason: Known.}", '[false,false]', [['image-alt', $both['image-alt'], NULL], ['no-nodes', [], NULL]], []],
+      'an unreadable selector result accepts nothing' => ["- {rule: image-alt, page: '*', selector: .card, reason: Known.}", NULL, [['image-alt', $both['image-alt'], NULL], ['no-nodes', [], NULL]], []],
+      'overlapping entries accept an element once' => ["- {rule: image-alt, page: '*', selector: .card, reason: First.}\n- {rule: image-alt, page: '*', reason: Second.}\n- {rule: image-alt, page: '*', reason: Third.}", '[true,false]', [['no-nodes', [], NULL]], [['image-alt', ['.a'], 'First.'], ['image-alt', ['.b'], 'Second.']]],
+      'an entry accepts a violation without elements' => ["- {rule: no-nodes, page: '*', reason: Known.}", NULL, [['image-alt', $both['image-alt'], NULL]], [['no-nodes', [], 'Known.']]],
+      'a selector never accepts a violation without elements' => ["- {rule: no-nodes, page: '*', selector: .card, reason: Known.}", NULL, [['image-alt', $both['image-alt'], NULL], ['no-nodes', [], NULL]], []],
+    ];
+  }
+
+  public function testAssessPassesTargetsAndSelectorToThePage(): void {
+    $sweep = static::createSweep(['http://nginx:8080/' => static::createRawCards()]);
+    $sweep->session->visit('http://nginx:8080/');
+    $this->writeBaseline($sweep, "- {rule: image-alt, page: /, selector: '[data-id=\"1\"]', reason: Known.}");
+
+    $sweep->accessibilityAssess('wcag2a');
+
+    $this->assertCount(1, $sweep->session->scripts);
+    $this->assertStringContainsString('([[".a"],[".b"]], "[data-id=\"1\"]")', $sweep->session->scripts[0]);
+  }
+
+  #[DataProvider('dataProviderReadBaselineRejectsFile')]
+  public function testReadBaselineRejectsFile(string $baseline, string $expected_message): void {
+    $sweep = static::createSweep();
+    $this->writeBaseline($sweep, $baseline);
+
+    // The sweep fails before it visits a page, so no page is reported as
+    // skipped for a file that is wrong for all of them.
+    try {
+      $sweep->accessibilityAssessPages(['/'], 'wcag2a');
+      $this->fail('The baseline file is rejected.');
+    }
+    catch (\RuntimeException $exception) {
+      $this->assertStringContainsString($expected_message, $exception->getMessage());
+    }
+
+    $this->assertSame([], $sweep->session->visited);
+  }
+
+  public static function dataProviderReadBaselineRejectsFile(): array {
+    $complete = "- {rule: image-alt, page: /, reason: Known.}\n";
+
+    return [
+      'invalid YAML' => ['- rule: [', 'is not valid YAML: '],
+      'a scalar' => ['image-alt', 'should hold a list of entries.'],
+      'a map' => ['rule: image-alt', 'should hold a list of entries.'],
+      'an entry that is not a map' => ['- image-alt', 'should be a map with the keys "rule", "page" and "reason", and optionally "selector".'],
+      'an unknown key' => ['- {rule: image-alt, page: /, selecter: .card, reason: Known.}', 'has the unknown key "selecter".'],
+      'no rule' => ['- {page: /, reason: Known.}', 'has no "rule", but it should be a non-empty string.'],
+      'no page' => ['- {rule: image-alt, reason: Known.}', 'has no "page", but it should be a non-empty string.'],
+      'no reason in the second entry' => [$complete . '- {rule: image-alt, page: /}', 'The entry 2 of the accessibility baseline file'],
+      'a blank reason' => ['- {rule: image-alt, page: /, reason: " "}', 'has no "reason", but it should be a non-empty string.'],
+      'an empty selector' => ['- {rule: image-alt, page: /, selector: , reason: Known.}', 'has no "selector", but it should be a non-empty string.'],
+    ];
+  }
+
+  public function testReadBaselineFailsOnMissingFile(): void {
+    $sweep = static::createSweep();
+    $sweep->setParameters(['steps' => ['accessibility' => ['baseline_file' => '/missing/baseline.yml']]]);
+
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage('The accessibility baseline file "/missing/baseline.yml" does not exist or is not readable.');
+
+    $sweep->accessibilityAssess('wcag2a');
+  }
+
+  public function testNarrowingOptions(): void {
+    $sweep = static::createSweep();
+
+    $this->assertSame([], $sweep->accessibilityGetExcludedSelectors());
+    $this->assertSame([], $sweep->accessibilityGetDisabledRules());
+    $this->assertNull($sweep->accessibilityGetBaselineFile());
+
+    $configured = static::createSweep();
+    $configured->setParameters(['steps' => ['accessibility' => ['excluded_selectors' => ['chat' => '.chat'], 'disabled_rules' => ['region'], 'baseline_file' => 'baseline.yml']]]);
+
+    $this->assertSame(['.chat'], $configured->accessibilityGetExcludedSelectors());
+    $this->assertSame(['region'], $configured->accessibilityGetDisabledRules());
+    $this->assertSame(getcwd() . '/baseline.yml', $configured->accessibilityGetBaselineFile());
+  }
+
+  public function testStaleEntriesAreFoundAndReported(): void {
+    $sweep = static::createSweep(['http://nginx:8080/cards' => static::createRawCards()]);
+    $this->writeBaseline($sweep, "- {rule: image-alt, page: /cards, reason: Matched.}\n- {rule: image-alt, page: '*', reason: Shadowed.}\n- {rule: link-name, page: /cards, selector: .old > a, reason: Fixed <b>.}\n- {rule: link-name, page: /other, reason: Unvisited.}");
+    $sweep->testSetAutoMode(TRUE);
+    $sweep->accessibilityAssessPages(['/cards'], 'wcag2a');
+
+    $stale = AccessibilityTraitSweepTestImplementation::callCollectStaleEntries();
+
+    $this->assertSame(['Fixed <b>.', 'Unvisited.'], array_column($stale, 'reason'));
+    $this->assertSame(implode(PHP_EOL, [
+      '[accessibility] Stale baseline entries (2):',
+      '  link-name on "/cards" within ".old > a": no violation matched',
+      '  link-name on "/other": no matching page was assessed',
+    ]), AccessibilityTraitSweepTestImplementation::callFormatStaleEntries($stale));
+
+    $sweep->callAggregateCapture('/captured/dir');
+    $data = AccessibilityTraitSweepTestImplementation::callAggregateData(AccessibilityTraitSweepTestImplementation::testGetAggregate(), $stale);
+    $report = AccessibilityTraitSweepTestImplementation::accessibilityRenderAggregate($data);
+
+    $this->assertSame(1, $data['total_accepted']);
+    $this->assertSame(1, $data['total_violations']);
+    $this->assertStringContainsString('<h2>Stale baseline entries</h2>', $report);
+    $this->assertStringContainsString('<td class="url">.old &gt; a</td><td>Fixed &lt;b&gt;.</td><td class="muted">no violation matched</td>', $report);
+    $this->assertStringContainsString('<h5>Accepted by the baseline</h5>', $report);
+    $this->assertStringContainsString('<p class="meta">Reason: Matched.</p>', $report);
+  }
+
+  public function testCollectStaleEntriesWithoutBaseline(): void {
+    $this->assertSame([], AccessibilityTraitSweepTestImplementation::callCollectStaleEntries());
+    $this->assertStringNotContainsString('Stale baseline entries', static::renderSample(static::createSampleAggregate(), '2026-01-02 03:04'));
+  }
+
+  public function testReportsShowAcceptedViolationsApartFromFailures(): void {
+    $sweep = static::createSweep(['http://nginx:8080/' => static::createRawViolation()]);
+    $this->writeBaseline($sweep, '- {rule: image-alt, page: /, reason: Known <b>.}');
+
+    // The gate runs outside automatic mode and finds nothing to fail on.
+    $sweep->accessibilityAssessPages(['/'], 'wcag2a');
+
+    $html = $sweep->accessibilityRenderHtmlSections();
+    $this->assertStringContainsString('0 violations &middot; 1 accepted', $html);
+    $this->assertStringContainsString('<h3>Accepted by the baseline</h3><div class="issue accepted">', $html);
+    $this->assertStringContainsString('<p class="meta">Reason: Known &lt;b&gt;.</p>', $html);
+
+    $doc = simplexml_load_string($sweep->callRenderJunit());
+    $this->assertInstanceOf(\SimpleXMLElement::class, $doc);
+    $this->assertSame('0', (string) $doc['failures']);
+    $this->assertSame('1', (string) $doc['tests']);
+    $this->assertStringStartsWith('[accepted] Reason: Known <b>.', (string) ($doc->xpath('//system-out')[0] ?? ''));
+  }
+
+  /**
+   * Writes a baseline file and configures a sweep to read it.
+   *
+   * @param \DrevOps\BehatSteps\Tests\Unit\Steps\Web\AccessibilityTraitSweepTestImplementation $sweep
+   *   The sweep to configure.
+   * @param string $baseline
+   *   The content of the file.
+   */
+  protected function writeBaseline(AccessibilityTraitSweepTestImplementation $sweep, string $baseline): void {
+    $this->writeFixture('baseline.yml', $baseline);
+    $sweep->setParameters(['steps' => ['accessibility' => ['baseline_file' => static::$tmp . '/baseline.yml']]]);
+  }
+
+  /**
+   * Creates a raw engine result with a violation of 2 elements and 1 of none.
+   *
+   * @return array<string, mixed>
+   *   A raw result in the default engine's shape.
+   */
+  protected static function createRawCards(): array {
+    return [
+      'violations' => [
+        ['id' => 'image-alt', 'impact' => 'critical', 'nodes' => [['target' => ['.a'], 'html' => '<img class="a">'], ['target' => ['.b'], 'html' => '<img class="b">']]],
+        ['id' => 'no-nodes', 'impact' => 'minor', 'nodes' => []],
+      ],
+    ];
+  }
+
+  /**
+   * Lists issues by their rule, element targets and reason.
+   *
+   * @param array<int, array<string, mixed>> $issues
+   *   Normalized issues.
+   *
+   * @return array<int, array{string, array<int, string>, string|null}>
+   *   1 row per issue.
+   */
+  protected static function listIssues(array $issues): array {
+    return array_map(static fn(array $issue): array => [$issue['id'], array_map(static fn(array $node): string => $node['target'][0], $issue['nodes']), $issue['reason'] ?? NULL], $issues);
+  }
+
   /**
    * Creates a sweep test implementation over a recording session.
    *
@@ -1002,6 +1199,7 @@ class AccessibilityTraitTest extends UnitTestCase {
     AccessibilityTraitTestImplementation::testSetAggregateReportDir(NULL);
     AccessibilityTraitRetryTestImplementation::testSetCachedJs(NULL);
     AccessibilityTraitSweepTestImplementation::testSetAggregate([]);
+    AccessibilityTraitSweepTestImplementation::testSetBaselines([]);
   }
 
   /**
@@ -1422,6 +1620,22 @@ class AccessibilityTraitSweepTestImplementation extends WebRawContext {
 
   public static function testGetAggregate(): array {
     return static::$accessibilityAggregate;
+  }
+
+  public static function testSetBaselines(array $baselines): void {
+    static::$accessibilityBaselines = $baselines;
+  }
+
+  public static function callCollectStaleEntries(): array {
+    return static::accessibilityCollectStaleEntries();
+  }
+
+  public static function callFormatStaleEntries(array $entries): string {
+    return static::accessibilityFormatStaleEntries($entries);
+  }
+
+  public static function callAggregateData(array $aggregate, array $stale): array {
+    return static::accessibilityAggregateData($aggregate, '2026-01-02 03:04', $stale);
   }
 
   public function callEnforceGate(): void {
