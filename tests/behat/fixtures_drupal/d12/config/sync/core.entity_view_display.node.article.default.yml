@@ -70,7 +70,7 @@ content:
     label: above
     settings:
       link: true
-    third_party_settings: {  }
+    third_party_settings: {}
     weight: 7
     region: content
   field_tags:
