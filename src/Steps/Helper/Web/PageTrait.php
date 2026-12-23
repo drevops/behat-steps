@@ -70,8 +70,21 @@ trait PageTrait {
    *   TRUE when the URL is at the path.
    */
   public function pageIsAtPath(string $path): bool {
-    $current_path = $this->pageGetPath();
+    return $this->pageIsSamePath($this->pageGetPath(), $path);
+  }
 
+  /**
+   * Check whether 2 paths name the same page.
+   *
+   * @param string $current_path
+   *   The path of a URL, empty for a URL without one.
+   * @param string $path
+   *   The path to compare it against.
+   *
+   * @return bool
+   *   TRUE when both paths name the same page.
+   */
+  protected function pageIsSamePath(string $current_path, string $path): bool {
     $normalized_current_path = ($current_path === '' || $current_path === '/') ? '<front>' : $current_path;
     $normalized_path = ($path === '/' || $path === '<front>') ? '<front>' : $path;
 

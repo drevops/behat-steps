@@ -217,7 +217,7 @@ trait PathTrait {
    *   TRUE when the current URL is at the path.
    */
   public function pathIsCurrent(string $path): bool {
-    return $this->pageIsAtPath($path);
+    return $this->pageIsSamePath($this->pathGetCurrent(), $path);
   }
 
   /**

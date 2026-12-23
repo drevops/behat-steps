@@ -249,6 +249,28 @@ class WaitTraitTest extends UnitTestCase {
     $this->assertSame(9, $context->waitGetTimeout());
   }
 
+  #[DataProvider('dataProviderStepsPassTheirTimeout')]
+  public function testStepsPassTheirTimeout(string $method, array $arguments, int $expected): void {
+    $context = new WaitTraitRecordingTestImplementation(['wait' => ['timeout' => 9]]);
+
+    $context->{$method}(...$arguments);
+
+    $this->assertSame([$expected], $context->waits);
+  }
+
+  public static function dataProviderStepsPassTheirTimeout(): array {
+    return [
+      'element to appear, configured' => ['waitForElementToAppearDefault', ['.item'], 9],
+      'element to appear, own' => ['waitForElementToAppear', ['3', '.item'], 3],
+      'element to disappear, configured' => ['waitForElementToDisappearDefault', ['.item'], 9],
+      'element to disappear, own' => ['waitForElementToDisappear', ['3', '.item'], 3],
+      'text to appear, configured' => ['waitForTextToAppearDefault', ['Saved'], 9],
+      'text to appear, own' => ['waitForTextToAppear', ['3', 'Saved'], 3],
+      'path, configured' => ['waitForPathToBeDefault', ['/form'], 9],
+      'path, own' => ['waitForPathToBe', ['3', '/form'], 3],
+    ];
+  }
+
   /**
    * Puts the context under test on a session.
    *
@@ -277,5 +299,28 @@ class WaitTraitTest extends UnitTestCase {
 class WaitTraitTestImplementation extends WebRawContext {
 
   use WaitTrait;
+
+}
+
+/**
+ * Records the timeout of each wait instead of waiting.
+ */
+class WaitTraitRecordingTestImplementation extends WebRawContext {
+
+  use WaitTrait;
+
+  /**
+   * The timeouts of the waits, in seconds.
+   *
+   * @var array<int, int>
+   */
+  public array $waits = [];
+
+  /**
+   * {@inheritdoc}
+   */
+  public function waitUntil(callable $condition, int $seconds, string $failure): void {
+    $this->waits[] = $seconds;
+  }
 
 }
