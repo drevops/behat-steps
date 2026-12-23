@@ -19,6 +19,9 @@ custom_edit_url: null
 >  first storage step, and again after it when the page reads the item as it
 >  loads. The steps need a browser driver that runs JavaScript.
 >  <br/><br/>
+>  Set items from the main window. A session storage item set in a popup stays
+>  until the popup closes.
+>  <br/><br/>
 >  Skip processing with tag: `@behat-steps-skip:StorageTrait`.
 
 ## Options

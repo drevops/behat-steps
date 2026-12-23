@@ -24,6 +24,9 @@ use DrevOps\BehatSteps\Steps\Helper\Web\OriginTrait;
  * first storage step, and again after it when the page reads the item as it
  * loads. The steps need a browser driver that runs JavaScript.
  *
+ * Set items from the main window. A session storage item set in a popup stays
+ * until the popup closes.
+ *
  * Skip processing with tag: `@behat-steps-skip:StorageTrait`.
  *
  * @title Browser storage
@@ -217,11 +220,23 @@ trait StorageTrait {
    *   The item name.
    * @param string $value
    *   The value.
+   *
+   * @throws \RuntimeException
+   *   When the selected iframe belongs to another site than the open page.
    */
   public function storageSet(string $area, string $name, string $value): void {
-    $this->storageCall($area, 'setItem', $name, $value);
+    $storage = $this->storageGetExpression($area);
+    $origin = $this->originGet();
 
-    $this->storageItems[$this->originGet()][] = [$area, $name];
+    // The check and the write share 1 script, so a navigation cannot come
+    // between them.
+    $script = sprintf('return window.origin === %s && (%s.setItem(%s, %s), true);', json_encode($origin, JSON_THROW_ON_ERROR), $storage, json_encode($name, JSON_THROW_ON_ERROR), json_encode($value, JSON_THROW_ON_ERROR));
+
+    if ($this->getSession()->evaluateScript($script) !== TRUE) {
+      throw new \RuntimeException(sprintf('The %s storage item "%s" was not set, because the current document does not belong to "%s".', $area, $name, $origin));
+    }
+
+    $this->storageItems[$origin][] = [$area, $name];
   }
 
   /**
@@ -315,13 +330,30 @@ trait StorageTrait {
    *
    * @return string|null
    *   What the method returned, or NULL for nothing.
+   */
+  protected function storageCall(string $area, string $method, string ...$arguments): ?string {
+    $storage = $this->storageGetExpression($area);
+    $encoded = implode(', ', array_map(static fn(string $argument): string => json_encode($argument, JSON_THROW_ON_ERROR), $arguments));
+    $result = $this->getSession()->evaluateScript(sprintf('return %s.%s(%s);', $storage, $method, $encoded));
+
+    return is_string($result) ? $result : NULL;
+  }
+
+  /**
+   * Get the JavaScript expression of a storage area of the open page.
+   *
+   * @param string $area
+   *   The storage area: 'local' or 'session'.
+   *
+   * @return string
+   *   The expression, such as 'window.localStorage'.
    *
    * @throws \Behat\Mink\Exception\UnsupportedDriverActionException
    *   When the browser driver cannot run JavaScript.
    * @throws \RuntimeException
    *   When the area is unknown or no page of a website is open.
    */
-  protected function storageCall(string $area, string $method, string ...$arguments): ?string {
+  protected function storageGetExpression(string $area): string {
     $this->browserDriverFor(JavascriptCapabilityInterface::class);
 
     if (!in_array($area, [self::STORAGE_LOCAL, self::STORAGE_SESSION], TRUE)) {
@@ -331,10 +363,7 @@ trait StorageTrait {
     // A blank page has no storage, and its script error names no cause.
     $this->originGet();
 
-    $encoded = implode(', ', array_map(static fn(string $argument): string => json_encode($argument, JSON_THROW_ON_ERROR), $arguments));
-    $result = $this->getSession()->evaluateScript(sprintf('return window.%sStorage.%s(%s);', $area, $method, $encoded));
-
-    return is_string($result) ? $result : NULL;
+    return sprintf('window.%sStorage', $area);
   }
 
   /**

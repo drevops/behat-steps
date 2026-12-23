@@ -32,6 +32,11 @@ class StorageTraitTest extends UnitTestCase {
   protected array $scripts = [];
 
   /**
+   * Whether the current document belongs to the open page's site.
+   */
+  protected bool $isSameOrigin = TRUE;
+
+  /**
    * {@inheritdoc}
    */
   protected function setUp(): void {
@@ -40,10 +45,10 @@ class StorageTraitTest extends UnitTestCase {
     $session = $this->createStub(Session::class);
     $session->method('getDriver')->willReturn($this->createStub(DriverInterface::class));
     $session->method('getCurrentUrl')->willReturn('http://example.com/page');
-    $session->method('evaluateScript')->willReturnCallback(function (string $script): ?string {
+    $session->method('evaluateScript')->willReturnCallback(function (string $script): ?bool {
       $this->scripts[] = $script;
 
-      return NULL;
+      return str_contains($script, 'setItem') ? $this->isSameOrigin : NULL;
     });
 
     $mink = new Mink(['default' => $session]);
@@ -61,8 +66,8 @@ class StorageTraitTest extends UnitTestCase {
     $this->testObject->storageAfterScenario($this->createAfterScenarioScope());
 
     $this->assertSame([
-      'return window.localStorage.setItem("theme", "\"dark\"");',
-      'return window.sessionStorage.setItem("draft", "Hello");',
+      'return window.origin === "http:\/\/example.com" && (window.localStorage.setItem("theme", "\"dark\""), true);',
+      'return window.origin === "http:\/\/example.com" && (window.sessionStorage.setItem("draft", "Hello"), true);',
       'return window.localStorage.removeItem("theme");',
       'return window.sessionStorage.removeItem("draft");',
     ], $this->scripts);
@@ -74,6 +79,22 @@ class StorageTraitTest extends UnitTestCase {
     $this->testObject->storageAfterScenario($this->createAfterScenarioScope());
 
     $this->assertCount(1, $this->scripts, 'A skipped teardown also forgets the items.');
+  }
+
+  public function testIframeOfAnotherSiteReceivesNoItem(): void {
+    $this->isSameOrigin = FALSE;
+
+    try {
+      $this->testObject->storageSetLocalItem('theme', 'dark');
+      $this->fail('An item was set in a document of another site.');
+    }
+    catch (\RuntimeException $exception) {
+      $this->assertSame('The local storage item "theme" was not set, because the current document does not belong to "http://example.com".', $exception->getMessage());
+    }
+
+    $this->testObject->storageAfterScenario($this->createAfterScenarioScope());
+
+    $this->assertCount(1, $this->scripts, 'The teardown removes nothing.');
   }
 
   public function testUnknownAreaRunsNoScript(): void {
