@@ -145,7 +145,7 @@ An entry with a missing or unknown key fails the assessment. The baseline covers
 
 After the run, the console and the summary report list each stale entry, which is an entry that matched no violation. Stale entries don't fail the run. Each one has a status:
 
-- `no violation matched`: a matching page was assessed and the violation wasn't there. Check that the `selector` is valid, then delete the entry.
+- `no violation matched`: a matching page was assessed and the entry accepted nothing on it. Before you delete the entry, check that its `selector` is valid and that the run checked its rule on the page in the same state, such as logged in.
 - `no matching page was assessed`: the run never reached the page. Expect this status when you run only part of the suite.
 
 ## Entities a scenario creates
