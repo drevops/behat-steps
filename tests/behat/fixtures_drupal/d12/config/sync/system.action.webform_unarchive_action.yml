@@ -10,4 +10,4 @@ id: webform_unarchive_action
 label: 'Restore webform'
 type: webform
 plugin: webform_unarchive_action
-configuration: {  }
+configuration: {}

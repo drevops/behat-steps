@@ -1,7 +1,7 @@
 uuid: 01bc0e36-99e4-4fd5-a1c8-8f3498859128
 langcode: en
 status: true
-dependencies: {  }
+dependencies: {}
 _core:
   default_config_hash: hIBTnDGgDKnCiP6HUZm1m7600DHUEpC6FN3LQ4sUgZ4
 id: remote_video

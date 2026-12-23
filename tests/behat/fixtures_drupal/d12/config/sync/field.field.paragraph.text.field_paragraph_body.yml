@@ -15,8 +15,8 @@ label: Body
 description: ''
 required: false
 translatable: false
-default_value: {  }
+default_value: {}
 default_value_callback: ''
 settings:
-  allowed_formats: {  }
+  allowed_formats: {}
 field_type: text_long

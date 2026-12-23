@@ -79,7 +79,7 @@ display:
           settings:
             link_to_entity: true
           group_column: value
-          group_columns: {  }
+          group_columns: {}
           group_rows: true
           delta_limit: 0
           delta_offset: 0
@@ -144,7 +144,7 @@ display:
           settings:
             link: false
           group_column: target_id
-          group_columns: {  }
+          group_columns: {}
           group_rows: true
           delta_limit: 0
           delta_offset: 0
@@ -304,7 +304,7 @@ display:
           perm: 'administer blocks'
       cache:
         type: tag
-        options: {  }
+        options: {}
       empty:
         area_text_custom:
           id: area_text_custom
@@ -328,8 +328,8 @@ display:
           plugin_id: block_content_listing_empty
           label: ''
           empty: true
-      sorts: {  }
-      arguments: {  }
+      sorts: {}
+      arguments: {}
       filters:
         info:
           id: info
@@ -352,7 +352,7 @@ display:
             use_operator: false
             operator: info_op
             operator_limit_selection: false
-            operator_list: {  }
+            operator_list: {}
             identifier: info
             required: false
             remember: false
@@ -371,8 +371,8 @@ display:
             multiple: false
             remember: false
             default_group: All
-            default_group_multiple: {  }
-            group_items: {  }
+            default_group_multiple: {}
+            group_items: {}
         type:
           id: type
           table: block_content_field_data
@@ -384,7 +384,7 @@ display:
           entity_field: type
           plugin_id: bundle
           operator: in
-          value: {  }
+          value: {}
           group: 1
           exposed: true
           expose:
@@ -394,7 +394,7 @@ display:
             use_operator: false
             operator: type_op
             operator_limit_selection: false
-            operator_list: {  }
+            operator_list: {}
             identifier: type
             required: false
             remember: false
@@ -414,8 +414,8 @@ display:
             multiple: false
             remember: false
             default_group: All
-            default_group_multiple: {  }
-            group_items: {  }
+            default_group_multiple: {}
+            group_items: {}
         reusable:
           id: reusable
           table: block_content_field_data
@@ -437,7 +437,7 @@ display:
             use_operator: false
             operator: ''
             operator_limit_selection: false
-            operator_list: {  }
+            operator_list: {}
             identifier: ''
             required: false
             remember: false
@@ -454,12 +454,12 @@ display:
             multiple: false
             remember: false
             default_group: All
-            default_group_multiple: {  }
-            group_items: {  }
+            default_group_multiple: {}
+            group_items: {}
       style:
         type: table
         options:
-          grouping: {  }
+          grouping: {}
           row_class: ''
           default_row_class: true
           columns:
@@ -512,11 +512,11 @@ display:
           disable_sql_rewrite: false
           distinct: false
           replica: false
-          query_tags: {  }
-      relationships: {  }
-      header: {  }
-      footer: {  }
-      display_extenders: {  }
+          query_tags: {}
+      relationships: {}
+      header: {}
+      footer: {}
+      display_extenders: {}
     cache_metadata:
       max-age: -1
       contexts:
@@ -525,14 +525,14 @@ display:
         - url
         - url.query_args
         - user.permissions
-      tags: {  }
+      tags: {}
   page_1:
     id: page_1
     display_title: Page
     display_plugin: page
     position: 1
     display_options:
-      display_extenders: {  }
+      display_extenders: {}
       path: admin/structure/block/block-content
       menu:
         type: tab
@@ -550,4 +550,4 @@ display:
         - url
         - url.query_args
         - user.permissions
-      tags: {  }
+      tags: {}

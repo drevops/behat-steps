@@ -75,9 +75,9 @@ display:
           hide_alter_empty: true
           click_sort_column: value
           type: string
-          settings: {  }
+          settings: {}
           group_column: value
-          group_columns: {  }
+          group_columns: {}
           group_rows: true
           delta_limit: 0
           delta_offset: 0
@@ -124,13 +124,13 @@ display:
           sort_desc_label: Desc
       access:
         type: none
-        options: {  }
+        options: {}
       cache:
         type: search_api_none
-        options: {  }
-      empty: {  }
-      sorts: {  }
-      arguments: {  }
+        options: {}
+      empty: {}
+      sorts: {}
+      arguments: {}
       filters:
         search_api_fulltext:
           id: search_api_fulltext
@@ -151,7 +151,7 @@ display:
             use_operator: false
             operator: search_api_fulltext_op
             operator_limit_selection: false
-            operator_list: {  }
+            operator_list: {}
             identifier: search_api_fulltext
             required: true
             remember: false
@@ -173,11 +173,11 @@ display:
             multiple: false
             remember: false
             default_group: All
-            default_group_multiple: {  }
-            group_items: {  }
+            default_group_multiple: {}
+            group_items: {}
           parse_mode: terms
           min_length: null
-          fields: {  }
+          fields: {}
       style:
         type: default
       row:
@@ -194,10 +194,10 @@ display:
           bypass_access: false
           skip_access: false
           preserve_facet_query_args: false
-      relationships: {  }
-      header: {  }
-      footer: {  }
-      display_extenders: {  }
+      relationships: {}
+      header: {}
+      footer: {}
+      display_extenders: {}
     cache_metadata:
       max-age: -1
       contexts:
@@ -214,7 +214,7 @@ display:
     display_plugin: page
     position: 1
     display_options:
-      display_extenders: {  }
+      display_extenders: {}
       path: search
     cache_metadata:
       max-age: -1

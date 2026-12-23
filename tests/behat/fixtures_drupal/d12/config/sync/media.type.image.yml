@@ -1,7 +1,7 @@
 uuid: 16a30ade-cad9-4a01-a791-56bfaeb0779c
 langcode: en
 status: true
-dependencies: {  }
+dependencies: {}
 _core:
   default_config_hash: 6Qope5wG7HUpV0tPOBMtDI_GZkHFcF1Xj4hgD9Cu_hM
 id: image

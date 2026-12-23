@@ -1,0 +1,23 @@
+Leave the language manager property to the parent class.
+
+ConfigEntityStorage declares $languageManager with a type, and the storage
+class redeclares it without one, so PHP rejects the class while the module
+installs.
+
+diff --git a/src/WebformEntityStorage.php b/src/WebformEntityStorage.php
+--- a/src/WebformEntityStorage.php
++++ b/src/WebformEntityStorage.php
+@@ -50,13 +50,6 @@
+   protected $cacheBackend;
+
+   /**
+-   * The language manager.
+-   *
+-   * @var \Drupal\Core\Language\LanguageManagerInterface
+-   */
+-  protected $languageManager;
+-
+-  /**
+    * Associative array container total results for all webforms.
+    *
+    * @var array

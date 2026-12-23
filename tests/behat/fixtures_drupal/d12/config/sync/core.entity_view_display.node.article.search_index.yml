@@ -25,8 +25,8 @@ content:
   body:
     type: text_default
     label: hidden
-    settings: {  }
-    third_party_settings: {  }
+    settings: {}
+    third_party_settings: {}
     weight: 0
     region: content
   comment:
@@ -34,12 +34,12 @@ content:
     label: hidden
     settings:
       pager_id: 0
-    third_party_settings: {  }
+    third_party_settings: {}
     weight: 2
     region: content
   content_moderation_control:
-    settings: {  }
-    third_party_settings: {  }
+    settings: {}
+    third_party_settings: {}
     weight: -20
     region: content
   field_tags:
@@ -47,7 +47,7 @@ content:
     label: hidden
     settings:
       link: false
-    third_party_settings: {  }
+    third_party_settings: {}
     weight: 1
     region: content
 hidden:

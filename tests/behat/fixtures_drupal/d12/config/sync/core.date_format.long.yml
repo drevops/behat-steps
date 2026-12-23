@@ -1,7 +1,7 @@
 uuid: f981477d-4c99-4a58-b90b-a98649ea8087
 langcode: en
 status: true
-dependencies: {  }
+dependencies: {}
 _core:
   default_config_hash: og8sWXhBuHbLMw3CoiBEZjgqSyhFBFmcbUW_wLcfNbo
 id: long

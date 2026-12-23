@@ -10,4 +10,4 @@ id: webform_archive_action
 label: 'Archive webform'
 type: webform
 plugin: webform_archive_action
-configuration: {  }
+configuration: {}

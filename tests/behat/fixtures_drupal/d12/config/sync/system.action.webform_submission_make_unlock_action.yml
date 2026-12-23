@@ -10,4 +10,4 @@ id: webform_submission_make_unlock_action
 label: 'Unlock submission'
 type: webform_submission
 plugin: webform_submission_make_unlock_action
-configuration: {  }
+configuration: {}

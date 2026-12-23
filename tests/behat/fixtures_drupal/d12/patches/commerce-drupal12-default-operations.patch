@@ -2,7 +2,9 @@ Declare the cacheability argument Drupal 12 passes.
 
 EntityListBuilder::getDefaultOperations() takes a CacheableMetadata argument.
 The module already reads it through func_get_arg() and hands it to the parent,
-but leaves the parameter commented out, so PHP rejects the override.
+but leaves the parameter commented out, so PHP rejects the override. The
+payment method list builder overrides getOperations(), which takes the same
+argument.
 
 diff --git a/modules/promotion/src/PromotionListBuilder.php b/modules/promotion/src/PromotionListBuilder.php
 --- a/modules/promotion/src/PromotionListBuilder.php
@@ -100,3 +102,25 @@ diff --git a/modules/store/src/StoreListBuilder.php b/modules/store/src/StoreLis
      $cacheability = func_num_args() > 1 ? func_get_arg(1) : NULL;
      $operations = parent::getDefaultOperations($entity, $cacheability);
      assert($entity instanceof StoreInterface);
+diff --git a/modules/payment/src/PaymentMethodListBuilder.php b/modules/payment/src/PaymentMethodListBuilder.php
+--- a/modules/payment/src/PaymentMethodListBuilder.php
++++ b/modules/payment/src/PaymentMethodListBuilder.php
+@@ -2,6 +2,7 @@
+
+ namespace Drupal\commerce_payment;
+
++use Drupal\Core\Cache\CacheableMetadata;
+ use Drupal\Core\Entity\EntityInterface;
+ use Drupal\Core\Entity\EntityListBuilder;
+ use Drupal\Core\Entity\EntityTypeInterface;
+@@ -119,8 +120,8 @@
+   /**
+    * {@inheritdoc}
+    */
+-  public function getOperations(EntityInterface $entity/* , ?CacheableMetadata $cacheability = NULL */) {
+-    $operations = parent::getOperations($entity);
++  public function getOperations(EntityInterface $entity, ?CacheableMetadata $cacheability = NULL) {
++    $operations = parent::getOperations($entity, $cacheability);
+     if (!$entity->isDefault()) {
+       $operations['set_default'] = [
+         'title' => $this->t('Mark as default'),

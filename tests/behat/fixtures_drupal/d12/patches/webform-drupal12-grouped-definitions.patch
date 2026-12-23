@@ -3,7 +3,8 @@ Match the Drupal 12 signature of getGroupedDefinitions().
 CategorizingPluginManagerInterface::getGroupedDefinitions() takes a
 $label_key argument, which these 2 managers do not declare, so PHP rejects
 the overrides while the container compiles. WebformElementManager already
-carries it.
+carries it. The exporter manager decorator lacks it on getSortedDefinitions()
+too.
 
 diff --git a/src/Plugin/WebformHandlerManager.php b/src/Plugin/WebformHandlerManager.php
 --- a/src/Plugin/WebformHandlerManager.php
@@ -33,3 +34,26 @@ diff --git a/src/Plugin/WebformVariantManager.php b/src/Plugin/WebformVariantMan
      // Do not display the 'broken' plugin in the UI.
      unset($definitions[$this->t('Broken')]['broken']);
      return $definitions;
+diff --git a/modules/webform_submission_export_import/src/Plugin/WebformExporterManagerDecorator.php b/modules/webform_submission_export_import/src/Plugin/WebformExporterManagerDecorator.php
+--- a/modules/webform_submission_export_import/src/Plugin/WebformExporterManagerDecorator.php
++++ b/modules/webform_submission_export_import/src/Plugin/WebformExporterManagerDecorator.php
+@@ -129,15 +129,15 @@
+   /**
+    * {@inheritdoc}
+    */
+-  public function getSortedDefinitions(?array $definitions = NULL) {
+-    return $this->inner->getSortedDefinitions($definitions);
++  public function getSortedDefinitions(?array $definitions = NULL, $label_key = 'label') {
++    return $this->inner->getSortedDefinitions($definitions, $label_key);
+   }
+
+   /**
+    * {@inheritdoc}
+    */
+-  public function getGroupedDefinitions(?array $definitions = NULL) {
+-    return $this->inner->getGroupedDefinitions($definitions);
++  public function getGroupedDefinitions(?array $definitions = NULL, $label_key = 'label') {
++    return $this->inner->getGroupedDefinitions($definitions, $label_key);
+   }
+
+   /**

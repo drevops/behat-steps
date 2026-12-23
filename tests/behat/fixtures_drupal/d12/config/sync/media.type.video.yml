@@ -1,7 +1,7 @@
 uuid: 42012413-d292-49b0-b166-f00d28b7455d
 langcode: en
 status: true
-dependencies: {  }
+dependencies: {}
 _core:
   default_config_hash: hzgvcRgZHltqWf8hBmttoWh95tCJoPL25lPq9YSIRsY
 id: video

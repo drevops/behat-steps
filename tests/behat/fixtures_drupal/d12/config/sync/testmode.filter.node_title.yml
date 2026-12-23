@@ -12,7 +12,7 @@ applies_to:
     - content
     - content_test
     - search
-  exclude: {  }
+  exclude: {}
   terms_overview: false
 conditions:
   -

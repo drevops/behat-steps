@@ -24,9 +24,10 @@ content:
       image_style: thumbnail
       image_loading:
         attribute: lazy
-    third_party_settings: {  }
+    third_party_settings: {}
     weight: 0
     region: content
 hidden:
+  created: true
   member_for: true
   search_api_excerpt: true

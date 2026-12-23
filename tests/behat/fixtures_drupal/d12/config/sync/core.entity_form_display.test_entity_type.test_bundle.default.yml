@@ -15,8 +15,8 @@ content:
     type: datetime_timestamp
     weight: 2
     region: content
-    settings: {  }
-    third_party_settings: {  }
+    settings: {}
+    third_party_settings: {}
   field_test_reference:
     type: entity_reference_autocomplete
     weight: 4
@@ -26,7 +26,7 @@ content:
       match_limit: 10
       size: 60
       placeholder: ''
-    third_party_settings: {  }
+    third_party_settings: {}
   field_test_text:
     type: string_textfield
     weight: 5
@@ -34,14 +34,14 @@ content:
     settings:
       size: 60
       placeholder: ''
-    third_party_settings: {  }
+    third_party_settings: {}
   status:
     type: boolean_checkbox
     weight: 3
     region: content
     settings:
       display_label: true
-    third_party_settings: {  }
+    third_party_settings: {}
   title:
     type: string_textfield
     weight: 0
@@ -49,7 +49,7 @@ content:
     settings:
       size: 60
       placeholder: ''
-    third_party_settings: {  }
+    third_party_settings: {}
   uid:
     type: entity_reference_autocomplete
     weight: 1
@@ -59,5 +59,5 @@ content:
       match_limit: 10
       size: 60
       placeholder: ''
-    third_party_settings: {  }
-hidden: {  }
+    third_party_settings: {}
+hidden: {}

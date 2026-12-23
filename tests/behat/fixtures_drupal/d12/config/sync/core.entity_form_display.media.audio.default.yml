@@ -19,28 +19,28 @@ content:
     type: datetime_timestamp
     weight: 10
     region: content
-    settings: {  }
-    third_party_settings: {  }
+    settings: {}
+    third_party_settings: {}
   field_media_audio_file:
     type: file_generic
     weight: 0
     region: content
     settings:
       progress_indicator: throbber
-    third_party_settings: {  }
+    third_party_settings: {}
   path:
     type: path
     weight: 30
     region: content
-    settings: {  }
-    third_party_settings: {  }
+    settings: {}
+    third_party_settings: {}
   status:
     type: boolean_checkbox
     weight: 100
     region: content
     settings:
       display_label: true
-    third_party_settings: {  }
+    third_party_settings: {}
   uid:
     type: entity_reference_autocomplete
     weight: 5
@@ -50,6 +50,6 @@ content:
       match_limit: 10
       size: 60
       placeholder: ''
-    third_party_settings: {  }
+    third_party_settings: {}
 hidden:
   name: true

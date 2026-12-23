@@ -1,0 +1,23 @@
+Leave the bundle info property to the parent class.
+
+EntityField declares $entityTypeBundleInfo with a type, and the bundle field
+redeclares it without one, so PHP rejects the class while the views field
+plugins are discovered.
+
+diff --git a/src/Plugin/views/field/EntityBundle.php b/src/Plugin/views/field/EntityBundle.php
+--- a/src/Plugin/views/field/EntityBundle.php
++++ b/src/Plugin/views/field/EntityBundle.php
+@@ -20,13 +20,6 @@
+ class EntityBundle extends EntityField {
+
+   /**
+-   * The entity type bundle info.
+-   *
+-   * @var \Drupal\Core\Entity\EntityTypeBundleInfoInterface
+-   */
+-  protected $entityTypeBundleInfo;
+-
+-  /**
+    * {@inheritdoc}
+    */
+   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {

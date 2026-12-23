@@ -65,7 +65,7 @@ display:
           settings:
             link_to_entity: true
           group_column: value
-          group_columns: {  }
+          group_columns: {}
           group_rows: true
           delta_limit: 0
           delta_offset: 0
@@ -217,8 +217,8 @@ display:
           perm: 'access content'
       cache:
         type: tag
-        options: {  }
-      empty: {  }
+        options: {}
+      empty: {}
       sorts:
         weight:
           id: weight
@@ -235,7 +235,7 @@ display:
           exposed: false
           draggable_views_reference: 'draggableviews_demo:draggableviews_demo_order'
           draggable_views_null_order: after
-          draggable_views_pass_arguments: 0
+          draggable_views_pass_arguments: false
         created:
           id: created
           table: node_field_data
@@ -251,7 +251,7 @@ display:
             label: ''
           exposed: false
           granularity: second
-      arguments: {  }
+      arguments: {}
       filters:
         status:
           id: status
@@ -302,15 +302,15 @@ display:
             multiple: false
             remember: false
             default_group: All
-            default_group_multiple: {  }
-            group_items: {  }
+            default_group_multiple: {}
+            group_items: {}
       style:
         type: default
       row:
         type: fields
         options:
           default_field_elements: true
-          inline: {  }
+          inline: {}
           separator: ''
           hide_empty: false
       query:
@@ -320,11 +320,11 @@ display:
           disable_sql_rewrite: false
           distinct: false
           replica: false
-          query_tags: {  }
-      relationships: {  }
-      header: {  }
-      footer: {  }
-      display_extenders: {  }
+          query_tags: {}
+      relationships: {}
+      header: {}
+      footer: {}
+      display_extenders: {}
     cache_metadata:
       max-age: 0
       contexts:
@@ -333,7 +333,7 @@ display:
         - url.query_args
         - 'user.node_grants:view'
         - user.permissions
-      tags: {  }
+      tags: {}
   draggableviews_demo_display:
     id: draggableviews_demo_display
     display_title: 'Display Page'
@@ -379,7 +379,7 @@ display:
           settings:
             link_to_entity: true
           group_column: value
-          group_columns: {  }
+          group_columns: {}
           group_rows: true
           delta_limit: 0
           delta_offset: 0
@@ -448,7 +448,7 @@ display:
       defaults:
         fields: false
       display_description: ''
-      display_extenders: {  }
+      display_extenders: {}
       path: draggableviews-demo
     cache_metadata:
       max-age: -1
@@ -458,7 +458,7 @@ display:
         - url.query_args
         - 'user.node_grants:view'
         - user.permissions
-      tags: {  }
+      tags: {}
   draggableviews_demo_order:
     id: draggableviews_demo_order
     display_title: 'Order Page'
@@ -473,7 +473,7 @@ display:
       style:
         type: table
         options:
-          grouping: {  }
+          grouping: {}
           row_class: ''
           default_row_class: true
           columns:
@@ -502,7 +502,7 @@ display:
         title: false
         style: false
         row: false
-      display_extenders: {  }
+      display_extenders: {}
       path: draggableviews-demo/order
       menu:
         type: tab
@@ -521,4 +521,4 @@ display:
         - url.query_args
         - 'user.node_grants:view'
         - user.permissions
-      tags: {  }
+      tags: {}

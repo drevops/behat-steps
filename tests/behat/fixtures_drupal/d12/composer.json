@@ -17,7 +17,7 @@
         "symfony/browser-kit": "^8.2.2",
         "symfony/config": "^8.2.2",
         "drupal/mailsystem": "^4.6.0",
-        "drupal/draggableviews": "^2.1.5",
+        "drupal/draggableviews": "^3.0.0",
         "drupal/dynamic_entity_reference": "^3.2.4",
         "drupal/eck": "^2.1.0",
         "drupal/paragraphs": "^1.23.0",
@@ -122,7 +122,8 @@
         "patches": {
             "drupal/commerce": {
                 "Symfony 8: match the constraint validator signatures": "patches/commerce-symfony8-validator-signatures.patch",
-                "Drupal 12: declare the cacheability argument on getDefaultOperations()": "patches/commerce-drupal12-default-operations.patch"
+                "Drupal 12: declare the cacheability argument on getDefaultOperations()": "patches/commerce-drupal12-default-operations.patch",
+                "Drupal 12: inherit the typed properties": "patches/commerce-drupal12-typed-properties.patch"
             },
             "drupal/date_recur": {
                 "Symfony 8: match the constraint validator signatures": "patches/date_recur-symfony8-validator-signatures.patch"
@@ -140,7 +141,8 @@
                 "Drupal 12: discover plugins by attribute": "patches/webform-drupal12-attribute-discovery.patch",
                 "Drupal 12: match the getDefaultOperations() signature": "patches/webform-drupal12-default-operations.patch",
                 "Symfony 8: read query parameters through the query bag": "patches/webform-symfony8-request-get.patch",
-                "Drupal 12: read the original entity through getOriginal()": "patches/webform-drupal12-get-original.patch"
+                "Drupal 12: read the original entity through getOriginal()": "patches/webform-drupal12-get-original.patch",
+                "Drupal 12: inherit the typed properties": "patches/webform-drupal12-typed-properties.patch"
             }
         },
         "installer-paths": {

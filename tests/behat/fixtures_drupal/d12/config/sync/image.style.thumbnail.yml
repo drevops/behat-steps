@@ -1,7 +1,7 @@
 uuid: 0f6b9cc6-eaeb-4cc7-8991-ebabab24d8d9
 langcode: en
 status: true
-dependencies: {  }
+dependencies: {}
 _core:
   default_config_hash: cCiWdBHgLwj5omG35lsKc4LkW4MBdmcctkVop4ol5x0
 name: thumbnail
