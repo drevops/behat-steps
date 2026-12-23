@@ -894,12 +894,33 @@ trait EmailTrait {
    */
   protected function emailFindRecipientField(array $message, string $address): ?string {
     foreach (['to', 'cc', 'bcc'] as $field) {
-      if (in_array($address, $this->stringSplitCommaSeparated($this->emailGetFieldValue($message, $field)), TRUE)) {
+      if (in_array($address, $this->emailExtractAddresses($this->emailGetFieldValue($message, $field)), TRUE)) {
         return $field;
       }
     }
 
     return NULL;
+  }
+
+  /**
+   * Extract the addresses from a list of recipients.
+   *
+   * @param string $recipients
+   *   The comma-separated recipients, each a bare address or a display name
+   *   followed by an address in angle brackets.
+   *
+   * @return array<int, string>
+   *   Each recipient as written, followed by the bare addresses of those that
+   *   have a display name.
+   */
+  protected function emailExtractAddresses(string $recipients): array {
+    // A quoted display name can contain a comma, so split only on the commas
+    // outside quotes.
+    $entries = array_map(trim(...), (array) preg_split('/,(?=(?:[^"]*"[^"]*")*[^"]*$)/', $recipients));
+
+    preg_match_all('/<([^<>]+)>$/m', implode("\n", $entries), $matches);
+
+    return array_merge($entries, array_map(trim(...), $matches[1]));
   }
 
   /**

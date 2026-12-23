@@ -1307,7 +1307,7 @@ The steps that check an address and a content hold both to the same email, so a 
 | `Then an email should have been sent to the address :address with the content not containing:` | Fails when any email has the content | Passes when at least 1 email to the address lacks the content |
 | `Then no emails should have been sent to the address :address with the content:`<br>`Then no emails should have been sent to the address :address with the content containing:` | Fails on any email to the address, and on any email with the content | Fails when an email to the address has the content |
 
-To check that no email to the address has a content, use `Then no emails should have been sent to the address :address with the content containing:` rather than the `not containing` step.
+To check that no email to the address has a content, use `Then no emails should have been sent to the address :address with the content containing:` rather than the `not containing` step. Every step that takes an address also finds it behind a display name, as in `Jane Doe <jane@example.com>`, where 3.14 matched only the recipient as written.
 
 `should be` and `with the content:` compare the whole value, ignoring only the whitespace around it. In 3.14 they passed on a part of it. This covers `Then the email field :field should be:`, `Then the email header :header should be:` and the 2 `with the content:` steps. `Then the email field :field should not be:` therefore passes on a field that only contains the value. A scenario that named part of a value switches to the matching `contain` or `containing` step:
 

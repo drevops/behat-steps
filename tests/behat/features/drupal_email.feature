@@ -1218,6 +1218,41 @@ Feature: Check that EmailTrait works
       Found an email where the field "cc" contains text "cc@example.com" retrieved from test email collector, but it should not.
       """
 
+  @email @same-message
+  Scenario: As a developer, I want a recipient with a display name to match by its address
+    When I send test email to "Jane Doe <jane@example.com>" with cc "Copy Person <copy@example.com>" with:
+      """
+      Test content
+      """
+    Then an email should have been sent to the address "jane@example.com" with the content containing:
+      """
+      Test content
+      """
+    And no emails should have been sent to the address "copy@example.com" with the content containing:
+      """
+      Other content
+      """
+
+  @test-trait:Drupal\EmailTrait @same-message
+  Scenario: Assert that a "cc" recipient with a display name fails the negative content assertion
+    Given some behat configuration
+    And scenario steps tagged with "@email":
+      """
+      When I send test email to "to@example.com" with cc "Copy Person <copy@example.com>" with:
+        '''
+        Test content
+        '''
+      Then no emails should have been sent to the address "copy@example.com" with the content containing:
+        '''
+        Test content
+        '''
+      """
+    When I run "behat --no-colors"
+    Then it should fail with an error:
+      """
+      Found an email sent to the address "copy@example.com" where the field "body" contains text "Test content" retrieved from test email collector, but it should not.
+      """
+
   @test-trait:Drupal\EmailTrait @same-message
   Scenario Outline: Assert that "should be" fails on a partial match
     Given some behat configuration

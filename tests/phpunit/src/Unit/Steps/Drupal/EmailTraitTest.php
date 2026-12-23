@@ -340,6 +340,34 @@ class EmailTraitTest extends UnitTestCase {
     $this->assertNull($context->emailFindMessage('cc', static::createPyString('ignored@example.com')));
   }
 
+  #[DataProvider('dataProviderNotSentToAddressReadsEveryRecipientForm')]
+  public function testNotSentToAddressReadsEveryRecipientForm(array $message, string $address, bool $expect_exception): void {
+    $context = $this->createContext([$message + ['body' => 'Secret text']]);
+
+    if ($expect_exception) {
+      $this->expectException(ExpectationException::class);
+      $this->expectExceptionMessage(sprintf('Found an email sent to the address "%s" where the field "body" contains text "Secret" retrieved from test email collector, but it should not.', $address));
+    }
+    else {
+      $this->expectNotToPerformAssertions();
+    }
+
+    $context->emailAssertMessageNotSentToAddressWithContentContaining($address, static::createPyString('Secret'));
+  }
+
+  public static function dataProviderNotSentToAddressReadsEveryRecipientForm(): \Iterator {
+    yield 'bare address' => [['to' => 'jane@example.com'], 'jane@example.com', TRUE];
+    yield 'display name' => [['to' => 'Jane Doe <jane@example.com>'], 'jane@example.com', TRUE];
+    yield 'display name, recipient as written' => [['to' => 'Jane Doe <jane@example.com>'], 'Jane Doe <jane@example.com>', TRUE];
+    yield 'display name in cc' => [['headers' => ['Cc' => 'Copy Person <copy@example.com>']], 'copy@example.com', TRUE];
+    yield 'quoted display name with a comma in bcc' => [['headers' => ['Bcc' => 'first@example.com, "Doe, Jane" <jane@example.com>']], 'jane@example.com', TRUE];
+    yield 'address after a quoted display name' => [['to' => '"Doe, Jane" <jane@example.com>, bob@example.com'], 'bob@example.com', TRUE];
+    yield 'several display names' => [['to' => 'Jane <jane@example.com>, Bob <bob@example.com>'], 'bob@example.com', TRUE];
+    yield 'part of an address' => [['to' => 'Jane <mary-jane@example.com>'], 'jane@example.com', FALSE];
+    yield 'address used as a display name' => [['to' => '"jane@example.com" <bob@example.com>'], 'jane@example.com', FALSE];
+    yield 'no recipients' => [[], 'jane@example.com', FALSE];
+  }
+
   public function testGetMessagesToAddressWithSubject(): void {
     $context = $this->createContext(static::RECIPIENT_MESSAGES);
 
