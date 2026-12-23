@@ -53,7 +53,7 @@ When no step says what a scenario needs, an AI coding agent can write a step of 
 | --- | --- | --- |
 | [Drupal\BigPipeTrait](#drupalbigpipetrait) | 2 | Wait for Drupal BigPipe placeholders to be replaced on JavaScript scenarios. |
 | [Drupal\BlockTrait](#drupalblocktrait) | 6 | Manage Drupal blocks. |
-| [Drupal\CacheTrait](#drupalcachetrait) | 2 | Invalidate Drupal caches and run cron from within a scenario. |
+| [Drupal\CacheTrait](#drupalcachetrait) | 5 | Invalidate Drupal caches, check page caching and run cron. |
 | [Drupal\ConfigTrait](#drupalconfigtrait) | 3 | Assert and set stored Drupal configuration values with automatic revert. |
 | [Drupal\ContentBlockTrait](#drupalcontentblocktrait) | 4 | Manage Drupal content blocks. |
 | [Drupal\ContentTrait](#drupalcontenttrait) | 9 | Manage Drupal content with workflow and moderation support. |
@@ -2577,7 +2577,7 @@ Remove a visibility condition from a block and save it
 
 [Source](src/Steps/Drupal/CacheTrait.php), [Steps](STEPS.md#drupalcachetrait)
 
-> Invalidate Drupal caches and run cron from within a scenario.
+> Invalidate Drupal caches, check page caching and run cron.
 
 <details>
   <summary><code>public function cacheDeletePagePath(string $path, bool $is_pattern = FALSE): void</code></summary>
@@ -2593,6 +2593,33 @@ Delete the internal page cache entries stored for a path
 
 <br/>
 Get the cache bin used for the page cache
+<br/><br/>
+
+</details>
+
+<details>
+  <summary><code>public function cacheGetPageHeaders(): array</code></summary>
+
+<br/>
+Get the page cache headers of the response
+<br/><br/>
+
+</details>
+
+<details>
+  <summary><code>public function cacheIsPageCacheable(): bool</code></summary>
+
+<br/>
+Check whether the internal or the dynamic page cache can hold the page
+<br/><br/>
+
+</details>
+
+<details>
+  <summary><code>public function cacheIsPageServedFromCache(): bool</code></summary>
+
+<br/>
+Check whether the internal or the dynamic page cache served the page
 <br/><br/>
 
 </details>

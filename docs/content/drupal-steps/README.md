@@ -43,7 +43,7 @@ You can find a step in 3 ways:
 | [Batch API](batch.md) | `Drupal\BatchTrait` | Wait for Drupal's Batch API to finish. |
 | [BigPipe](big-pipe.md) | `Drupal\BigPipeTrait` | Wait for Drupal BigPipe placeholders to be replaced on JavaScript scenarios. |
 | [Blocks](block.md) | `Drupal\BlockTrait` | Manage Drupal blocks. |
-| [Caches and cron](cache.md) | `Drupal\CacheTrait` | Invalidate Drupal caches and run cron from within a scenario. |
+| [Caches and cron](cache.md) | `Drupal\CacheTrait` | Invalidate Drupal caches, check page caching and run cron. |
 | [Config overrides](config-override.md) | `Drupal\ConfigOverrideTrait` | Disable Drupal config overrides from settings.php during a scenario. |
 | [Configuration](config.md) | `Drupal\ConfigTrait` | Assert and set stored Drupal configuration values with automatic revert. |
 | [Content](content.md) | `Drupal\ContentTrait` | Manage Drupal content with workflow and moderation support. |
