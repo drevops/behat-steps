@@ -56,6 +56,11 @@ trait MediaLibraryTrait {
   protected const string MEDIA_LIBRARY_ADDED_SELECTOR = '.media-library-widget-modal .js-media-library-add-form-added-media';
 
   /**
+   * The longest text of the dialog's errors a failure message quotes.
+   */
+  protected const int MEDIA_LIBRARY_ERROR_LENGTH = 200;
+
+  /**
    * Expression telling whether the shown upload form accepts an extension.
    *
    * Drupal passes the extensions of a file input to its client-side
@@ -384,10 +389,13 @@ trait MediaLibraryTrait {
     $errors = [];
 
     foreach ($this->getSession()->getPage()->findAll('css', self::MEDIA_LIBRARY_DIALOG_SELECTOR . ' .messages--error') as $message) {
-      $errors[] = $this->stringNormalizeWhitespace($message->getText());
+      $errors[] = $message->getText();
     }
 
-    return $errors === [] ? '' : ' The library reported: ' . implode(' ', $errors);
+    // The text comes from the site and can hold terminal escape sequences.
+    $text = trim((string) preg_replace('/[\p{Cc}\s]+/u', ' ', mb_scrub(implode(' ', $errors), 'UTF-8')));
+
+    return $text === '' ? '' : ' The library reported: ' . mb_strimwidth($text, 0, self::MEDIA_LIBRARY_ERROR_LENGTH, '...', 'UTF-8');
   }
 
   /**

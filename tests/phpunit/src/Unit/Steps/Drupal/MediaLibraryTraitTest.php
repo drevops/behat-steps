@@ -128,6 +128,8 @@ class MediaLibraryTraitTest extends UnitTestCase {
   public static function dataProviderApplySelectionFailsWhenTheDialogStaysOpen(): array {
     return [
       'with an error' => ["No items\n selected.", 'The media library did not insert the selection into the field "Media". The library reported: No items selected.'],
+      'with control characters' => ["No\x1b[31m items", 'The library reported: No [31m items'],
+      'with a long error' => [str_repeat('a', 300), 'The library reported: ' . str_repeat('a', 197) . '...'],
       'without an error' => [NULL, 'The media library did not insert the selection into the field "Media".'],
     ];
   }
