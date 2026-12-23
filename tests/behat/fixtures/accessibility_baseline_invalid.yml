@@ -1,0 +1,5 @@
+- rule: button-name
+  page: "*"
+  reason: Replaced in the widget rebuild.
+- rule: image-alt
+  page: "*"

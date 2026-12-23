@@ -1,0 +1,11 @@
+- rule: image-alt
+  page: http://cli:8888/*
+  selector: .widget
+  reason: Replaced in the widget rebuild.
+- rule: image-alt
+  page: http://cli:8888/accessibility_widget.html
+  selector: .shadow-widget
+  reason: Waiting for the vendor.
+- rule: button-name
+  page: "*/accessibility_widget.html"
+  reason: Replaced in the widget rebuild.

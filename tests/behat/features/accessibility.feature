@@ -442,6 +442,33 @@ Feature: Check that AccessibilityTrait works
       """
 
   @test-trait:AccessibilityTrait @a11y-baseline
+  Scenario: A valid baseline file accepts the violations it lists
+    Given a configuration with the step options:
+      """
+      'accessibility' => ['baseline_file' => 'tests/behat/fixtures/accessibility_baseline_valid.yml'],
+      """
+    And some behat configuration
+    And scenario steps tagged with "@javascript @phpserver":
+      """
+      Given I visit "http://cli:8888/accessibility_widget.html"
+      Then the page should pass accessibility checks
+      """
+    When I run "behat --no-colors"
+    Then it should pass
+    And the output should not contain:
+      """
+      Stale baseline entries
+      """
+    And a file matching ".logs/test_results/accessibility/junit-*.xml" should contain:
+      """
+      [accepted] Reason: Replaced in the widget rebuild.
+      """
+    And a file matching ".logs/test_results/accessibility/junit-*.xml" should contain:
+      """
+      [accepted] Reason: Waiting for the vendor.
+      """
+
+  @test-trait:AccessibilityTrait @a11y-baseline
   Scenario: A baseline accepts matching violations and lists stale entries
     Given a configuration with the step options:
       """
@@ -532,15 +559,10 @@ Feature: Check that AccessibilityTrait works
       """
 
   @test-trait:AccessibilityTrait @a11y-baseline
-  Scenario: A baseline entry without a reason is rejected
+  Scenario: An invalid baseline file is rejected with the entry at fault
     Given a configuration with the step options:
       """
-      'accessibility' => ['baseline_file' => 'accessibility-baseline.yml'],
-      """
-    And a file named "accessibility-baseline.yml" with:
-      """
-      - rule: image-alt
-        page: "*"
+      'accessibility' => ['baseline_file' => 'tests/behat/fixtures/accessibility_baseline_invalid.yml'],
       """
     And some behat configuration
     And scenario steps tagged with "@javascript @phpserver":
@@ -550,6 +572,10 @@ Feature: Check that AccessibilityTrait works
       """
     When I run "behat --no-colors"
     Then it should fail with an exception:
+      """
+      The entry 2 of the accessibility baseline file
+      """
+    And the output should contain:
       """
       has no "reason", but it should be a non-empty string.
       """
