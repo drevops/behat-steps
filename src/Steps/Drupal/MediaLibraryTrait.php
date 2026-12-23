@@ -102,6 +102,17 @@ trait MediaLibraryTrait {
     JS;
 
   /**
+   * Expression describing the position and the size of the open dialog.
+   */
+  protected const string MEDIA_LIBRARY_LAYOUT_SCRIPT = <<<'JS'
+    (function () {
+      var dialog = document.querySelector('.media-library-widget-modal');
+      var content = dialog && dialog.querySelector('.ui-dialog-content');
+      return JSON.stringify([dialog && dialog.getBoundingClientRect(), content && content.scrollTop, content && content.scrollHeight]);
+    }())
+    JS;
+
+  /**
    * Select an existing media item in a media library field.
    *
    * The field is named by its label or its ID, and the item by its whole name.
@@ -192,8 +203,8 @@ trait MediaLibraryTrait {
     }
 
     $button->click();
-    $this->pageChangeWaitForAjax($this->mediaLibraryGetTimeout());
     $this->pageChangeWaitUntil(fn(): ?NodeElement => $this->pageFindVisibleElement(self::MEDIA_LIBRARY_DIALOG_SELECTOR), $this->mediaLibraryGetTimeout(), sprintf('The media library of the field "%s" did not open', $field));
+    $this->mediaLibraryWaitForRequest();
   }
 
   /**
@@ -249,18 +260,14 @@ trait MediaLibraryTrait {
     }
 
     $input->attachFile($path);
-    $this->pageChangeWaitForAjax($this->mediaLibraryGetTimeout());
+    $this->mediaLibraryWaitForRequest();
 
     if ($this->pageFindVisibleElement(self::MEDIA_LIBRARY_ADDED_SELECTOR) === NULL) {
       throw new ExpectationException(sprintf('The file "%s" was not uploaded in the media library field "%s".%s', $file, $field, $this->mediaLibraryFormatErrors()), $this->getSession()->getDriver());
     }
 
     $this->mediaLibraryFillRequiredInputs($file);
-    $this->mediaLibraryRunDialogAction();
-
-    if ($this->pageFindVisibleElement(self::MEDIA_LIBRARY_ADDED_SELECTOR) instanceof NodeElement) {
-      throw new ExpectationException(sprintf('The file "%s" was not saved in the media library field "%s".%s', $file, $field, $this->mediaLibraryFormatErrors()), $this->getSession()->getDriver());
-    }
+    $this->mediaLibraryRunDialogAction(self::MEDIA_LIBRARY_ADDED_SELECTOR, sprintf('The file "%s" was not saved in the media library field "%s"', $file, $field));
   }
 
   /**
@@ -276,12 +283,7 @@ trait MediaLibraryTrait {
   public function mediaLibraryApplySelection(string $field): void {
     $count = $this->mediaLibraryCountItems($field);
 
-    $this->mediaLibraryRunDialogAction();
-
-    if ($this->pageFindVisibleElement(self::MEDIA_LIBRARY_DIALOG_SELECTOR) instanceof NodeElement) {
-      throw new ExpectationException(sprintf('The media library did not insert the selection into the field "%s".%s', $field, $this->mediaLibraryFormatErrors()), $this->getSession()->getDriver());
-    }
-
+    $this->mediaLibraryRunDialogAction(self::MEDIA_LIBRARY_DIALOG_SELECTOR, sprintf('The media library did not insert the selection into the field "%s"', $field));
     $this->pageChangeWaitUntil(fn(): bool => $this->mediaLibraryCountItems($field) > $count, $this->mediaLibraryGetTimeout(), sprintf('The media library field "%s" did not show the inserted media', $field));
   }
 
@@ -315,7 +317,7 @@ trait MediaLibraryTrait {
     foreach ($this->getSession()->getPage()->findAll('css', self::MEDIA_LIBRARY_DIALOG_SELECTOR . ' .js-media-library-menu a') as $link) {
       if ($is_next) {
         $link->click();
-        $this->pageChangeWaitForAjax($this->mediaLibraryGetTimeout());
+        $this->mediaLibraryWaitForRequest();
 
         return TRUE;
       }
@@ -345,7 +347,7 @@ trait MediaLibraryTrait {
     if ($item === NULL && $filter !== NULL && $submit !== NULL) {
       $filter->setValue($name);
       $submit->click();
-      $this->pageChangeWaitForAjax($this->mediaLibraryGetTimeout());
+      $this->mediaLibraryWaitForRequest();
       $item = $page->find('xpath', $xpath);
     }
 
@@ -353,7 +355,7 @@ trait MediaLibraryTrait {
     // 1 page.
     while ($item === NULL && ($next = $page->find('css', self::MEDIA_LIBRARY_NEXT_PAGE_SELECTOR)) instanceof NodeElement) {
       $next->click();
-      $this->pageChangeWaitForAjax($this->mediaLibraryGetTimeout());
+      $this->mediaLibraryWaitForRequest();
       $item = $page->find('xpath', $xpath);
     }
 
@@ -400,12 +402,48 @@ trait MediaLibraryTrait {
    *
    * The primary action is the first button of the dialog: it saves an uploaded
    * item, or inserts the selection.
+   *
+   * @param string $selector
+   *   CSS selector of the element the action removes from the page.
+   * @param string $failure
+   *   What did not happen, as a sentence without its closing period.
+   *
+   * @throws \Behat\Mink\Exception\ExpectationException
+   *   When the library reports an error, or the element is still visible after
+   *   the configured timeout.
    */
-  protected function mediaLibraryRunDialogAction(): void {
-    $selector = self::MEDIA_LIBRARY_DIALOG_SELECTOR . ' .ui-dialog-buttonpane button';
+  protected function mediaLibraryRunDialogAction(string $selector, string $failure): void {
+    // A browser driver that clicks at coordinates misses a button that moves,
+    // so a click that neither finishes the action nor shows an error is
+    // repeated.
+    $errors = $this->pageChangeWaitUntil(function () use ($selector): string {
+      $this->pageFindVisibleElement(self::MEDIA_LIBRARY_DIALOG_SELECTOR . ' .ui-dialog-buttonpane button')?->click();
+      $this->mediaLibraryWaitForRequest();
 
-    $this->pageChangeWaitUntil(fn(): ?NodeElement => $this->pageFindVisibleElement($selector), $this->mediaLibraryGetTimeout(), 'The button of the media library did not appear')->click();
+      return $this->pageFindVisibleElement($selector) instanceof NodeElement ? $this->mediaLibraryFormatErrors() : 'done';
+    }, $this->mediaLibraryGetTimeout(), $failure);
+
+    if ($errors !== 'done') {
+      throw new ExpectationException($failure . '.' . $errors, $this->getSession()->getDriver());
+    }
+  }
+
+  /**
+   * Wait for the AJAX calls to finish and the dialog to stop moving.
+   *
+   * Drupal positions the dialog again after its content changes.
+   */
+  protected function mediaLibraryWaitForRequest(): void {
     $this->pageChangeWaitForAjax($this->mediaLibraryGetTimeout());
+
+    $previous = NULL;
+    $this->pageChangeWaitUntil(function () use (&$previous): bool {
+      $layout = $this->getSession()->evaluateScript('return ' . self::MEDIA_LIBRARY_LAYOUT_SCRIPT . ';');
+      $is_still = $layout === $previous;
+      $previous = $layout;
+
+      return $is_still;
+    }, $this->mediaLibraryGetTimeout(), 'The dialog of the media library did not stop moving');
   }
 
   /**

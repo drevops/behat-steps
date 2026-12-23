@@ -131,8 +131,27 @@ class MediaLibraryTraitTest extends UnitTestCase {
       'with an error' => ["No items\n selected.", 'The media library did not insert the selection into the field "Media". The library reported: No items selected.'],
       'with control characters' => ["No\x1b[31m items", 'The library reported: No [31m items'],
       'with a long error' => [str_repeat('a', 300), 'The library reported: ' . str_repeat('a', 197) . '...'],
-      'without an error' => [NULL, 'The media library did not insert the selection into the field "Media".'],
+      'without an error' => [NULL, 'The media library did not insert the selection into the field "Media" within 1 second.'],
     ];
+  }
+
+  public function testAttachFileRepeatsClickWithoutEffect(): void {
+    $clicks = new \ArrayObject();
+    $button = $this->createStub(NodeElement::class);
+    $button->method('click')->willReturnCallback(function () use ($clicks): void {
+      $clicks->append(TRUE);
+
+      if (count($clicks) === 2) {
+        $this->testObject->visible = [];
+      }
+    });
+    $this->page->method('find')->willReturn($button);
+    $this->setUpError(NULL);
+    $this->testObject->visible[static::ADDED] = $this->createStub(NodeElement::class);
+
+    $this->testObject->mediaLibraryAttachFile('/fixtures/photo.jpg', 'Media');
+
+    $this->assertCount(2, $clicks);
   }
 
   #[DataProvider('dataProviderGetItemReturnsWhatSelectsTheItem')]
@@ -224,5 +243,12 @@ class MediaLibraryTraitTestImplementation extends WebRawContext {
    * {@inheritdoc}
    */
   public function pageChangeWaitForAjax(int $seconds): void {}
+
+  /**
+   * {@inheritdoc}
+   */
+  public function mediaLibraryGetTimeout(): int {
+    return 1;
+  }
 
 }
