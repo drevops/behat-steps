@@ -2746,7 +2746,7 @@ A test that asserts on a failure message's text needs the 4.0 text. Each message
 | `ResponsiveTrait` | `Breakpoint '...' not found. Available breakpoints: ...` | `Breakpoint "..." not found. Available breakpoints: ....` | |
 | `ResponsiveTrait` | `Invalid breakpoint format for '...': '...'. Expected format: WIDTHxHEIGHT (e.g., 1920x1080)` | `Invalid breakpoint format for "...": "...". Expected format: WIDTHxHEIGHT (e.g., 1920x1080).` | |
 | `ResponsiveTrait` | `Invalid breakpoint format: '...'. Expected format: WIDTHxHEIGHT (e.g., 1920x1080)` | `Invalid breakpoint format: "...". Expected format: WIDTHxHEIGHT (e.g., 1920x1080).` | |
-| `RestTrait` | `Expected response status code N, but got N.` | `Expected the REST response status code to be N, but got N.` | |
+| `RestTrait` | `Expected response status code N, but got N.` | `Expected the REST response status code to be N, but got N. The response body is "...".` | The start of the body, or `The response body is empty.`, follows the codes |
 | `SearchApiTrait` | `The "search_api" module is not enabled. Add "drupal/search_api" to the consumer project's composer.json and enable the module as part of the site setup.` | `SearchApiTrait requires that the "search_api" module from the "drupal/search_api" package is enabled, which does not hold.` | |
 | `TableTrait` | `Table with selector "..." not found.` | `Table matching css "..." not found.` | Every `the table ...` step, when the table is missing |
 | `TableTrait` | `Table row containing text "..." not found.` | `Table row with text "..." not found.` | Every `... the row ...` step, when the row is missing |
