@@ -14,6 +14,7 @@ use DrevOps\BehatSteps\Backend\Drupal\Core\Alias\VocabularyMachineNameAlias;
 use DrevOps\BehatSteps\Backend\Drupal\Core\Field\DefaultHandler;
 use DrevOps\BehatSteps\Backend\Drupal\Core\Field\FieldClassifier;
 use DrevOps\BehatSteps\Backend\Drupal\Core\Field\FieldClassifierInterface;
+use DrevOps\BehatSteps\Backend\Drupal\Core\Field\FieldComparator;
 use DrevOps\BehatSteps\Backend\Drupal\Core\Field\FieldHandlerInterface;
 use DrevOps\BehatSteps\Backend\Drupal\Core\Field\FieldShapeClassifier;
 use DrevOps\BehatSteps\Backend\Drupal\Core\Field\FieldShapeClassifierInterface;
@@ -1681,6 +1682,46 @@ class Core implements CoreInterface, AuthenticationCapabilityInterface, Creation
     }
 
     return $values;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function compareEntityValues(string $entity_type, int|string $id, array $values): array {
+    if (!$this->loadEntityTypeDefinition($entity_type)->entityClassImplements(FieldableEntityInterface::class)) {
+      throw new \RuntimeException(sprintf('Cannot compare the values of an entity of type "%s" because it is not a content entity type.', $entity_type));
+    }
+
+    $entity = \Drupal::entityTypeManager()->getStorage($entity_type)->loadUnchanged($id);
+
+    if (!$entity instanceof FieldableEntityInterface) {
+      throw new \RuntimeException(sprintf('Cannot compare the entity of type "%s" with the id "%s" because it does not exist.', $entity_type, $id));
+    }
+
+    $stub = new EntityStub($entity_type, $entity->bundle());
+    $field_types = $this->getEntityFieldTypes($entity_type, $entity->bundle());
+    $comparator = new FieldComparator();
+    $differences = [];
+
+    foreach ($values as $field_name => $value) {
+      if (!$entity->hasField($field_name)) {
+        throw new \RuntimeException(sprintf('Cannot compare the entity of type "%s" with the id "%s" because it has no field "%s".', $entity_type, $id, $field_name));
+      }
+
+      $items = $entity->get($field_name);
+
+      // A reference handler resolves a label to 1 of the entities sharing it,
+      // and a file handler uploads the file, so a reference is not expanded.
+      $is_reference = $this->getFieldShapeClassifier()->fieldIsEntityReference($items->getFieldDefinition()->getFieldStorageDefinition());
+      $is_expanded = $value !== [] && !$is_reference && isset($field_types[$field_name]);
+      $difference = $comparator->compare($items, $value, $is_expanded ? $this->getFieldHandler($stub, $entity_type, $field_name) : NULL);
+
+      if ($difference !== NULL) {
+        $differences[$field_name] = $difference;
+      }
+    }
+
+    return $differences;
   }
 
   /**

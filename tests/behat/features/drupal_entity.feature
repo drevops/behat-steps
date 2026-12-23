@@ -195,3 +195,50 @@ Feature: Check that EntityTrait works
       """
       Form field with id|name|label|value|placeholder "Nonexisting field" not found.
       """
+
+  Scenario: Assert "Then the :entity_type entity with the label :label should have the following fields:" works as expected
+    Given the following users exist:
+      | name             | mail                         | status | roles         |
+      | test_fields_user | test_fields_user@example.com | 1      | administrator |
+    And the following "tags" terms exist:
+      | name               | description  |
+      | [TEST] Fields term | [TEST] Older |
+      | [TEST] Fields term | [TEST] Newer |
+    Then the "user" entity with the label "test_fields_user" should have the following fields:
+      | mail   | test_fields_user@example.com |
+      | roles  | administrator                |
+      | status | yes                          |
+    And the "taxonomy_term" entity with the label "[TEST] Fields term" should have the following fields:
+      | vid         | tags         |
+      | description | [TEST] Newer |
+
+  @test-trait:Drupal\EntityTrait
+  Scenario: Assert negative "Then the :entity_type entity with the label :label should have the following fields:" fails with another stored value
+    Given some behat configuration
+    And scenario steps:
+      """
+      Given the following "taxonomy_term" entities exist:
+        | name               | vid  | description  |
+        | [TEST] Fields term | tags | [TEST] Older |
+      Then the "taxonomy_term" entity with the label "[TEST] Fields term" should have the following fields:
+        | description | [TEST] Newer |
+      """
+    When I run "behat --no-colors"
+    Then it should fail with an error:
+      """
+      The field "description" of the "taxonomy_term" entity with the label "[TEST] Fields term" should have the value "[TEST] Newer", but it has the value "[TEST] Older".
+      """
+
+  @test-trait:Drupal\EntityTrait
+  Scenario: Assert negative "Then the :entity_type entity with the label :label should have the following fields:" fails with a non-existing entity
+    Given some behat configuration
+    And scenario steps:
+      """
+      Then the "taxonomy_term" entity with the label "[TEST] Nonexisting term" should have the following fields:
+        | description | [TEST] Newer |
+      """
+    When I run "behat --no-colors"
+    Then it should fail with an exception:
+      """
+      The "taxonomy_term" entity with the label "[TEST] Nonexisting term" does not exist.
+      """

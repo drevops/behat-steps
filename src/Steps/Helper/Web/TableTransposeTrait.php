@@ -85,6 +85,29 @@ trait TableTransposeTrait {
   }
 
   /**
+   * Transpose a vertical table that describes 1 entity.
+   *
+   * @param \Behat\Gherkin\Node\TableNode $table
+   *   The table, with a field name and a value in each row.
+   *
+   * @return array<string, string>
+   *   The values keyed by field name.
+   *
+   * @throws \RuntimeException
+   *   If the table has no rows or does not have exactly 2 columns, or a field
+   *   name is blank or repeated.
+   */
+  public function tableTransposeFields(TableNode $table): array {
+    $records = $this->tableTransposeVertical($table);
+
+    if (count($records) > 1) {
+      throw new \RuntimeException(sprintf('The table of fields must have 2 columns, a field name and a value, but it has %d.', count($records) + 1));
+    }
+
+    return $records[0];
+  }
+
+  /**
    * Convert vertical format entities to horizontal TableNode.
    *
    * @param array<int, array<string, string>> $entities

@@ -67,6 +67,19 @@ class TableTransposeTraitTest extends UnitTestCase {
     ];
   }
 
+  public function testTableOfFieldsYieldsTheValuesOfOneEntity(): void {
+    $table = new TableNode([['name', 'John'], ['age', '']]);
+
+    $this->assertSame(['name' => 'John', 'age' => ''], $this->testObject->tableTransposeFields($table));
+  }
+
+  public function testTableOfFieldsWithSeveralValueColumnsIsRefused(): void {
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage('The table of fields must have 2 columns, a field name and a value, but it has 3.');
+
+    $this->testObject->tableTransposeFields(new TableNode([['name', 'John', 'Jane']]));
+  }
+
   public function testEntitiesAreRenderedAsHeaderRowAndValueRows(): void {
     $entities = [
       ['name' => 'John', 'age' => '30'],

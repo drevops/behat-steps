@@ -8,6 +8,7 @@ use Behat\Behat\Hook\Scope\BeforeScenarioScope;
 use Behat\Gherkin\Node\TableNode;
 use Behat\Hook\BeforeScenario;
 use Behat\Step\Given;
+use Behat\Step\Then;
 use Behat\Step\When;
 use Behat\Transformation\Transform;
 use DrevOps\BehatSteps\Backend\Drupal\Capability\EntityDefinitionCapabilityInterface;
@@ -15,6 +16,7 @@ use DrevOps\BehatSteps\Backend\Entity\EntityStub;
 use DrevOps\BehatSteps\Extension\Config\Option;
 use DrevOps\BehatSteps\Steps\Helper\Drupal\EntityLifecycleTrait;
 use DrevOps\BehatSteps\Steps\Helper\Drupal\QueryTrait;
+use DrevOps\BehatSteps\Steps\Helper\Web\TableTransposeTrait;
 use DrevOps\BehatSteps\Steps\Helper\Web\TokenTrait;
 
 /**
@@ -22,6 +24,7 @@ use DrevOps\BehatSteps\Steps\Helper\Web\TokenTrait;
  *
  * - Create entities of any type from a table of field values.
  * - Fill in an entity reference autocomplete field with an entity's label.
+ * - Assert the stored fields of an entity found by its label.
  * - Replace `[id:...]` tokens in step arguments and table cells with the ID
  *   of an entity looked up by its label.
  *
@@ -29,6 +32,18 @@ use DrevOps\BehatSteps\Steps\Helper\Web\TokenTrait;
  * would add vocabulary without adding behavior. Entities created here are
  * removed after the scenario along with every other entity the scenario
  * created.
+ *
+ * A step that asserts fields takes each value as the create steps do:
+ * - A field with several values takes a comma-separated list, in the stored
+ *   order.
+ * - An empty value asserts an empty field.
+ * - An entity reference matches by the label or the ID of the entity, and a
+ *   file by its file name or URI.
+ * - A compound value, such as `uri:"https://example.com"` for a link, compares
+ *   only the columns it names.
+ * - A date is written in the timezone of the site, and a failure shows it in
+ *   UTC, as it is stored.
+ * - The default revision is read, so a newer draft of published content is not.
  *
  * Possible token formats:
  * - `[id:ENTITY_TYPE:LABEL]`
@@ -61,6 +76,7 @@ trait EntityTrait {
 
   use EntityLifecycleTrait;
   use QueryTrait;
+  use TableTransposeTrait;
   use TokenTrait;
 
   /**
@@ -141,6 +157,34 @@ trait EntityTrait {
   #[When('I fill in the entity reference field :field with the :bundle :entity_type entity with the label :label')]
   public function entityFillReferenceFieldOfBundleWithLabel(string $field, string $bundle, string $entity_type, string $label): void {
     $this->entityFillAutocompleteField($field, $entity_type, $label, $bundle);
+  }
+
+  /**
+   * Assert the stored fields of an entity with the specified label.
+   *
+   * Each row is a base property or a field and its expected value, in the
+   * notation the trait describes.
+   *
+   * When several entities share the label, the newest is read.
+   *
+   * @code
+   * Then the "node" entity with the label "Launch" should have the following fields:
+   *   | field_summary | Out now    |
+   *   | field_topic   | News, Tech |
+   * Then the "user" entity with the label "jane" should have the following fields:
+   *   | mail  | jane@example.com |
+   *   | roles | Editor, Reviewer |
+   * @endcode
+   *
+   * @actor:system
+   */
+  #[Then('the :entity_type entity with the label :label should have the following fields:')]
+  public function entityAssertFieldsEqualWithLabel(string $entity_type, string $label, TableNode $fields): void {
+    $values = $this->tableTransposeFields($fields);
+    $id_key = $this->backendFor(EntityDefinitionCapabilityInterface::class)->getEntityIdKey($entity_type);
+    $entity = new EntityStub($entity_type, NULL, [$id_key => $this->entityGetIdByLabel($entity_type, $label)]);
+
+    $this->entityLifecycleAssertFieldsEqual($entity, $values, sprintf('"%s" entity with the label "%s"', $entity_type, $label));
   }
 
   /**

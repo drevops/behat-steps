@@ -39,7 +39,7 @@ When no step says what a scenario needs, an AI coding agent can write a step of 
 | [PageTrait](#pagetrait) | 3 | Reads the path and the visible elements of the page in the browser. |
 | [RequestHeadersTrait](#requestheaderstrait) | 1 | Holds the request headers shared by the traits that issue HTTP requests. |
 | [RestResponseTrait](#restresponsetrait) | 3 | Reads the last response of the REST session. |
-| [TableTransposeTrait](#tabletransposetrait) | 2 | Reads a vertical Gherkin table as 1 set of values per entity. |
+| [TableTransposeTrait](#tabletransposetrait) | 3 | Reads a vertical Gherkin table as 1 set of values per entity. |
 
 ## Index of Drupal helpers
 
@@ -71,7 +71,7 @@ When no step says what a scenario needs, an AI coding agent can write a step of 
 | [Drupal\WatchdogTrait](#drupalwatchdogtrait) | 3 | Assert Drupal does not trigger PHP errors during scenarios using Watchdog. |
 | [Drupal\WebformTrait](#drupalwebformtrait) | 4 | Manage Drupal webforms. |
 | [Drupal\AuthTrait](#drupalauthtrait) | 7 | Creates users and roles, logs them in, and removes them afterwards. |
-| [Drupal\EntityLifecycleTrait](#drupalentitylifecycletrait) | 8 | Creates Drupal entities and removes them when the scenario ends. |
+| [Drupal\EntityLifecycleTrait](#drupalentitylifecycletrait) | 9 | Creates Drupal entities and removes them when the scenario ends. |
 | [Drupal\FixtureFileTrait](#drupalfixturefiletrait) | 1 | Resolves a fixture file path for a file or image field. |
 | [Drupal\QueryTrait](#drupalquerytrait) | 6 | Finds the entities a step reads, asserts on or deletes. |
 | [Drupal\StaticCacheTrait](#drupalstaticcachetrait) | 1 | Clears the static caches a scenario left behind. |
@@ -2156,6 +2156,15 @@ Get the status code of the last REST response
 > Reads a vertical Gherkin table as 1 set of values per entity.
 
 <details>
+  <summary><code>public function tableTransposeFields(TableNode $table): array</code></summary>
+
+<br/>
+Transpose a vertical table that describes 1 entity
+<br/><br/>
+
+</details>
+
+<details>
   <summary><code>public function tableTransposeHorizontal(array $entities): TableNode</code></summary>
 
 <br/>
@@ -3513,6 +3522,15 @@ Logs the current user out
 [Source](src/Steps/Helper/Drupal/EntityLifecycleTrait.php)
 
 > Creates Drupal entities and removes them when the scenario ends.
+
+<details>
+  <summary><code>public function entityLifecycleAssertFieldsEqual(EntityStubInterface $stub, array $values, string $description): void</code></summary>
+
+<br/>
+Assert that the stored fields of an entity equal the expected values
+<br/><br/>
+
+</details>
 
 <details>
   <summary><code>public function entityLifecycleCreate(EntityStubInterface $stub): EntityStubInterface</code></summary>

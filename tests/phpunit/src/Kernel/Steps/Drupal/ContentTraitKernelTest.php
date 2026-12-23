@@ -136,6 +136,18 @@ class ContentTraitKernelTest extends StepTraitKernelTestBase {
     $this->context->contentUpdateWithTitle('page', 'Shared', new TableNode([['field_keywords', 'first', 'second']]));
   }
 
+  public function testAssertFieldsReadsTheNewestNode(): void {
+    $this->createNode('Shared', 1, ['old']);
+    $newest = $this->createNode('Shared', 0, ['first', 'second']);
+
+    $this->context->contentAssertFieldsEqualWithTitle('page', 'Shared', new TableNode([['nid', (string) $newest->id()], ['type', 'page'], ['status', '0'], ['path', ''], ['field_keywords', 'first, second']]));
+    $this->context->entityAssertFieldsEqualWithLabel('node', 'Shared', new TableNode([['field_keywords', 'first, second']]));
+    $this->context->contentUpdateWithTitle('page', 'Shared', new TableNode([['field_keywords', '']]));
+    $this->context->contentAssertFieldsEqualWithTitle('page', 'Shared', new TableNode([['field_keywords', '']]));
+
+    $this->addToAssertionCount(3);
+  }
+
   public function testGetNidByTitleReturnsTheNodeCreatedLast(): void {
     $older = $this->createNode('Shared');
     $newest = $this->createNode('Shared');
