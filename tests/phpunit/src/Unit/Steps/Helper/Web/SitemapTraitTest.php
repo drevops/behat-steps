@@ -81,6 +81,25 @@ class SitemapTraitTest extends UnitTestCase {
         NULL,
         ['/one', '/two'],
       ],
+      'an index followed until the limit is reached' => [
+        [
+          'http://nginx:8080/sitemap.xml' => static::createIndex(['https://www.example.com/one.xml', 'https://www.example.com/gone.xml']),
+          'http://nginx:8080/one.xml' => static::createUrlset(['https://www.example.com/one', 'https://www.example.com/two']),
+        ],
+        NULL,
+        2,
+        ['/one', '/two'],
+      ],
+      'an index followed past pages the depth filter drops' => [
+        [
+          'http://nginx:8080/sitemap.xml' => static::createIndex(['https://www.example.com/deep.xml', 'https://www.example.com/top.xml']),
+          'http://nginx:8080/deep.xml' => static::createUrlset(['https://www.example.com/a/b']),
+          'http://nginx:8080/top.xml' => static::createUrlset(['https://www.example.com/a']),
+        ],
+        1,
+        1,
+        ['/a'],
+      ],
       'an index listing itself read once' => [
         [
           'http://nginx:8080/sitemap.xml' => static::createIndex(['https://www.example.com/sitemap.xml', 'https://www.example.com/pages.xml']),
@@ -114,6 +133,19 @@ class SitemapTraitTest extends UnitTestCase {
       'no pages' => [['http://nginx:8080/sitemap.xml' => static::createUrlset([])], NULL, 'The sitemap "/sitemap.xml" lists no pages.'],
       'no pages within the depth' => [['http://nginx:8080/sitemap.xml' => static::createUrlset(['https://www.example.com/a/b'])], 1, 'The sitemap "/sitemap.xml" lists no pages with a path depth of at most 1.'],
     ];
+  }
+
+  public function testGetPathsFailsOnEndlessIndex(): void {
+    $this->testObject->sitemaps = ['http://nginx:8080/sitemap.xml' => static::createIndex(['https://www.example.com/0.xml'])];
+
+    for ($i = 0; $i < 1000; $i++) {
+      $this->testObject->sitemaps[sprintf('http://nginx:8080/%d.xml', $i)] = static::createIndex([sprintf('https://www.example.com/%d.xml', $i + 1)]);
+    }
+
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage('The sitemap "/sitemap.xml" leads to more than 1000 sitemaps.');
+
+    $this->testObject->sitemapGetPaths('/sitemap.xml');
   }
 
   #[DataProvider('dataProviderGetPathDepth')]

@@ -83,8 +83,14 @@ trait RobotsTrait {
         // A version after the product token, as in "ExampleBot/2.1", is not
         // part of the name.
         $agent = strtolower((string) preg_replace('/[\/\s].*$/', '', $value));
-        $agents[] = $agent;
-        $rules[$agent] ??= [];
+
+        // Rules are stored once per agent, so a file naming many agents would
+        // multiply them.
+        if ($agent === $name || $agent === '*') {
+          $agents[] = $agent;
+          $rules[$agent] ??= [];
+        }
+
         continue;
       }
 

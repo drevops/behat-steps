@@ -14,6 +14,11 @@ use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 trait SitemapTrait {
 
   /**
+   * Most sitemaps to fetch while following a sitemap index.
+   */
+  protected const int SITEMAP_FETCH_LIMIT = 1000;
+
+  /**
    * Return the paths of the pages a sitemap lists.
    *
    * The sitemap is fetched as the scenario's visitor, with the session's
@@ -24,6 +29,7 @@ trait SitemapTrait {
    * Each location keeps its path and query string and drops its scheme, host
    * and fragment, so it resolves against the base URL. Paths are
    * de-duplicated in sitemap order, filtered by depth, then cut to the limit.
+   * No further sitemap is fetched once the limit is reached.
    *
    * @param string $path
    *   Path or absolute URL of the sitemap.
@@ -37,7 +43,8 @@ trait SitemapTrait {
    *   Page paths, in sitemap order.
    *
    * @throws \RuntimeException
-   *   When a sitemap can't be fetched or read, or it lists no page to keep.
+   *   When a sitemap can't be fetched or read, it lists no page to keep, or it
+   *   leads to more than 1000 sitemaps.
    */
   public function sitemapGetPaths(string $path, ?int $max_depth = NULL, ?int $limit = NULL): array {
     $paths = [];
@@ -53,6 +60,10 @@ trait SitemapTrait {
         continue;
       }
 
+      if (count($visited) >= static::SITEMAP_FETCH_LIMIT) {
+        throw new \RuntimeException(sprintf('The sitemap "%s" leads to more than %d sitemaps.', $path, static::SITEMAP_FETCH_LIMIT));
+      }
+
       $visited[$sitemap] = TRUE;
       $parsed = $this->sitemapParse($this->sitemapFetch($sitemap), $sitemap);
 
@@ -61,10 +72,12 @@ trait SitemapTrait {
         continue;
       }
 
-      $paths = [...$paths, ...$parsed['locations']];
-    }
+      $paths = $this->sitemapFilterPaths([...$paths, ...$parsed['locations']], $max_depth, $limit);
 
-    $paths = $this->sitemapFilterPaths($paths, $max_depth, $limit);
+      if ($limit !== NULL && count($paths) >= $limit) {
+        break;
+      }
+    }
 
     if ($paths === []) {
       throw new \RuntimeException($max_depth === NULL ? sprintf('The sitemap "%s" lists no pages.', $path) : sprintf('The sitemap "%s" lists no pages with a path depth of at most %d.', $path, $max_depth));

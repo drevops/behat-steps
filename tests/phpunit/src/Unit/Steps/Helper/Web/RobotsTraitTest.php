@@ -110,6 +110,14 @@ class RobotsTraitTest extends UnitTestCase {
     ];
   }
 
+  public function testFindRuleHandlesManyAgentsSharingRules(): void {
+    $agents = array_map(static fn(int $index): string => 'User-agent: bot' . $index, range(1, 5000));
+    $rules = array_map(static fn(int $index): string => 'Disallow: /' . $index, range(1, 5000));
+    $content = implode("\n", [...$agents, 'User-agent: Googlebot', ...$rules]);
+
+    $this->assertSame(['is_allowed' => FALSE, 'pattern' => '/5000'], $this->testObject->robotsFindRule($content, 'Googlebot', '/5000'));
+  }
+
   public function testFindRuleHandlesManyWildcards(): void {
     $content = "User-agent: *\nDisallow: /" . str_repeat('*a', 100) . '*b$';
 

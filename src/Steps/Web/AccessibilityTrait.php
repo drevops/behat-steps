@@ -1598,6 +1598,7 @@ JS;
    * Each location keeps its path and query string and drops its scheme, host
    * and fragment, so it resolves against the base URL. Paths are
    * de-duplicated in sitemap order, filtered by depth, then cut to the limit.
+   * No further sitemap is fetched once the limit is reached.
    *
    * @param string $path
    *   Path or absolute URL of the sitemap.
@@ -1611,7 +1612,8 @@ JS;
    *   Page paths, in sitemap order.
    *
    * @throws \RuntimeException
-   *   When a sitemap can't be fetched or read, or it lists no page to keep.
+   *   When a sitemap can't be fetched or read, it lists no page to keep, or it
+   *   leads to more than 1000 sitemaps.
    */
   public function accessibilityGetSitemapPaths(string $path, ?int $max_depth = NULL, ?int $limit = NULL): array {
     return $this->sitemapGetPaths($path, $max_depth, $limit);
