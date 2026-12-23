@@ -56,21 +56,25 @@ GitHub Actions tests every pull request and publishes the documentation site. Pa
 - sinks: `file_put_contents()`, recursive removal of the `file_download.temp_dir` directory, a multipart REST request that sends a fixture file (`restSendMultipartFields` in `src/Steps/Web/RestTrait.php`)
 
 ### S3 Commands and the Drupal backends
-- paths: `src/Steps/Web/CommandTrait.php`, `src/Backend/**`, `src/Steps/Drupal/**`, `src/Steps/Helper/Drupal/EntityLifecycleTrait.php`, `src/Steps/Helper/Drupal/QueryTrait.php`
+- paths: `src/Steps/Web/CommandTrait.php`, `src/Backend/**`, `src/Steps/Drupal/**`, `src/Steps/Helper/Drupal/EntityLifecycleTrait.php`, `src/Steps/Helper/Drupal/QueryTrait.php`, `src/Steps/Helper/Web/SavedValueTrait.php`, `src/Extension/Call/**`, `src/Extension/Registry/SavedValueRegistry.php`
 - reached by: P1, P3
-- input: the command of a step, the arguments of a Drush command, the log entries the site stored, the recipients, subject, body, headers and attachment names of the email it sent, and the field values it stored with the labels, account names and file URIs of the entities they reference, which the field assertions only compare or name in a failure message, and the user, role, permission and entity names of an access check, which only reads
+- input: the command of a step, the arguments of a Drush command, the log entries the site stored, the recipients, subject, body, headers and attachment names of the email it sent, and the field values it stored with the labels, account names and file URIs of the entities they reference, which the field assertions only compare or name in a failure message, and the user, role, permission and entity names of an access check, which only reads, and saved values. A step argument, table cell or multi-line text with a `{{ name }}` token can hold a saved value, which P1 controls when it came from the site.
 - invariants:
   - I5 A Drush command runs from an argument list without a shell, so an argument can't add a command. Enforced: `src/Backend/Drupal/DrushBackend.php` `runProcess`.
   - I6 The variables of a log entry are unserialized with `allowed_classes` set to `FALSE`. Enforced: `src/Backend/Drupal/Core/Core.php`, the `unserialize()` call.
+  - I11 A saved value reaches the shell only through an environment variable, as 1 word that isn't an option. A token after a command substitution or shell arithmetic fails the step. Enforced: `src/Steps/Web/CommandTrait.php` `commandBindSavedValues`.
+  - I12 A saved value can't add a word or an option to a Drush command. Enforced: `src/Steps/Drupal/DrushTrait.php` `drushQuoteSavedValues`.
+  - I13 A saved value isn't scanned again for `{{ name }}` tokens. Enforced: `src/Extension/Registry/SavedValueRegistry.php` `split`.
+  - I14 Saved values are cleared before each scenario. Enforced: `src/Extension/Listener/BackendListener.php` `prepareScenarioBackends`.
 - sinks:
-  - `proc_open()` with a shell in `commandExecute`, which runs a command that P3 writes
+  - `proc_open()` with a shell in `commandExecute`, which runs a command that P3 writes. P1 can supply a saved value in it.
   - `Process::run()`
   - Drupal's entity, configuration and state APIs. `TestmodeTrait` switches the site's test mode, which on Testmode 3 also applies the config overrides that the site owner declares in `settings.php`. A `@behat-steps-entity-cleanup:` tag that P3 writes makes the teardown delete every entity of the named type with an ID above the highest one before the scenario, including one that another user or a parallel run created on the site (A3) in the meantime.
 
 ### S4 HTTP clients and authentication
 - paths: `src/Extension/Http/**`, `src/Extension/Auth/**`, `src/Steps/Web/BasicAuthTrait.php`, `src/Steps/Web/RestTrait.php`, `src/Steps/Web/PageHealthTrait.php`, `src/Steps/Web/AccessTrait.php`, `src/Steps/Helper/Web/PageFetchTrait.php`, `src/Steps/Helper/Web/SitemapTrait.php`
 - reached by: P1
-- input: redirects and links the site returns
+- input: redirects and links the site returns, and a saved value used as the URL of `I send a REST :method request to :url` or `I visit :path`
 - invariants:
   - I7 When the base URL names a host, a detached client sends the scenario's headers and credentials to that host only. Enforced: `src/Extension/Http/HttpClientFactory.php` `createDetached`.
   - I8 A detached client holds the session's cookies for the host they were read from. It holds none when that host is unknown. Enforced: `src/Extension/Http/HttpClientFactory.php` `cookieJar`.
