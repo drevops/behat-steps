@@ -75,3 +75,11 @@ mysite_core.test_status:
     code: '[2-5]\d\d'
   defaults:
     _controller: '\Drupal\mysite_core\Controller\TestContent::testStatus'
+
+mysite_core.crm_contact:
+  path: '/contact-us'
+  requirements:
+    _access: 'TRUE'
+  defaults:
+    _title: 'Contact us'
+    _form: '\Drupal\mysite_core\Form\CrmContactForm'

@@ -40,7 +40,7 @@
         "dantleech/gherkin-lint": "^0.2.4",
         "dealerdirect/phpcodesniffer-composer-installer": "^1.2.1",
         "dmore/behat-chrome-extension": "^1.5.0",
-        "drevops/behat-phpserver": "^3.0.0",
+        "drevops/behat-phpserver": "^3.1.0",
         "drevops/behat-screenshot": "^3.1.0",
         "drevops/phpcs-standard": "^1.1.0",
         "drupal/coder": "^9.0.1",
@@ -65,6 +65,7 @@
     },
     "suggest": {
         "dmore/behat-chrome-extension": "JavaScript driver for @javascript scenarios: drives headless Chrome directly over the Chrome DevTools Protocol (selenium-less). Interchangeable with lullabot/mink-selenium2-driver - install one.",
+        "drevops/behat-phpserver": "Mock API server for scenarios that cover an integration: replies to the site in place of the external service it calls, and asserts the requests it received.",
         "justinrainbow/json-schema": "Required by JsonTrait for JSON Schema validation steps ('the response should match the JSON schema ...').",
         "lullabot/mink-selenium2-driver": "JavaScript driver for @javascript scenarios: drives a Selenium/WebDriver server. Interchangeable with dmore/behat-chrome-extension - install one.",
         "softcreatr/jsonpath": "Required by JsonTrait for JSON path assertion steps ('the JSON path ... should ...') and by RestTrait for the steps that set a request header from a JSON path."

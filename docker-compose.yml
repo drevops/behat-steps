@@ -42,6 +42,7 @@ services:
     user: root
     expose:
       - "8888"
+      - "8889"
     environment:
       <<: *default-environment
     volumes_from: ### Local overrides to mount host SSH keys. Automatically removed in CI.

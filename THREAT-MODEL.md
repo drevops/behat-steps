@@ -89,5 +89,13 @@ GitHub Actions tests every pull request and publishes the documentation site. Pa
   - I10 No workflow runs on `pull_request_target`, so a pull request from a fork gets no repository secret. Enforced: `.github/workflows/test.yml` `on`.
 - sinks: repository secrets, the Netlify and GitHub Pages deployments, the draft release
 
+### S6 Test servers of the suite
+- paths: `behat.php`, `docker-compose.yml`
+- reached by: other containers on the networks of the `cli` container
+- input: HTTP requests to the static file server on port 8888 and the mock API server on port 8889, neither of which authenticates a client
+- invariants:
+  - I12 Docker Compose lists both ports under `expose` only, so neither is published on the host. Enforced: `docker-compose.yml` `cli`.
+- sinks: the recorded requests and queued responses of the running scenario, and the fixture files
+
 ## Global invariants
 - G1 A log entry from the site under test never becomes an object. Enforced: `src/Backend/Drupal/Core/Core.php`, the `unserialize()` call.

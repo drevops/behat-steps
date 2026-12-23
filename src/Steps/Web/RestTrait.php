@@ -38,6 +38,9 @@ use Symfony\Component\Mime\Part\Multipart\FormDataPart;
  * carry no browser cookies, and the browser keeps its page. The JSON and XML
  * steps read the same session.
  *
+ * To fake an external API that the site itself calls, see
+ * [Mocking external services](https://behat-steps.drevops.com/guides/mocking-services).
+ *
  * The JSON path header steps require the optional `softcreatr/jsonpath`
  * package: `composer require --dev softcreatr/jsonpath`.
  *

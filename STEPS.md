@@ -4448,6 +4448,9 @@ When I set the viewport to "375" by "667"
 >  carry no browser cookies, and the browser keeps its page. The JSON and XML
 >  steps read the same session.
 >  <br/><br/>
+>  To fake an external API that the site itself calls, see
+>  [Mocking external services](https://behat-steps.drevops.com/guides/mocking-services).
+>  <br/><br/>
 >  The JSON path header steps require the optional `softcreatr/jsonpath`
 >  package: `composer require --dev softcreatr/jsonpath`.
 >  <br/><br/>
@@ -5977,6 +5980,9 @@ When cron runs
 >  Configuration objects touched by the set steps are snapshotted on first
 >  write and restored after the scenario. An existing object is reset to its
 >  original data, and an object that did not exist is deleted.
+>  <br/><br/>
+>  To point the site at a mock API server for a scenario, see
+>  [Mocking external services](https://behat-steps.drevops.com/guides/mocking-services).
 >  <br/><br/>
 >  Skip the revert with `@behat-steps-skip:ConfigTrait`.
 >  <br/><br/>

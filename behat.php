@@ -12,6 +12,7 @@ use Behat\MinkExtension\Context\MinkContext;
 use Behat\MinkExtension\ServiceContainer\MinkExtension;
 use ConsumerProject\Backend\Alias\HeadlineAlias;
 use DMore\ChromeExtension\Behat\ServiceContainer\ChromeExtension;
+use DrevOps\BehatPhpServer\ApiServerContext;
 use DrevOps\BehatPhpServer\PhpServerContext;
 use DrevOps\BehatScreenshotExtension\Context\ScreenshotContext;
 use DrevOps\BehatScreenshotExtension\ServiceContainer\BehatScreenshotExtension;
@@ -30,6 +31,10 @@ $suite = (new Suite('default'))
     'host' => '0.0.0.0',
     'port' => 8888,
     'debug' => FALSE,
+  ])
+  ->addContext(ApiServerContext::class, [
+    'host' => '0.0.0.0',
+    'port' => 8889,
   ]);
 
 // A scenario tagged '@test-drupal:<major>' runs on that fixture only, so the

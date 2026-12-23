@@ -95,6 +95,35 @@ Feature: Check that ConfigTrait works
   Scenario: Verify the new config object was deleted by the previous revert
     Then the config "behat_steps_test.ephemeral" with the key "foo" should not have the value "bar"
 
+  @apiserver
+  Scenario: A config value points the site at a mock API server
+    Given the config "my_crm.settings" with the key "base_url" has the value "http://cli:8889"
+    And the API will respond with JSON and 201 code:
+      """
+      {"id": "123"}
+      """
+    When I visit "/contact-us"
+    And I fill in "Email" with "jane@example.com"
+    And I press "Send"
+    Then I should see "Your message has been sent."
+    And the API server should have received a "POST" request to "/contacts" with JSON:
+      """
+      {"email": "jane@example.com"}
+      """
+
+  @apiserver
+  Scenario: The site reports an error response from a mock API server
+    Given the config "my_crm.settings" with the key "base_url" has the value "http://cli:8889"
+    And the API will respond with:
+      """
+      {"code": 503, "reason": "Service Unavailable"}
+      """
+    When I visit "/contact-us"
+    And I fill in "Email" with "jane@example.com"
+    And I press "Send"
+    Then I should see "Your message could not be sent."
+    And the API server should have 1 received request
+
   # The steps below resolve the Config capability instead of bootstrapping
   # Drupal. The '@backend:drush' tag promotes the Drush backend, so the same
   # step text runs against a site this process never boots.
