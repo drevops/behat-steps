@@ -880,7 +880,14 @@ class Commands implements CommandsInterface {
         continue;
       }
 
-      $entries[$wid] = $this->normalizeLogEntry($wid, $row);
+      $entry = $this->normalizeLogEntry($wid, $row);
+
+      // Drush reads a 'severity-min' of 0 as no filter and prints every level.
+      if (is_int($entry['severity']) && $entry['severity'] > $severity) {
+        continue;
+      }
+
+      $entries[$wid] = $entry;
     }
 
     ksort($entries);

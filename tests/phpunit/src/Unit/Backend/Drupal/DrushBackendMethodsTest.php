@@ -1028,6 +1028,15 @@ class DrushBackendMethodsTest extends UnitTestCase {
     $this->assertSame([[], []], array_column($entries, 'variables'));
   }
 
+  public function testLogReadDropsEntriesBelowTheSeverity(): void {
+    $backend = $this->createBackend();
+    $backend->drushResponse = '{"3":{"wid":"3","type":"php","severity":"Emergency","message":"Down"},"2":{"wid":"2","type":"php","severity":"Error","message":"Oops"}}';
+
+    $entries = $backend->logRead(['php'], 1, 0);
+
+    $this->assertSame(['Down'], array_column($entries, 'message'));
+  }
+
   public function testLogReadRejectsReadThatOverflowsItsCount(): void {
     $backend = $this->createBackendReadingTwoLogEntries();
     $backend->drushResponse = '{"9":{"wid":"9","type":"php","severity":"Error","message":"Newest"},"8":{"wid":"8","type":"php","severity":"Error","message":"Older"}}';
