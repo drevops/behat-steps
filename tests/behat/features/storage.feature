@@ -132,7 +132,7 @@ Feature: Check that StorageTrait works
     When I run "behat --no-colors"
     Then it should fail with an error:
       """
-      The session storage item "draft" exists with the value "Hello", but it should not.
+      The session storage item "draft" exists, but it should not.
       """
 
   @test-trait:StorageTrait

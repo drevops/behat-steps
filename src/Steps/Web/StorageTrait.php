@@ -276,10 +276,8 @@ trait StorageTrait {
    *   The item name.
    */
   public function storageAssertNotExists(string $area, string $name): void {
-    $value = $this->storageFindValue($area, $name);
-
-    if ($value !== NULL) {
-      throw new ExpectationException(sprintf('The %s storage item "%s" exists with the value "%s", but it should not.', $area, $name, $value), $this->getSession()->getDriver());
+    if ($this->storageFindValue($area, $name) !== NULL) {
+      throw new ExpectationException(sprintf('The %s storage item "%s" exists, but it should not.', $area, $name), $this->getSession()->getDriver());
     }
   }
 
