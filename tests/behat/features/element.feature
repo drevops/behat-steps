@@ -237,6 +237,152 @@ Feature: Check that ElementTrait works
     When I press "Test confirm"
     Then I should see the button "You canceled!"
 
+  @javascript @phpserver @dialog
+  Scenario: Assert "Then I should see the dialog message :message" works for an alert with no dialog step before it
+    Given I visit "http://cli:8888/dialogs.html"
+    When I press "Preview"
+    Then I should see the dialog message "The preview is ready."
+    And I should not see the dialog message "You have unsaved changes"
+    And the "#result" element should contain "Previewed"
+
+  @javascript @phpserver @dialog
+  Scenario: Assert "Then I should see the dialog message :message" works for a confirmation
+    Given I accept all confirmation dialogs
+    When I visit "http://cli:8888/dialogs.html"
+    And I press "Archive"
+    Then I should see the dialog message "Archive this item? It moves to the archive."
+    And the "#result" element should contain "Archived"
+
+  @javascript @phpserver @dialog
+  Scenario: Assert a confirmation is declined and a prompt is dismissed when no step sets the answer
+    Given I visit "http://cli:8888/dialogs.html"
+    When I press "Archive"
+    Then the "#result" element should contain "Kept"
+    When I press "Rename"
+    Then the "#result" element should contain "Name unchanged"
+    And I should see the dialog message "Enter a new name"
+
+  @javascript @phpserver @dialog
+  Scenario: Assert the last confirmation answer applies
+    Given I accept all confirmation dialogs
+    And I visit "http://cli:8888/dialogs.html"
+    And I decline all confirmation dialogs
+    When I press "Archive"
+    Then the "#result" element should contain "Kept"
+
+  @javascript @phpserver @dialog
+  Scenario: Assert "Given I answer all prompt dialogs with :value" works
+    Given I answer all prompt dialogs with "Editor's report"
+    When I visit "http://cli:8888/dialogs.html"
+    And I press "Rename"
+    Then I should see the dialog message "Enter a new name"
+    And the "#result" element should contain "Renamed to Editor's report"
+
+  @javascript @phpserver @dialog
+  Scenario: Assert a dialog message is available after the dialog's action loads another page
+    Given I accept all confirmation dialogs
+    When I visit "http://cli:8888/dialogs.html"
+    And I follow "Delete"
+    Then the "#status" element should contain "The item was deleted."
+    And I should see the dialog message "Are you sure you want to delete this item?"
+    When I press "Archive"
+    Then the "#result" element should contain "Archived"
+    And I should see the dialog message "Are you sure you want to delete this item?"
+
+  # Setup scenario: it leaves a recorded message unread in the browser, as the
+  # following scenario verifies.
+  @javascript @phpserver @dialog
+  Scenario: Record a dialog message in the last step
+    Given I decline all confirmation dialogs
+    And I visit "http://cli:8888/dialogs.html"
+    When I press "Archive"
+
+  @javascript @phpserver @dialog
+  Scenario: Verify the messages of the previous scenario are cleared
+    When I visit "http://cli:8888/dialogs.html"
+    Then I should not see the dialog message "Archive this item? It moves to the archive."
+
+  @test-trait:ElementTrait
+  Scenario: Assert "Then I should see the dialog message :message" fails and lists the recorded messages
+    Given some behat configuration
+    And scenario steps tagged with "@javascript @phpserver":
+      """
+      Given I visit "http://cli:8888/dialogs.html"
+      When I click on the element "#preview"
+      And I click on the element "#archive"
+      Then I should see the dialog message "You have unsaved changes"
+      """
+    When I run "behat --no-colors"
+    Then it should fail with an error:
+      """
+      The dialog message "You have unsaved changes" did not appear. The recorded dialog messages are: "The preview is ready.", "Archive this item? It moves to the archive.".
+      """
+
+  @test-trait:ElementTrait
+  Scenario: Assert "Then I should see the dialog message :message" fails when no dialog opened
+    Given some behat configuration
+    And scenario steps tagged with "@javascript @phpserver":
+      """
+      Given I visit "http://cli:8888/dialogs.html"
+      Then I should see the dialog message "The preview is ready."
+      """
+    When I run "behat --no-colors"
+    Then it should fail with an error:
+      """
+      The dialog message "The preview is ready." did not appear. No dialog messages were recorded.
+      """
+
+  @test-trait:ElementTrait
+  Scenario: Assert "Then I should not see the dialog message :message" fails when the dialog opened
+    Given some behat configuration
+    And scenario steps tagged with "@javascript @phpserver":
+      """
+      Given I visit "http://cli:8888/dialogs.html"
+      When I click on the element "#preview"
+      Then I should not see the dialog message "The preview is ready."
+      """
+    When I run "behat --no-colors"
+    Then it should fail with an error:
+      """
+      The dialog message "The preview is ready." appeared, but it should not. The recorded dialog messages are: "The preview is ready.".
+      """
+
+  @test-trait:ElementTrait
+  Scenario: Assert "Then I should not see the dialog message :message" fails when the recording is skipped
+    Given some behat configuration
+    And scenario steps tagged with "@javascript @phpserver @behat-steps-skip:DialogTrait":
+      """
+      Given I visit "http://cli:8888/dialogs.html"
+      Then I should not see the dialog message "The preview is ready."
+      """
+    When I run "behat --no-colors"
+    Then it should fail with an exception:
+      """
+      The dialog messages are not recorded.
+      """
+
+  @test-trait:ElementTrait
+  Scenario Outline: Assert a dialog step fails on a browser driver that cannot run JavaScript
+    Given some behat configuration
+    And scenario steps tagged with "@phpserver":
+      """
+      Given I visit "http://cli:8888/dialogs.html"
+      Then <step>
+      """
+    When I run "behat --no-colors"
+    Then it should fail with a "Behat\Mink\Exception\UnsupportedDriverActionException" exception:
+      """
+      is not supported by
+      """
+
+    Examples:
+      | step                                                       |
+      | I accept all confirmation dialogs                          |
+      | I decline all confirmation dialogs                         |
+      | I answer all prompt dialogs with "Report"                  |
+      | I should see the dialog message "The preview is ready."     |
+      | I should not see the dialog message "The preview is ready." |
+
   @javascript @phpserver
   Scenario: Assert scroll to an element with selector uses center alignment by default
     Given I visit "http://cli:8888/elements_relative.html"

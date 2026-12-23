@@ -11,6 +11,7 @@ use Behat\Step\Given;
 use Behat\Step\Then;
 use Behat\Step\When;
 use DrevOps\BehatSteps\Extension\Config\Option;
+use DrevOps\BehatSteps\Steps\Helper\Web\DialogTrait;
 use DrevOps\BehatSteps\Steps\Helper\Web\HeadingTrait;
 use DrevOps\BehatSteps\Steps\Helper\Web\PageTrait;
 use DrevOps\BehatSteps\Steps\Helper\Web\StringTrait;
@@ -20,10 +21,19 @@ use DrevOps\BehatSteps\Steps\Helper\Web\StringTrait;
  *
  * - Assert element visibility, attribute values, and viewport positioning.
  * - Execute JavaScript-based interactions with element state verification.
- * - Handle confirmation dialogs and scrolling operations.
+ * - Answer browser dialogs, assert their messages and scroll the page.
  * - A top offset of N pixels scrolls the top of the element to N pixels
  *   below the top of the viewport. A negative offset scrolls it above the
  *   viewport.
+ *
+ * A scenario with a step about browser dialogs replaces the alerts,
+ * confirmations and prompts of every page it opens, from its start to its end.
+ * Without a step that sets the answer, a confirmation is declined and a prompt
+ * is dismissed. A message stays available after the dialog's action loads
+ * another page of the same site. A dialog that opens while a page is still
+ * loading isn't replaced or recorded.
+ *
+ * Keep the browser's own dialogs with tag: `@behat-steps-skip:DialogTrait`.
  *
  * @title Elements
  *
@@ -31,6 +41,7 @@ use DrevOps\BehatSteps\Steps\Helper\Web\StringTrait;
  */
 trait ElementTrait {
 
+  use DialogTrait;
   use HeadingTrait;
   use PageTrait;
   use StringTrait;
@@ -41,7 +52,7 @@ trait ElementTrait {
   protected const int ELEMENT_TOP_EDGE_TOLERANCE = 2;
 
   /**
-   * Accept confirmation dialogs appearing on the page.
+   * Accept every confirmation dialog for the rest of the scenario.
    *
    * @code
    * Given I accept all confirmation dialogs
@@ -52,11 +63,11 @@ trait ElementTrait {
    */
   #[Given('I accept all confirmation dialogs')]
   public function elementAcceptConfirmation(): void {
-    $this->getSession()->getDriver()->executeScript('window.confirm = function(){return true;};');
+    $this->dialogAnswerConfirmations(TRUE);
   }
 
   /**
-   * Do not accept confirmation dialogs appearing on the page.
+   * Decline every confirmation dialog for the rest of the scenario.
    *
    * @code
    * Given I decline all confirmation dialogs
@@ -67,7 +78,22 @@ trait ElementTrait {
    */
   #[Given('I decline all confirmation dialogs')]
   public function elementDeclineConfirmation(): void {
-    $this->getSession()->getDriver()->executeScript('window.confirm = function(){return false;};');
+    $this->dialogAnswerConfirmations(FALSE);
+  }
+
+  /**
+   * Answer every prompt dialog with a value for the rest of the scenario.
+   *
+   * @code
+   * Given I answer all prompt dialogs with "Quarterly report"
+   * @endcode
+   *
+   * @actor:person
+   * @javascript
+   */
+  #[Given('I answer all prompt dialogs with :value')]
+  public function elementAnswerPrompt(string $value): void {
+    $this->dialogAnswerPrompts($value);
   }
 
   /**
@@ -306,6 +332,39 @@ trait ElementTrait {
     if ($this->getSession()->getPage()->findButton($button) instanceof NodeElement) {
       throw new ExpectationException(sprintf('The button "%s" was found on the page "%s".', $button, $this->getSession()->getCurrentUrl()), $this->getSession()->getDriver());
     }
+  }
+
+  /**
+   * Assert that a browser dialog with the message opened in this scenario.
+   *
+   * The message is the whole text of the alert, confirmation or prompt. Any
+   * run of whitespace counts as 1 space.
+   *
+   * @code
+   * Then I should see the dialog message "Are you sure you want to delete this item?"
+   * @endcode
+   *
+   * @actor:person
+   * @javascript
+   */
+  #[Then('I should see the dialog message :message')]
+  public function elementAssertDialogMessageExists(string $message): void {
+    $this->dialogAssertMessageExists($message);
+  }
+
+  /**
+   * Assert that no browser dialog with the message opened in this scenario.
+   *
+   * @code
+   * Then I should not see the dialog message "You have unsaved changes"
+   * @endcode
+   *
+   * @actor:person
+   * @javascript
+   */
+  #[Then('I should not see the dialog message :message')]
+  public function elementAssertDialogMessageNotExists(string $message): void {
+    $this->dialogAssertMessageNotExists($message);
   }
 
   /**

@@ -1066,10 +1066,19 @@ When I drop the following files on the dropzone ".dropzone":
 >  Interact with HTML elements using CSS selectors and DOM attributes.
 >  - Assert element visibility, attribute values, and viewport positioning.
 >  - Execute JavaScript-based interactions with element state verification.
->  - Handle confirmation dialogs and scrolling operations.
+>  - Answer browser dialogs, assert their messages and scroll the page.
 >  - A top offset of N pixels scrolls the top of the element to N pixels
 >  below the top of the viewport. A negative offset scrolls it above the
 >  viewport.
+>  <br/><br/>
+>  A scenario with a step about browser dialogs replaces the alerts,
+>  confirmations and prompts of every page it opens, from its start to its end.
+>  Without a step that sets the answer, a confirmation is declined and a prompt
+>  is dismissed. A message stays available after the dialog's action loads
+>  another page of the same site. A dialog that opens while a page is still
+>  loading isn't replaced or recorded.
+>  <br/><br/>
+>  Keep the browser's own dialogs with tag: `@behat-steps-skip:DialogTrait`.
 
 
 ### ElementTrait options
@@ -1082,7 +1091,7 @@ When I drop the following files on the dropzone ".dropzone":
   <summary><code>@Given I accept all confirmation dialogs</code></summary>
 
 <br/>
-Accept confirmation dialogs appearing on the page
+Accept every confirmation dialog for the rest of the scenario
 <br/><br/>
 
 ```gherkin
@@ -1095,11 +1104,24 @@ Given I accept all confirmation dialogs
   <summary><code>@Given I decline all confirmation dialogs</code></summary>
 
 <br/>
-Do not accept confirmation dialogs appearing on the page
+Decline every confirmation dialog for the rest of the scenario
 <br/><br/>
 
 ```gherkin
 Given I decline all confirmation dialogs
+```
+
+</details>
+
+<details>
+  <summary><code>@Given I answer all prompt dialogs with :value</code></summary>
+
+<br/>
+Answer every prompt dialog with a value for the rest of the scenario
+<br/><br/>
+
+```gherkin
+Given I answer all prompt dialogs with "Quarterly report"
 ```
 
 </details>
@@ -1284,6 +1306,32 @@ Assert that a button does not exist
 
 ```gherkin
 Then I should not see the button "Delete"
+```
+
+</details>
+
+<details>
+  <summary><code>@Then I should see the dialog message :message</code></summary>
+
+<br/>
+Assert that a browser dialog with the message opened in this scenario
+<br/><br/>
+
+```gherkin
+Then I should see the dialog message "Are you sure you want to delete this item?"
+```
+
+</details>
+
+<details>
+  <summary><code>@Then I should not see the dialog message :message</code></summary>
+
+<br/>
+Assert that no browser dialog with the message opened in this scenario
+<br/><br/>
+
+```gherkin
+Then I should not see the dialog message "You have unsaved changes"
 ```
 
 </details>

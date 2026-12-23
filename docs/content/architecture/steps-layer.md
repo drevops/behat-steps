@@ -17,7 +17,7 @@ The layer has 5 directories:
 
 - `src/Steps/Web` holds 32 step traits for any website.
 - `src/Steps/Drupal` holds 29 step traits for a Drupal site.
-- `src/Steps/Helper/Web` holds 14 helper traits. They cover fixture directories, heading lookup, JavaScript error collection, JSON path lookup, last-step tracking, page path and visible element reads, page status and redirect reads, the request header bag, REST response reads, `robots.txt` rules, sitemap reads, string shaping, table transposition and token replacement.
+- `src/Steps/Helper/Web` holds 15 helper traits. They cover browser dialogs, fixture directories, heading lookup, JavaScript error collection, JSON path lookup, last-step tracking, page path and visible element reads, page status and redirect reads, the request header bag, REST response reads, `robots.txt` rules, sitemap reads, string shaping, table transposition and token replacement.
 - `src/Steps/Helper/Drupal` holds 5 helper traits: the entity lifecycle, authentication, static caches, fixture files and entity lookups.
 - `src/Steps/Exception` holds `AssertionException`, which a trait that never uses the browser throws when an assertion fails.
 
