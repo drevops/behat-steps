@@ -87,6 +87,12 @@ class PageHealthTraitTest extends UnitTestCase {
       'an external URL' => ['https://EXAMPLE.com:443', 'https://example.com/'],
       'a location without a scheme' => ['//example.com/new', 'http://example.com/new'],
       'a relative location' => ['new', '/old/new'],
+      'a parent directory' => ['../new', '/new'],
+      'a parent directory above the root' => ['../../../new?a=../b', '/new?a=../b'],
+      'a parent directory alone' => ['..', '/'],
+      'the current directory' => ['./new/.', '/old/new/'],
+      'dot segments in a path' => ['/a/./b/../c', '/a/c'],
+      'a fragment alone' => ['#top', '/old/page?x=1#top'],
       'a query string alone' => ['?x=2', '/old/page?x=2'],
       'credentials' => ['http://user:pass@nginx:8080/new', '/new'],
     ];
@@ -129,7 +135,7 @@ class PageHealthTraitTest extends UnitTestCase {
     return [
       'a blocked path' => [['http://nginx/robots.txt' => [$rules, 200]], 'http://nginx', '/admin/x', FALSE, 'the rule "Disallow: /admin" in the file "http://nginx/robots.txt" matches it'],
       'an allowed path' => [['http://nginx/robots.txt' => [$rules, 200]], 'http://nginx', '/admin/help', TRUE, 'the rule "Allow: /admin/help" in the file "http://nginx/robots.txt" matches it'],
-      'a path without a rule' => [['http://nginx/robots.txt' => [$rules, 200]], 'http://nginx', '/#/admin', TRUE, 'no rule in the file "http://nginx/robots.txt" matches it'],
+      'a path without a rule' => [['http://nginx/robots.txt' => [$rules, 200]], 'http://nginx', '/#/admin', TRUE, 'no rule in the file "http://nginx/robots.txt" applies to it'],
       'no file' => [[], 'http://nginx', '/admin', TRUE, 'the file "http://nginx/robots.txt" returned HTTP status 404'],
       'a base URL with a path and credentials' => [['http://nginx/robots.txt' => ["User-agent: *\nDisallow: /site/admin", 200]], 'http://user:pass@nginx/site', '/admin', FALSE, 'the rule "Disallow: /site/admin" in the file "http://nginx/robots.txt" matches it'],
       'another host' => [['https://example.com/robots.txt' => [$rules, 200]], 'http://nginx', 'https://example.com/admin', FALSE, 'the rule "Disallow: /admin" in the file "https://example.com/robots.txt" matches it'],
@@ -182,7 +188,7 @@ class PageHealthTraitTest extends UnitTestCase {
     return [
       'a blocked path is blocked' => ['pageHealthAssertPathBlocked', '/admin', NULL],
       'an open path is allowed' => ['pageHealthAssertPathAllowed', '/about', NULL],
-      'an open path is not blocked' => ['pageHealthAssertPathBlocked', '/about', 'The path "/about" is allowed for the crawler "Googlebot" because no rule in the file "http://nginx:8080/robots.txt" matches it, but it should be blocked.'],
+      'an open path is not blocked' => ['pageHealthAssertPathBlocked', '/about', 'The path "/about" is allowed for the crawler "Googlebot" because no rule in the file "http://nginx:8080/robots.txt" applies to it, but it should be blocked.'],
       'a blocked path is not allowed' => ['pageHealthAssertPathAllowed', '/admin', 'The path "/admin" is blocked for the crawler "Googlebot" because the rule "Disallow: /admin" in the file "http://nginx:8080/robots.txt" matches it, but it should be allowed.'],
     ];
   }

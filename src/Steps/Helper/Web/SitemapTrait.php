@@ -27,7 +27,8 @@ trait SitemapTrait {
    * page.
    *
    * Each location keeps its path and query string and drops its scheme, host
-   * and fragment, so it resolves against the base URL. Paths are
+   * and fragment, so it resolves against the base URL. The path of the base
+   * URL is dropped from a location that starts with it. Paths are
    * de-duplicated in sitemap order, filtered by depth, then cut to the limit.
    * No further sitemap is fetched once the limit is reached.
    *
@@ -180,6 +181,9 @@ trait SitemapTrait {
   /**
    * Extract the path and query string from a sitemap location.
    *
+   * The path is relative to the base URL, so a location under the path of the
+   * base URL loses that prefix.
+   *
    * @param string $location
    *   The text of a `loc` element.
    *
@@ -195,6 +199,11 @@ trait SitemapTrait {
     }
 
     $path = '/' . ltrim($parts['path'] ?? '', '/');
+    $prefix = rtrim((string) parse_url((string) $this->getMinkParameter('base_url'), PHP_URL_PATH), '/');
+
+    if ($prefix !== '' && str_starts_with($path . '/', $prefix . '/')) {
+      $path = '/' . ltrim(substr($path, strlen($prefix)), '/');
+    }
 
     return isset($parts['query']) ? $path . '?' . $parts['query'] : $path;
   }

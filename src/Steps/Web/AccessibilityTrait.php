@@ -1596,7 +1596,8 @@ JS;
    * page.
    *
    * Each location keeps its path and query string and drops its scheme, host
-   * and fragment, so it resolves against the base URL. Paths are
+   * and fragment, so it resolves against the base URL. The path of the base
+   * URL is dropped from a location that starts with it. Paths are
    * de-duplicated in sitemap order, filtered by depth, then cut to the limit.
    * No further sitemap is fetched once the limit is reached.
    *

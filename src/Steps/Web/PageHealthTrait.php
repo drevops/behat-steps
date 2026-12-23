@@ -309,7 +309,7 @@ trait PageHealthTrait {
     $rule = $this->robotsFindRule($response->getContent(), $name, explode('#', substr($url, strlen($origin)))[0]);
 
     if ($rule === NULL) {
-      return ['is_allowed' => TRUE, 'reason' => sprintf('no rule in the file "%s" matches it', $robots_url)];
+      return ['is_allowed' => TRUE, 'reason' => sprintf('no rule in the file "%s" applies to it', $robots_url)];
     }
 
     $reason = sprintf('the rule "%s: %s" in the file "%s" matches it', $rule['is_allowed'] ? 'Allow' : 'Disallow', $rule['pattern'], $robots_url);
@@ -476,17 +476,52 @@ trait PageHealthTrait {
       return $this->pageHealthNormalizeUrl(parse_url($url, PHP_URL_SCHEME) . ':' . $location);
     }
 
-    if (str_starts_with($location, '/')) {
-      return $origin . $location;
+    if (str_starts_with($location, '#')) {
+      return explode('#', $url)[0] . $location;
     }
 
     $base_path = (string) parse_url($url, PHP_URL_PATH);
+    $path_length = strcspn($location, '?#');
+    $location_path = substr($location, 0, $path_length);
 
-    if (!str_starts_with($location, '?')) {
-      $base_path = substr($base_path, 0, (int) strrpos($base_path, '/') + 1);
+    if ($location_path === '') {
+      $location_path = $base_path;
+    }
+    elseif (!str_starts_with($location_path, '/')) {
+      $location_path = substr($base_path, 0, (int) strrpos($base_path, '/') + 1) . $location_path;
     }
 
-    return $origin . $base_path . $location;
+    return $origin . $this->pageHealthNormalizePath($location_path) . substr($location, $path_length);
+  }
+
+  /**
+   * Resolve the `.` and `..` segments of an absolute path.
+   *
+   * @param string $path
+   *   The path, starting with a slash.
+   *
+   * @return string
+   *   The path without dot segments.
+   */
+  protected function pageHealthNormalizePath(string $path): string {
+    $segments = [];
+    $parts = explode('/', substr($path, 1));
+
+    foreach ($parts as $part) {
+      if ($part === '..') {
+        array_pop($segments);
+      }
+      elseif ($part !== '.') {
+        $segments[] = $part;
+      }
+    }
+
+    // A path ending in a dot segment names a directory.
+    if ($segments !== [] && in_array(end($parts), ['.', '..'], TRUE)) {
+      $segments[] = '';
+    }
+
+    return '/' . implode('/', $segments);
   }
 
   /**

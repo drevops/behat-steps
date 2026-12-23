@@ -112,6 +112,16 @@ class SitemapTraitTest extends UnitTestCase {
     ];
   }
 
+  public function testGetPathsUnderBaseUrlPath(): void {
+    $this->testObject->setMinkParameter('base_url', 'http://nginx:8080/sub/');
+    $this->testObject->sitemaps = [
+      'http://nginx:8080/sub/sitemap.xml' => static::createIndex(['https://www.example.com/sub/child.xml']),
+      'http://nginx:8080/sub/child.xml' => static::createUrlset(['https://www.example.com/sub', 'https://www.example.com/sub/page?a=1', 'https://www.example.com/sub/sub/page', 'https://www.example.com/subway', 'https://www.example.com/other']),
+    ];
+
+    $this->assertSame(['/', '/page?a=1', '/sub/page', '/subway', '/other'], $this->testObject->sitemapGetPaths('/sitemap.xml'));
+  }
+
   #[DataProvider('dataProviderGetPathsFails')]
   public function testGetPathsFails(array $sitemaps, ?int $max_depth, string $expected_message): void {
     $this->testObject->sitemaps = $sitemaps;

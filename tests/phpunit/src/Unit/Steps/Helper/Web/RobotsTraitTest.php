@@ -106,6 +106,13 @@ class RobotsTraitTest extends UnitTestCase {
       'a query string' => [['Disallow: /search?'], '/search?q=a', FALSE],
       'a character outside ASCII' => [['Disallow: /café'], '/caf%c3%a9', FALSE],
       'an encoded unreserved character' => [['Disallow: /%61dmin'], '/admin', FALSE],
+      'an encoded dollar sign matching a plain one' => [['Disallow: /path/foo-%24'], '/path/foo-$', FALSE],
+      'an encoded asterisk matching a plain one' => [['Disallow: /a%2Ab'], '/a*b', FALSE],
+      'an encoded asterisk not a wildcard' => [['Disallow: /a%2Ab'], '/axb', NULL],
+      'a dollar sign before the end' => [['Disallow: /a$b'], '/a$b', FALSE],
+      'the file itself' => [['Disallow: /'], '/robots.txt', NULL],
+      'the file itself with a query string' => [['Disallow: /'], '/robots.txt?a=1', NULL],
+      'a path starting with the name of the file' => [['Disallow: /'], '/robots.txt.bak', FALSE],
       'an encoded reserved character kept' => [['Disallow: /a%2Fb'], '/a/b', NULL],
     ];
   }

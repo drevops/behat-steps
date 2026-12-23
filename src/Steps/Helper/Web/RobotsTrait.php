@@ -16,7 +16,8 @@ trait RobotsTrait {
    *
    * The groups naming the crawler apply, case-insensitively, and the `*`
    * groups when none does. The longest matching rule wins, and an `Allow` rule
-   * wins over a `Disallow` rule of the same length.
+   * wins over a `Disallow` rule of the same length. No rule applies to
+   * `/robots.txt`, which every crawler may fetch.
    *
    * @param string $content
    *   The content of the "robots.txt" file.
@@ -27,10 +28,16 @@ trait RobotsTrait {
    *
    * @return array{is_allowed: bool, pattern: string}|null
    *   Whether the rule allows the path and the path pattern it carries, or
-   *   NULL when no rule matches, so the crawler may fetch the path.
+   *   NULL when no rule applies, so the crawler may fetch the path.
    */
   public function robotsFindRule(string $content, string $name, string $path): ?array {
-    $path = $this->robotsNormalizePath($path);
+    if (explode('?', $path)[0] === '/robots.txt') {
+      return NULL;
+    }
+
+    // `*` and `$` are special in a pattern only, where the encoded form stands
+    // for the character itself.
+    $path = strtr($this->robotsNormalizePath($path), ['*' => '%2A', '$' => '%24']);
     $match = NULL;
     $match_length = 0;
 
@@ -38,7 +45,8 @@ trait RobotsTrait {
       $pattern = $this->robotsNormalizePath($rule['pattern']);
       $length = strlen($pattern);
 
-      if (!$this->robotsIsMatch($pattern, $path)) {
+      // A `$` before the end of a pattern is an ordinary character.
+      if (!$this->robotsIsMatch((string) preg_replace('/\$(?!\z)/', '%24', $pattern), $path)) {
         continue;
       }
 

@@ -122,7 +122,7 @@ Feature: Check that PageHealthTrait works
       """
     Examples:
       | step                                                             | message                                                                                                                                                                         |
-      | the path "/about" should be blocked for the crawler "Googlebot"  | The path "/about" is allowed for the crawler "Googlebot" because no rule in the file "http://nginx:8080/robots.txt" matches it, but it should be blocked.                       |
+      | the path "/about" should be blocked for the crawler "Googlebot"  | The path "/about" is allowed for the crawler "Googlebot" because no rule in the file "http://nginx:8080/robots.txt" applies to it, but it should be blocked.                    |
       | the path "/admin/" should be allowed for the crawler "Googlebot" | The path "/admin/" is blocked for the crawler "Googlebot" because the rule "Disallow: /admin/" in the file "http://nginx:8080/robots.txt" matches it, but it should be allowed. |
 
   @javascript @phpserver
