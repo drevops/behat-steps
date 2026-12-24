@@ -26,8 +26,8 @@ concurrency:
 permissions: {}
 
 jobs:
-  release-docs:
-    name: Release docs
+  build:
+    name: Build docs
     if: github.repository == 'drevops/behat-steps'
 
     runs-on: ubuntu-latest
@@ -35,12 +35,7 @@ jobs:
 
     permissions:
       contents: read # Read the documentation source.
-      pages: write # Deploy the built site with 'actions/deploy-pages'.
-      id-token: write # Authenticate 'actions/deploy-pages' to GitHub Pages.
-
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      pages: read # Read the site URL with 'actions/configure-pages'.
 
     steps:
       # The pages link repository files at the version they show, so a manual
@@ -88,6 +83,24 @@ jobs:
         with:
           path: docs/build
 
+  # Holds the deployment permissions, so it runs actions only: no checkout,
+  # no package code and no scripts from the repository.
+  deploy:
+    name: Deploy docs
+    needs: build
+
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    permissions:
+      pages: write # Deploy the built site with 'actions/deploy-pages'.
+      id-token: write # Authenticate 'actions/deploy-pages' to GitHub Pages.
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
       - name: Deploy documentation site
         id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5

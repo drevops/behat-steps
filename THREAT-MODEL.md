@@ -97,6 +97,7 @@ GitHub Actions tests every pull request and publishes the documentation site. Pa
   - I9 Every workflow sets `permissions: {}` at the top, and each job lists the permissions it needs. Enforced: `.github/workflows/test.yml` `permissions`.
   - I10 No workflow runs on `pull_request_target`, so a pull request from a fork gets no repository secret. Enforced: `.github/workflows/test.yml` `on`.
   - I26 Composer plugins run without the package token, and the Ahoy binary is checked against a pinned checksum. Enforced: `.github/workflows/test.yml` `lint`, `test`.
+  - I27 A job that runs npm package code holds no write permission and no secret, and a job that deploys the documentation site runs actions only. Enforced: `.github/workflows/test.yml` `docs`, `docs-deploy`, `.github/workflows/release-docs.yml` `build`, `deploy`.
 - sinks: repository secrets, the Netlify and GitHub Pages deployments, the draft release
 
 ### S6 Test servers of the suite
