@@ -38,7 +38,7 @@
         <mxCell id="pt-document" value="&lt;b&gt;Mink's DocumentElement&lt;/b&gt;&lt;br&gt;the page a step reads text from" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;strokeWidth=1.5;fontFamily=Helvetica;fontSize=13;fontColor=#263238;spacing=8;fillColor=#FFFFFF;strokeColor=#546E7A;dashed=1;" vertex="1" parent="grp-points">
           <mxGeometry x="30" y="680" width="340" height="70" as="geometry" />
         </mxCell>
-        <mxCell id="pt-calls" value="&lt;b&gt;Call filters&lt;/b&gt;&lt;br&gt;change a step's arguments before it runs" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;strokeWidth=1.5;fontFamily=Helvetica;fontSize=13;fontColor=#263238;spacing=8;fillColor=#FFFFFF;strokeColor=#546E7A;dashed=1;" vertex="1" parent="grp-points">
+        <mxCell id="pt-calls" value="&lt;b&gt;Call filters&lt;/b&gt;&lt;br&gt;change a step's arguments or its result" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;strokeWidth=1.5;fontFamily=Helvetica;fontSize=13;fontColor=#263238;spacing=8;fillColor=#FFFFFF;strokeColor=#546E7A;dashed=1;" vertex="1" parent="grp-points">
           <mxGeometry x="30" y="770" width="340" height="70" as="geometry" />
         </mxCell>
         <mxCell id="grp-ext" value="BehatStepsExtension registers" style="swimlane;startSize=30;rounded=1;arcSize=6;html=1;whiteSpace=wrap;collapsible=0;fontFamily=Helvetica;fontSize=15;fontStyle=1;fontColor=#263238;align=left;spacingLeft=10;fillColor=#F3E5F5;swimlaneFillColor=#F3E5F5;strokeColor=#6A1B9A;strokeWidth=1.5;" vertex="1" parent="1">
@@ -68,7 +68,7 @@
         <mxCell id="ext-document" value="&lt;b&gt;DocumentElement&lt;/b&gt;&lt;br&gt;aliased over Mink's, so page text reads as a browser renders it" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;strokeWidth=1.5;fontFamily=Helvetica;fontSize=13;fontColor=#263238;spacing=8;fillColor=#FFFFFF;strokeColor=#6A1B9A;" vertex="1" parent="grp-ext">
           <mxGeometry x="30" y="680" width="340" height="70" as="geometry" />
         </mxCell>
-        <mxCell id="ext-calls" value="&lt;b&gt;SavedValueFilter&lt;/b&gt;&lt;br&gt;replaces {{ name }} tokens with saved values" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;strokeWidth=1.5;fontFamily=Helvetica;fontSize=13;fontColor=#263238;spacing=8;fillColor=#FFFFFF;strokeColor=#6A1B9A;" vertex="1" parent="grp-ext">
+        <mxCell id="ext-calls" value="&lt;b&gt;SavedValueFilter, FailureMessageFilter&lt;/b&gt;&lt;br&gt;fill in saved values, clean failure messages" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;strokeWidth=1.5;fontFamily=Helvetica;fontSize=13;fontColor=#263238;spacing=8;fillColor=#FFFFFF;strokeColor=#6A1B9A;" vertex="1" parent="grp-ext">
           <mxGeometry x="30" y="770" width="340" height="70" as="geometry" />
         </mxCell>
         <mxCell id="grp-services" value="Services in Behat's container" style="swimlane;startSize=30;rounded=1;arcSize=6;html=1;whiteSpace=wrap;collapsible=0;fontFamily=Helvetica;fontSize=15;fontStyle=1;fontColor=#263238;align=left;spacingLeft=10;fillColor=#F3E5F5;swimlaneFillColor=#F3E5F5;strokeColor=#6A1B9A;strokeWidth=1.5;" vertex="1" parent="1">

@@ -19,6 +19,7 @@ Each entry names a place where Behat or Mink lets an extension in, then the piec
 - Context initializers: `BackendAwareInitializer` hands each context Behat builds on `WebRawContext` the services that [What your context receives](#what-your-context-receives) lists.
 - Event dispatcher: `SkipTagListener` and then `BackendListener` run as each scenario starts. The first rejects a `@behat-steps-skip:` tag that names no composed trait, and the second sets the backend order, publishes the scenario's tags and clears the saved values. After the last scenario, `ExperimentalListener` lists the experimental code paths the run took.
 - Call filters: `SavedValueFilter` replaces each `{{ name }}` token in a step's arguments with the value an earlier step saved. It runs after Behat has applied every `#[Transform]`. A step marked `#[KeepSavedValueTokens]` receives its tokens as written and escapes each value itself.
+- Result filters: `FailureMessageFilter` cleans the message of each failure raised through Behat Steps before Behat prints it. It replaces control characters, removes the credentials of a URL and hides the hash of a one-time login link.
 - Attribute readers: `HookAttributeReader` turns `#[BeforeNodeCreate]` and the other creation hook attributes into hooks.
 - Class generator: `ClassGenerator` writes the starter context of `behat --init`, which extends `WebRawContext`.
 - Mink's browser driver factories: `BrowserKitFactory` builds `browserkit_http` sessions exactly as Mink does, and records their `http_client_parameters` for the HTTP clients.

@@ -51,6 +51,7 @@ These classes are where the library plugs into Behat, Mink and Symfony:
 | `Extension\ServiceContainer\Driver\BrowserKitFactory` | `Behat\MinkExtension\ServiceContainer\Driver\BrowserKitFactory`, which it replaces for `browserkit_http` sessions |
 | `Extension\Context\Initializer\BackendAwareInitializer` | `Behat\Behat\Context\Initializer\ContextInitializer` |
 | `Extension\Call\SavedValueFilter` | `Behat\Testwork\Call\Filter\CallFilter` |
+| `Extension\Call\FailureMessageFilter` | `Behat\Testwork\Call\Filter\ResultFilter` |
 | `Extension\Context\Attribute\HookAttributeReader` | `Behat\Behat\Context\Attribute\AttributeReader` |
 | `Extension\Listener\BackendListener`, `SkipTagListener`, `ExperimentalListener` | `Symfony\Component\EventDispatcher\EventSubscriberInterface` |
 | `Extension\Selector\RegionSelector` | `Behat\Mink\Selector\SelectorInterface` |

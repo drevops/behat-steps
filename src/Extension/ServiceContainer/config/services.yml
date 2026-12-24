@@ -6,6 +6,7 @@ parameters:
   behat_steps.scenario_tag_registry.class: DrevOps\BehatSteps\Extension\Registry\ScenarioTagRegistry
   behat_steps.saved_value_registry.class: DrevOps\BehatSteps\Extension\Registry\SavedValueRegistry
   behat_steps.saved_value_filter.class: DrevOps\BehatSteps\Extension\Call\SavedValueFilter
+  behat_steps.failure_message_filter.class: DrevOps\BehatSteps\Extension\Call\FailureMessageFilter
   behat_steps.config.schema_reader.class: DrevOps\BehatSteps\Extension\Config\ConfigSchemaReader
   behat_steps.config.tag_override_resolver.class: DrevOps\BehatSteps\Extension\Config\TagOverrideResolver
   behat_steps.config.resolver_factory.class: DrevOps\BehatSteps\Extension\Config\TraitOptionResolverFactory
@@ -59,6 +60,10 @@ services:
     tags:
       # Behat's own argument filter runs at 200, and a lower priority runs later.
       - { name: call.call_filter, priority: 100 }
+  behat_steps.failure_message_filter:
+    class: "%behat_steps.failure_message_filter.class%"
+    tags:
+      - { name: call.result_filter }
   behat_steps.config.schema_reader:
     class: "%behat_steps.config.schema_reader.class%"
   behat_steps.config.tag_override_resolver:
