@@ -584,8 +584,8 @@ class RestTraitTest extends UnitTestCase {
   }
 
   public function testRedirectToAnotherSiteDropsTheCredentialsOfTheSession(): void {
-    if (!method_exists(AbstractBrowser::class, 'isCrossOriginRedirect')) {
-      $this->markTestSkipped('This BrowserKit version sends the credentials of a session on every redirect.');
+    if (!(new \ReflectionClass(AbstractBrowser::class))->hasMethod('isCrossOriginRedirect')) {
+      $this->markTestSkipped('This BrowserKit version does not track the origin of a redirect.');
     }
 
     $object = new RestTraitTestImplementation();
