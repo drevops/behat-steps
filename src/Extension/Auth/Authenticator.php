@@ -87,6 +87,9 @@ final class Authenticator implements AuthenticatorInterface, FastLogoutInterface
 
     $page = $session->getPage();
     $page->fillField($this->getText('username_field'), $login_value);
+
+    // A script can move the page to another host after the visit returns.
+    $this->assertPageOnAllowedHost();
     $page->fillField($this->getText('password_field'), $pass);
 
     $login_element = $this->getLoginElement($page);
@@ -98,6 +101,7 @@ final class Authenticator implements AuthenticatorInterface, FastLogoutInterface
     // The login URL can redirect, so the wait compares against the URL the
     // form is submitted from.
     $form_url = $session->getCurrentUrl();
+    $this->assertAllowedHost($form_url);
     $login_element->click();
 
     $navigation_wait = $this->getLoginSignalWait();

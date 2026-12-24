@@ -47,6 +47,7 @@ class AllowedHostsTraitTest extends UnitTestCase {
     yield 'listed host' => [['sso.com'], 'http://sso.com/a', 'http://sso.com/a'];
     yield 'listed host in another case' => [['SSO.com'], 'http://sso.com/a', 'http://sso.com/a'];
     yield 'listed IPv6 address' => [['[::1]'], 'http://[::1]:8080/a', 'http://[::1]:8080/a'];
+    yield 'backslash in the path' => [['sso.com'], 'http://sso.com/a\\b', 'http://sso.com/a/b'];
     yield 'redirect to a listed host' => [['sso.com'], 'http://site.com/a', 'http://sso.com/a'];
   }
 
@@ -85,6 +86,7 @@ class AllowedHostsTraitTest extends UnitTestCase {
     yield 'host ending in a listed host' => ['http://evilsso.com/', 'http://evilsso.com/', 'evilsso.com', 0];
     yield 'listed host as the user name' => ['http://sso.com@other.com/', 'http://other.com/', 'other.com', 0];
     yield 'listed host after a backslash' => ['http://other.com\\@sso.com/', 'http://other.com/', 'other.com', 0];
+    yield 'listed host before a backslash' => ['http://sso.com\\@other.com/', 'http://sso.com/', 'other.com', 0];
     yield 'page without a host' => ['http://site.com/a', 'about:blank', '', 1];
   }
 

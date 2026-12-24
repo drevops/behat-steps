@@ -31,17 +31,21 @@ trait AllowedHostsTrait {
    *   allowed.
    */
   protected function visitAllowedHost(string $url): void {
-    $session = $this->getSession();
-
-    if ($this->getParameter('allowed_hosts') === NULL) {
-      $session->visit($url);
-
-      return;
-    }
-
     $this->assertAllowedHost($url);
-    $session->visit($url);
-    $this->assertAllowedHost($session->getCurrentUrl());
+    $this->getSession()->visit($url);
+    $this->assertPageOnAllowedHost();
+  }
+
+  /**
+   * Asserts that the current page is on an allowed host.
+   *
+   * @throws \Behat\Mink\Exception\ExpectationException
+   *   When the host is not allowed.
+   */
+  protected function assertPageOnAllowedHost(): void {
+    if ($this->getParameter('allowed_hosts') !== NULL) {
+      $this->assertAllowedHost($this->getSession()->getCurrentUrl());
+    }
   }
 
   /**
@@ -54,15 +58,23 @@ trait AllowedHostsTrait {
    *   When the host is not allowed.
    */
   protected function assertAllowedHost(string $url): void {
-    // A browser reads a backslash in a URL as a slash, and 'parse_url()' reads
-    // it as part of the host or the credentials.
-    $host = strtolower((string) parse_url(str_replace('\\', '/', $url), PHP_URL_HOST));
+    $allowed_hosts = $this->getParameter('allowed_hosts');
 
-    $hosts = array_map(strtolower(...), (array) $this->getParameter('allowed_hosts'));
+    if ($allowed_hosts === NULL) {
+      return;
+    }
+
+    $hosts = array_map(strtolower(...), (array) $allowed_hosts);
     $hosts[] = strtolower((string) parse_url((string) $this->getMinkParameter('base_url'), PHP_URL_HOST));
 
-    if ($host === '' || !in_array($host, $hosts, TRUE)) {
-      throw new ExpectationException(sprintf('The host "%s" is not allowed. Add it to the "allowed_hosts" option to visit it.', $host), $this->getSession()->getDriver());
+    // A browser reads a backslash in a URL as a slash, and 'parse_url()' reads
+    // it as part of the host or the credentials. Both readings are checked.
+    foreach ([$url, str_replace('\\', '/', $url)] as $reading) {
+      $host = strtolower((string) parse_url($reading, PHP_URL_HOST));
+
+      if ($host === '' || !in_array($host, $hosts, TRUE)) {
+        throw new ExpectationException(sprintf('The host "%s" is not allowed. Add it to the "allowed_hosts" option to visit it.', $host), $this->getSession()->getDriver());
+      }
     }
   }
 

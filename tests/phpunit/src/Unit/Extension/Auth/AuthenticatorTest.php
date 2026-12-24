@@ -925,6 +925,51 @@ class AuthenticatorTest extends UnitTestCase {
   }
 
   /**
+   * Tests a page that moves to another host after the visit returned.
+   *
+   * @param int $allowed_reads
+   *   The number of URL reads that return an allowed host.
+   * @param array<int, string> $expected_fields
+   *   The fields expected to be filled in.
+   */
+  #[DataProvider('dataProviderLoginFailsWhenPageMovesToAnotherHost')]
+  public function testLoginFailsWhenPageMovesToAnotherHost(int $allowed_reads, array $expected_fields): void {
+    $submit = $this->createMock(NodeElement::class);
+    $submit->expects($this->never())->method('click');
+
+    $filled = new \ArrayObject();
+    $page = $this->createMock(DocumentElement::class);
+    $page->method('findButton')->willReturn($submit);
+    $page->method('fillField')->willReturnCallback(static function (string $field) use ($filled): void {
+      $filled->append($field);
+    });
+
+    $reads = new \ArrayObject();
+    $session = $this->createSessionMock($page);
+    // @phpstan-ignore method.notFound
+    $session->method('getCurrentUrl')->willReturnCallback(static function () use ($reads, $allowed_reads): string {
+      $reads->append(TRUE);
+
+      return count($reads) <= $allowed_reads ? 'http://localhost/user/login' : 'https://other.example.com/login';
+    });
+
+    try {
+      $this->createAuthenticator($session, NULL, NULL, ['allowed_hosts' => []] + static::EXTENSION_PARAMS)->login(new EntityStub('user', NULL, ['name' => 'admin', 'pass' => 'password']));
+      $this->fail('Expected the login to fail.');
+    }
+    catch (ExpectationException $exception) {
+      $this->assertStringContainsString('The host "other.example.com" is not allowed.', $exception->getMessage());
+    }
+
+    $this->assertSame($expected_fields, $filled->getArrayCopy());
+  }
+
+  public static function dataProviderLoginFailsWhenPageMovesToAnotherHost(): \Iterator {
+    yield 'before the password is typed' => [1, ['Username']];
+    yield 'before the form is submitted' => [2, ['Username', 'Password']];
+  }
+
+  /**
    * Tests that a login fills in the form of an allowed or unchecked host.
    *
    * @param array<int, string>|null $allowed_hosts
