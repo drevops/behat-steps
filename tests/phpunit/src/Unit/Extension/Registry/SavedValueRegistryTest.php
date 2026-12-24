@@ -110,6 +110,20 @@ class SavedValueRegistryTest extends UnitTestCase {
     $registry->reserve([' User Login '], 'the "mapping.groups" option');
   }
 
+  public function testGetPiecesReturnsThePartsOfSubstitutedString(): void {
+    $registry = new SavedValueRegistry();
+    $registry->set('order_id', '42');
+
+    $registry->substitute('/orders/{{ order_id }}');
+    $registry->substitute('/plain/{{ other }}');
+
+    $this->assertSame([['text' => '/orders/', 'value' => NULL], ['text' => '{{ order_id }}', 'value' => '42']], array_values(array_filter($registry->getPieces('/orders/42') ?? [], static fn(array $piece): bool => $piece['text'] !== '')));
+    $this->assertNull($registry->getPieces('/plain/{{ other }}'));
+
+    $registry->clear();
+    $this->assertNull($registry->getPieces('/orders/42'));
+  }
+
   public function testClearDropsValuesAndReservedNames(): void {
     $registry = new SavedValueRegistry();
     $registry->set('order_id', '42');

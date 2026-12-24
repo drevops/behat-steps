@@ -499,8 +499,74 @@ trait EntityLifecycleTrait {
    */
   public function entityLifecycleParseFields(EntityStubInterface $stub, array $ignored_properties = [], ?EntityDefinitionCapabilityInterface $backend = NULL): void {
     $backend ??= $this->backendFor(EntityDefinitionCapabilityInterface::class);
+    $saved_values = $this->entityLifecycleExtractSavedValues($stub, $backend);
 
     $backend->parseEntityFields($stub, $ignored_properties);
+
+    if ($saved_values === []) {
+      return;
+    }
+
+    $values = $stub->getValues();
+    array_walk_recursive($values, static function (mixed &$value) use ($saved_values): void {
+      $value = is_string($value) ? strtr($value, $saved_values) : $value;
+    });
+    $stub->setValues($values);
+  }
+
+  /**
+   * Replaces the saved values in a stub's cells with placeholders.
+   *
+   * The parser reads quotes, commas and 'key:' prefixes as syntax. A
+   * placeholder holds none of them, so a saved value stays text.
+   *
+   * @param \DrevOps\BehatSteps\Backend\Entity\EntityStubInterface $stub
+   *   The stub, mutated in place.
+   * @param \DrevOps\BehatSteps\Backend\Drupal\Capability\EntityDefinitionCapabilityInterface $backend
+   *   The backend that knows the type of each field.
+   *
+   * @return array<string, string>
+   *   The saved values, keyed by placeholder.
+   *
+   * @throws \RuntimeException
+   *   When a saved value in a file field leads outside the written path.
+   */
+  protected function entityLifecycleExtractSavedValues(EntityStubInterface $stub, EntityDefinitionCapabilityInterface $backend): array {
+    $saved_values = [];
+    $types = NULL;
+    $field = '';
+
+    foreach ($stub->getValues() as $name => $value) {
+      // A ':column' name is a further column of the field before it.
+      $field = str_starts_with($name, ':') ? $field : explode(':', $name)[0];
+
+      if (!is_string($value) || trim($value) === '') {
+        continue;
+      }
+
+      $cell = $this->savedValueReplace($value, static function (string $saved_value) use (&$saved_values): string {
+        $placeholder = sprintf('«%d»', count($saved_values));
+        $saved_values[$placeholder] = $saved_value;
+
+        return $placeholder;
+      });
+
+      if ($cell === NULL) {
+        continue;
+      }
+
+      $types ??= $backend->getEntityFieldTypes($stub->getEntityType());
+
+      $is_file_uri = $stub->getEntityType() === 'file' && $field === 'uri';
+
+      if ($is_file_uri || in_array($types[$field] ?? NULL, ['file', 'image', 'supported_image'], TRUE)) {
+        $this->savedValueRequireRelativePath($value, sprintf('the field "%s"', $field));
+      }
+
+      $stub->setValue($name, $cell);
+    }
+
+    return $saved_values;
   }
 
   /**

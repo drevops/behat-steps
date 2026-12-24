@@ -11,7 +11,9 @@ use Behat\Hook\AfterScenario;
 use Behat\Hook\BeforeScenario;
 use Behat\Step\Given;
 use Behat\Step\Then;
+use DrevOps\BehatSteps\Backend\Drupal\Capability\ConfigCapabilityInterface;
 use DrevOps\BehatSteps\Backend\Drupal\Capability\ModuleCapabilityInterface;
+use DrevOps\BehatSteps\Backend\Exception\UnsupportedBackendActionException;
 use DrevOps\BehatSteps\Extension\Config\Option;
 use DrevOps\BehatSteps\Extension\Tag;
 use DrevOps\BehatSteps\Steps\Exception\AssertionException;
@@ -21,6 +23,11 @@ use DrevOps\BehatSteps\Steps\Exception\AssertionException;
  *
  * Supports automatic module management via scenario and feature tags. A
  * scenario tag overrides a feature tag naming the same module.
+ *
+ * Drupal deletes a module's configuration when it uninstalls the module. A
+ * module disabled for a scenario gets its `<module>.settings` object back. Its
+ * other configuration, its content and the modules that depend on it do not
+ * come back, so keep a module that protects the site enabled when it has any.
  *
  * Skip processing with tag: `@behat-steps-skip:ModuleTrait`.
  *
@@ -45,6 +52,13 @@ trait ModuleTrait {
    * @var array<string, bool>
    */
   protected array $moduleOriginalStates = [];
+
+  /**
+   * The stored settings of the modules a scenario disabled.
+   *
+   * @var array<string, array<int|string, mixed>>
+   */
+  protected array $moduleOriginalSettings = [];
 
   /**
    * Enable/disable modules before scenario based on tags.
@@ -75,6 +89,7 @@ trait ModuleTrait {
       if ($original_state !== $current_state) {
         if ($original_state) {
           $this->moduleEnable($module_name);
+          $this->moduleRestoreSettings($module_name);
         }
         else {
           $this->moduleDisable($module_name);
@@ -83,6 +98,7 @@ trait ModuleTrait {
     }
 
     $this->moduleOriginalStates = [];
+    $this->moduleOriginalSettings = [];
   }
 
   /**
@@ -316,6 +332,7 @@ trait ModuleTrait {
       $this->moduleEnable($module);
     }
     else {
+      $this->moduleStoreOriginalSettings($module);
       $this->moduleDisable($module);
     }
   }
@@ -329,6 +346,39 @@ trait ModuleTrait {
   protected function moduleStoreOriginalState(string $module): void {
     if (!array_key_exists($module, $this->moduleOriginalStates)) {
       $this->moduleOriginalStates[$module] = $this->moduleIsEnabled($module);
+    }
+  }
+
+  /**
+   * Store the settings of a module if not already stored.
+   *
+   * @param string $module
+   *   The module name.
+   */
+  protected function moduleStoreOriginalSettings(string $module): void {
+    if (array_key_exists($module, $this->moduleOriginalSettings)) {
+      return;
+    }
+
+    try {
+      $this->moduleOriginalSettings[$module] = $this->backendFor(ConfigCapabilityInterface::class)->configGetData($module . '.settings');
+    }
+    catch (UnsupportedBackendActionException) {
+      // Without the capability, the module comes back with its defaults.
+    }
+  }
+
+  /**
+   * Write the stored settings of a reinstalled module back.
+   *
+   * @param string $module
+   *   The module name.
+   */
+  protected function moduleRestoreSettings(string $module): void {
+    $settings = $this->moduleOriginalSettings[$module] ?? [];
+
+    if ($settings !== []) {
+      $this->backendFor(ConfigCapabilityInterface::class)->configSetData($module . '.settings', $settings);
     }
   }
 

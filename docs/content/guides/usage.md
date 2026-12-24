@@ -176,7 +176,14 @@ These rules apply to every saved value:
 - A saved value stays 1 word in `I run the command` and in the Drush steps, and the shell doesn't run it as code. Both fail when the value could become an option: when it starts with `-`, as a negative number does, or comes right after a `-`.
 - In `I run the command`, put each token before any command substitution such as `$(...)`, shell arithmetic or here-document. The step fails for a token after one.
 - Keep values you don't control out of commands that evaluate their arguments, such as `sh -c` and `drush php:eval`.
-- A saved URL can point to any host. Before you visit it or send a REST request to it, check its host, because the request carries the scenario's headers and credentials.
+- `I run the command` also fails for a token in a `[[ ]]` comparison with a numeric operator such as `-eq`, or in an array subscript. Compare numbers with `[ ]`.
+- In a field cell of an entity table, a saved value is text. Its commas, quotes and semicolons don't separate values.
+- In a file field, a file path or a file URI, a saved value can add names and directories below the path you write. The step fails when the value adds a URL scheme, an absolute path or a `..` segment.
+- A saved value can't fill a file input. In the path of a CSV file, it follows the same rule as in a file path.
+- In a multipart field, write the `@` that sends a file in the step. An `@` at the start of a saved value is sent as text.
+- In a JSON schema, write each `$ref` to another document in the step. The step fails when a saved value is part of one.
+- An XSD or RelaxNG schema that holds a saved value can't include or import another document.
+- A saved URL can point to any host. Before you visit it, check its host, because the browser can send the scenario's headers and credentials there. A REST request to a saved URL on another site [leaves them out](http-clients.md#what-the-rest-session-carries).
 - A name that `mapping.groups` configures is taken, so saving under it fails the step. Pick another name.
 - A `{{ name }}` token that matches no saved value and no mapping fails the step in an argument or a table cell. In multi-line text it stays as written.
 

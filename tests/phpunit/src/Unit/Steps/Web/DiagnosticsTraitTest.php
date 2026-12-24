@@ -115,6 +115,17 @@ class DiagnosticsTraitTest extends UnitTestCase {
     $this->assertStringContainsString('URL: http://example.com/page', $exception->getMessage());
   }
 
+  public function testAppendSanitizesTheBlock(): void {
+    $this->testObject->session->url = 'http://bob:pw@example.com/page';
+    $this->testObject->session->script = [['message' => "Error\x1B[31m\n::error::fake"]];
+    $exception = new \Exception('Original failure.');
+
+    $this->testObject->callAppendToException($exception);
+
+    $this->assertStringContainsString('URL: http://example.com/page', $exception->getMessage());
+    $this->assertStringContainsString("Error [31m\n\\::error::fake", $exception->getMessage());
+  }
+
   public function testAppendLeavesMessageUnchangedWhenBlockIsEmpty(): void {
     $this->testObject->sessionAvailable = FALSE;
     $this->testObject->testSetRerunCoordinates(NULL, NULL);

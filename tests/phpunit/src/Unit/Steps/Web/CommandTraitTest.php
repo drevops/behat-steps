@@ -151,6 +151,18 @@ class CommandTraitTest extends UnitTestCase {
     yield 'NUL byte' => ['echo {{ value }}', "a\0b", 'The value of the token "{{ value }}" holds a NUL byte, which a command cannot receive.'];
     yield 'arithmetic split by an escaped line break' => ["echo \$\\\n[ {{ value }} ]", 'a b', $nested];
 
+    yield 'after a nested parameter expansion' => ['echo ${a:-${b}}{{ value }}', '--output=/evil', $option];
+    yield 'inside a nested parameter expansion' => ['echo ${a:-${b}{{ value }}}', 'a b', $nested];
+    yield 'after a parameter expansion with a quoted brace' => ['echo "${a:-"}"}"{{ value }}', 'a b', $nested];
+    yield 'option, in a brace expansion' => ['echo {{{ value }},b}', '--output=/evil', $option];
+    yield 'option, later in a brace expansion' => ['echo {a,{{ value }}}', '--output=/evil', $option];
+
+    $arithmetic = 'The shell would evaluate the saved value of the token "{{ value }}" as arithmetic.';
+    yield 'numeric comparison, value first' => ['[[ {{ value }} -eq 1 ]]', 'a[$(echo injected >&2)]', $arithmetic];
+    yield 'numeric comparison, value last' => ['[[ 1 -lt "{{ value }}" ]]', 'a[$(echo injected >&2)]', $arithmetic];
+    yield 'variable test' => ['[[ -v {{ value }} ]]', 'a[$(echo injected >&2)]', $arithmetic];
+    yield 'array subscript' => ['list[{{ value }}]=1', 'a[$(echo injected >&2)]', $arithmetic];
+
     yield 'backslash before the token' => ['echo \\{{ value }}', 'a b', 'A backslash comes right before a "{{ name }}" token'];
   }
 
@@ -181,6 +193,11 @@ class CommandTraitTest extends UnitTestCase {
     yield 'after a literal backslash in quotes' => ["printf '%s' \"\\-{{ value }}\"", '-x', '\\--x'];
     yield 'empty value after a dash' => ["printf '%s' x -{{ value }}", '', 'x-'];
     yield 'in a comment' => ["printf a # {{ value }}", '--x', 'a'];
+    yield 'in JSON inside quotes' => ["printf '%s' '{\"id\":{{ value }}}'", '-5', '{"id":-5}'];
+    yield 'in a JSON list inside quotes' => ["printf '%s' '{\"id\":[1,{{ value }}]}'", '-5', '{"id":[1,-5]}'];
+    yield 'after a parameter expansion and text' => ["printf '%s' \"\${missing:-\${other}}a{{ value }}\"", '-x', 'a-x'];
+    yield 'in a numeric test' => ["[ '-lt' = {{ value }} ] || printf no", 'a', 'no'];
+    yield 'before a string comparison' => ["test a{{ value }} = a-x && printf yes", '-x', 'yes'];
   }
 
   /**

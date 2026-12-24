@@ -23,6 +23,7 @@ use DrevOps\BehatSteps\Backend\Drupal\Capability\DrushCapabilityInterface;
 use DrevOps\BehatSteps\Backend\Drupal\Capability\EntityDefinitionCapabilityInterface;
 use DrevOps\BehatSteps\Backend\Drupal\Capability\NodeCapabilityInterface;
 use DrevOps\BehatSteps\Backend\Drupal\Capability\TermCapabilityInterface;
+use DrevOps\BehatSteps\Backend\Drupal\DrupalBackendInterface;
 use DrevOps\BehatSteps\Backend\Entity\EntityStub;
 use DrevOps\BehatSteps\Backend\Entity\EntityStubInterface;
 use DrevOps\BehatSteps\Backend\Exception\UnsupportedBackendActionException;
@@ -209,6 +210,63 @@ class EntityLifecycleTraitTest extends UnitTestCase {
     $this->expectException(UnsupportedBackendActionException::class);
 
     $this->createContext($this->createContentBackend())->entityLifecycleParseFields(new EntityStub('node', 'page', ['title' => 'A title']));
+  }
+
+  public function testParseFieldsKeepsSavedValuesAsText(): void {
+    $backend = $this->createStub(DrupalBackendInterface::class);
+    $backend->method('getEntityFieldTypes')->willReturn(['field_tags' => 'entity_reference', 'title' => 'string']);
+    $backend->method('parseEntityFields')->willReturnCallback(static function (EntityStub $stub): void {
+      $stub->setValue('field_tags', explode(', ', (string) $stub->getValue('field_tags')));
+    });
+    $context = $this->createContext($backend);
+    $context->savedValueSet('tag', 'one, two; "three"');
+    $stub = new EntityStub('node', 'page', [
+      'title' => 'Written',
+      'field_tags' => $context->savedValueSubstitute('first, {{ tag }}, a {{ tag }}'),
+      'field_empty' => '',
+    ]);
+
+    $context->entityLifecycleParseFields($stub);
+
+    $this->assertSame(['title' => 'Written', 'field_tags' => ['first', 'one, two; "three"', 'a one, two; "three"'], 'field_empty' => ''], $stub->getValues());
+  }
+
+  /**
+   * Tests that a saved value cannot name a file outside the fixtures.
+   *
+   * @param string $entity_type
+   *   The entity type.
+   * @param string $name
+   *   The column of the cell.
+   * @param string $type
+   *   The type of the field.
+   * @param bool $is_accepted
+   *   Whether the cell is accepted.
+   */
+  #[DataProvider('dataProviderParseFieldsChecksFilePaths')]
+  public function testParseFieldsChecksFilePaths(string $entity_type, string $name, string $type, bool $is_accepted): void {
+    $backend = $this->createBackend([EntityDefinitionCapabilityInterface::class]);
+    $backend->method('getEntityFieldTypes')->willReturn([explode(':', $name)[0] => $type]);
+    $backend->expects($is_accepted ? $this->once() : $this->never())->method('parseEntityFields');
+    $context = $this->createContext($backend);
+    $context->savedValueSet('path', '/etc/passwd');
+
+    if (!$is_accepted) {
+      $this->expectException(\RuntimeException::class);
+      $this->expectExceptionMessage(sprintf('A saved value in the field "%s" must not hold a URL scheme, an absolute path or a ".." segment', explode(':', $name)[0]));
+    }
+
+    $context->entityLifecycleParseFields(new EntityStub($entity_type, NULL, [$name => $context->savedValueSubstitute('{{ path }}')]));
+  }
+
+  public static function dataProviderParseFieldsChecksFilePaths(): \Iterator {
+    yield 'file' => ['node', 'field_a', 'file', FALSE];
+    yield 'image' => ['node', 'field_a', 'image', FALSE];
+    yield 'supported image' => ['node', 'field_a', 'supported_image', FALSE];
+    yield 'column of a file' => ['node', 'field_a:target_id', 'file', FALSE];
+    yield 'text' => ['node', 'field_a', 'string', TRUE];
+    yield 'URI of a file entity' => ['file', 'uri', 'uri', FALSE];
+    yield 'URI of another entity' => ['node', 'uri', 'uri', TRUE];
   }
 
   public function testCreationParsesWithTheBackendThatSavesTheEntity(): void {

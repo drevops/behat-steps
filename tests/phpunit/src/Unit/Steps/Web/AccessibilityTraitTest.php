@@ -68,6 +68,8 @@ class AccessibilityTraitTest extends UnitTestCase {
       'base configured with trailing slash' => ['http://nginx:8080/', 'http://nginx:8080/contact', '/contact'],
       'cross-origin kept absolute' => ['http://nginx:8080', 'https://example.com/page', 'https://example.com/page'],
       'similar prefix not stripped' => ['http://nginx:8080', 'http://nginx:8080extra/foo', 'http://nginx:8080extra/foo'],
+      'credentials in the base url' => ['http://bob:pw@nginx:8080/site', 'http://bob:pw@nginx:8080/site/contact', '/contact'],
+      'credentials outside the path of the base url' => ['http://bob:pw@nginx:8080/site', 'http://bob:pw@nginx:8080/other?a=b@c', 'http://nginx:8080/other?a=b@c'],
       'no base url returns input unchanged' => ['', 'http://nginx:8080/contact', 'http://nginx:8080/contact'],
     ];
   }
@@ -503,6 +505,33 @@ class AccessibilityTraitTest extends UnitTestCase {
       'serious fails on critical and serious' => ['serious', 2],
       'moderate fails on all three' => ['moderate', 3],
     ];
+  }
+
+  public function testReportsKeepPageContentInert(): void {
+    $results = static::createJunitResults();
+    $results[0]['result']['violations'] = [
+      ['id' => "a\x08", 'impact' => 'critical', 'help' => "Help\x1B \u{FFFE}\xFF", 'helpUrl' => 'javascript:alert(1)', 'nodes' => [['target' => ["img\x01"], 'html' => "<img alt=\"\x0B\">"]]],
+    ];
+
+    $doc = simplexml_load_string($this->testObject->callRenderJunit($results, "Feature\x02", "Scenario\x03", 'any'));
+    $this->assertInstanceOf(\SimpleXMLElement::class, $doc, 'The rendered report is well-formed XML.');
+    $this->assertCount(1, $doc->xpath('//failure') ?: []);
+
+    $aggregate = [['feature' => 'Feature', 'scenario' => 'Scenario', 'threshold' => 'any', 'fail_on_incomplete' => FALSE, 'results' => $results]];
+    $this->assertStringNotContainsString('javascript:', static::renderSample($aggregate, '2026-01-02 03:04'));
+  }
+
+  public function testScenarioReportLinksOnlyHttpDocumentation(): void {
+    $violation = static::createRawViolation();
+    $violation['helpUrl'] = 'javascript:alert(1)';
+    $sweep = static::createSweep(['http://nginx:8080/' => ['violations' => [$violation, ['helpUrl' => 'https://example.com/rule'] + static::createRawViolation()], 'incomplete' => [], 'passes' => []]]);
+    $sweep->testSetAutoMode(TRUE);
+    $sweep->accessibilityAssessPages(['/'], 'wcag2a');
+
+    $html = $sweep->accessibilityRenderHtmlSections();
+
+    $this->assertStringNotContainsString('javascript:', $html);
+    $this->assertStringContainsString('(<a href="https://example.com/rule" target="_blank" rel="noopener">docs</a>)', $html);
   }
 
   public function testRenderJunitWarningKeepsAdvisoryViolationsVisibleWithoutFailing(): void {

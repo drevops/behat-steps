@@ -505,7 +505,13 @@ trait FileDownloadTrait {
       $value = trim(implode(', ', (array) $values));
 
       if ($name === 'content-disposition' && preg_match('/attachment;\s*filename\s*=\s*"([^"]+)"/', $value, $matches) === 1) {
-        $parsed_headers['file_name'] = trim($matches[1]);
+        // Windows separates directories with a backslash, and basename()
+        // splits at it only there.
+        $file_name = basename(str_replace('\\', '/', trim($matches[1])));
+
+        if (!in_array($file_name, ['', '.', '..'], TRUE) && !str_contains($file_name, "\0")) {
+          $parsed_headers['file_name'] = $file_name;
+        }
       }
 
       if ($name === 'content-type' && $value !== '') {
@@ -518,12 +524,20 @@ trait FileDownloadTrait {
 
   /**
    * Prepare temporary directory for file downloads.
+   *
+   * Only the account that runs the suite can open the directory.
+   *
+   * @throws \RuntimeException
+   *   When the directory already exists or cannot be created.
    */
   protected function fileDownloadPrepareTempDir(): void {
-    $fs = new Filesystem();
+    $directory = $this->fileDownloadGetTempDir();
 
-    if (!$fs->exists($this->fileDownloadGetTempDir())) {
-      $fs->mkdir($this->fileDownloadGetTempDir());
+    (new Filesystem())->mkdir(dirname($directory));
+
+    // A directory another account created in the meantime makes this fail.
+    if (!@mkdir($directory, 0700)) {
+      throw new \RuntimeException(sprintf('The download directory "%s" already exists or cannot be created.', $directory));
     }
   }
 
@@ -533,7 +547,8 @@ trait FileDownloadTrait {
   protected function fileDownloadRemoveTempDir(): void {
     $fs = new Filesystem();
 
-    if ($fs->exists($this->fileDownloadGetTempDir())) {
+    // exists() reports a link to a missing target as missing.
+    if ($fs->exists($this->fileDownloadGetTempDir()) || is_link($this->fileDownloadGetTempDir())) {
       $fs->remove($this->fileDownloadGetTempDir());
     }
   }

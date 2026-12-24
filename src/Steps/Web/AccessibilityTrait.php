@@ -19,6 +19,7 @@ use Behat\Step\When;
 use Behat\Testwork\Hook\Scope\AfterSuiteScope;
 use Behat\Testwork\Hook\Scope\BeforeSuiteScope;
 use DrevOps\BehatSteps\Extension\Config\Option;
+use DrevOps\BehatSteps\Extension\Output\OutputSanitizer;
 use DrevOps\BehatSteps\Extension\Tag;
 use DrevOps\BehatSteps\Steps\Helper\Web\LastStepTrait;
 use DrevOps\BehatSteps\Steps\Helper\Web\SitemapTrait;
@@ -346,7 +347,7 @@ trait AccessibilityTrait {
     $stale = static::accessibilityCollectStaleEntries();
 
     if ($stale !== []) {
-      fwrite(STDOUT, PHP_EOL . static::accessibilityFormatStaleEntries($stale) . PHP_EOL);
+      fwrite(STDOUT, PHP_EOL . OutputSanitizer::sanitize(static::accessibilityFormatStaleEntries($stale)) . PHP_EOL);
     }
   }
 
@@ -1184,7 +1185,7 @@ trait AccessibilityTrait {
 
     if ($this->accessibilityGetPrintCli()) {
       fwrite(STDOUT, sprintf(PHP_EOL . '[accessibility] %s: %d violations, %d accepted, %d passes, %d incomplete (rules: %s)' . PHP_EOL,
-        $this->accessibilityFormatUrl($url),
+        OutputSanitizer::sanitize($this->accessibilityFormatUrl($url)),
         count($normalized['violations'] ?? []),
         count($normalized['accepted']),
         count($normalized['passes'] ?? []),
@@ -1706,7 +1707,7 @@ JS;
       return substr($url, strlen($base));
     }
 
-    return $url;
+    return (string) preg_replace('~^(https?://)[^/?#]*@~i', '$1', $url);
   }
 
   /**
@@ -1847,12 +1848,12 @@ HTML;
       $impact_safe = htmlspecialchars($impact, ENT_QUOTES);
       $id = htmlspecialchars((string) ($issue['id'] ?? ''), ENT_QUOTES);
       $help = htmlspecialchars((string) ($issue['help'] ?? ''), ENT_QUOTES);
-      $help_url = htmlspecialchars((string) ($issue['helpUrl'] ?? ''), ENT_QUOTES);
+      $help_link = static::accessibilityRenderHelpLink((string) ($issue['helpUrl'] ?? ''));
 
       $out .= sprintf('<div class="issue %s"><span class="impact %s">%s</span><span class="rule-id">%s</span> &mdash; %s', htmlspecialchars($css_class, ENT_QUOTES), $impact_safe, $impact_safe, $id, $help);
 
-      if ($help_url !== '') {
-        $out .= sprintf(' (<a href="%s" target="_blank" rel="noopener">docs</a>)', $help_url);
+      if ($help_link !== '') {
+        $out .= sprintf(' (%s)', $help_link);
       }
 
       if (isset($issue['reason'])) {
@@ -1918,37 +1919,36 @@ HTML;
           $target = static::accessibilityStringifyTarget($node['target'] ?? []);
           $html = trim((string) ($node['html'] ?? ''));
           $details = sprintf('URL: %s' . PHP_EOL . 'Rule: %s' . PHP_EOL . 'Target: %s' . PHP_EOL . 'HTML: %s' . PHP_EOL . 'Docs: %s', $url, $rule_id, $target, $html, $help_url);
-          $classname = htmlspecialchars('accessibility.' . $rule_id, ENT_XML1 | ENT_QUOTES);
-          $name = htmlspecialchars($target ?: $rule_id, ENT_XML1 | ENT_QUOTES);
+          $classname = static::accessibilityEscapeXml('accessibility.' . $rule_id);
+          $name = static::accessibilityEscapeXml($target ?: $rule_id);
           $tests++;
 
           if (!$is_failing) {
-            $cases_xml .= sprintf('<testcase classname="%s" name="%s"><system-out>%s</system-out></testcase>', $classname, $name, htmlspecialchars($marker . $details, ENT_XML1 | ENT_QUOTES));
+            $cases_xml .= sprintf('<testcase classname="%s" name="%s"><system-out>%s</system-out></testcase>', $classname, $name, static::accessibilityEscapeXml($marker . $details));
             continue;
           }
 
           $failures++;
-          $cases_xml .= sprintf('<testcase classname="%s" name="%s"><failure type="%s" message="%s">%s</failure></testcase>', $classname, $name, htmlspecialchars($impact, ENT_XML1 | ENT_QUOTES), htmlspecialchars(sprintf('[%s] %s', $impact, $help), ENT_XML1 | ENT_QUOTES), htmlspecialchars($details, ENT_XML1 | ENT_QUOTES));
+          $cases_xml .= sprintf('<testcase classname="%s" name="%s"><failure type="%s" message="%s">%s</failure></testcase>', $classname, $name, static::accessibilityEscapeXml($impact), static::accessibilityEscapeXml(sprintf('[%s] %s', $impact, $help)), static::accessibilityEscapeXml($details));
         }
       }
 
       foreach ($passes as $pass) {
         $rule_id = (string) ($pass['id'] ?? 'unknown');
         $tests++;
-        $cases_xml .= sprintf('<testcase classname="accessibility.%s" name="%s passed"/>', htmlspecialchars($rule_id, ENT_XML1 | ENT_QUOTES), htmlspecialchars($rule_id, ENT_XML1 | ENT_QUOTES));
+        $cases_xml .= sprintf('<testcase classname="accessibility.%s" name="%s passed"/>', static::accessibilityEscapeXml($rule_id), static::accessibilityEscapeXml($rule_id));
       }
 
       $total_tests += $tests;
       $total_failures += $failures;
 
-      $suites_xml .= sprintf('<testsuite name="%s" tests="%d" failures="%d" errors="0">%s</testsuite>', htmlspecialchars((string) $url, ENT_XML1 | ENT_QUOTES), $tests, $failures, $cases_xml);
+      $suites_xml .= sprintf('<testsuite name="%s" tests="%d" failures="%d" errors="0">%s</testsuite>', static::accessibilityEscapeXml((string) $url), $tests, $failures, $cases_xml);
     }
 
     foreach ($this->accessibilitySkippedPages as $skipped) {
-      $url = htmlspecialchars($this->accessibilityFormatUrl($skipped['url']), ENT_XML1 | ENT_QUOTES);
-      // XML 1.0 forbids most control characters, and an attribute value folds
-      // a literal line break into a space.
-      $reason = htmlspecialchars((string) preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F]/', '', $skipped['reason']), ENT_XML1 | ENT_QUOTES);
+      $url = static::accessibilityEscapeXml($this->accessibilityFormatUrl($skipped['url']));
+      // An attribute value folds a literal line break into a space.
+      $reason = static::accessibilityEscapeXml($skipped['reason']);
       $reason = str_replace(["\r", "\n"], ['&#13;', '&#10;'], $reason);
       $total_tests++;
       $suites_xml .= sprintf('<testsuite name="%1$s" tests="1" failures="0" errors="0" skipped="1"><testcase classname="accessibility.skipped" name="%1$s"><skipped message="%2$s"/></testcase></testsuite>', $url, $reason);
@@ -1956,11 +1956,37 @@ HTML;
 
     return sprintf(
       '<?xml version="1.0" encoding="UTF-8"?><testsuites name="%s" tests="%d" failures="%d">%s</testsuites>',
-      htmlspecialchars($this->accessibilityFeatureName . ' > ' . $this->accessibilityScenarioName, ENT_XML1 | ENT_QUOTES),
+      static::accessibilityEscapeXml($this->accessibilityFeatureName . ' > ' . $this->accessibilityScenarioName),
       $total_tests,
       $total_failures,
       $suites_xml
     );
+  }
+
+  /**
+   * Escape a text for an XML element or attribute.
+   *
+   * XML 1.0 forbids most control characters, even escaped, so they are
+   * removed.
+   */
+  protected static function accessibilityEscapeXml(string $text): string {
+    $text = (string) preg_replace('/[^\x{9}\x{A}\x{D}\x{20}-\x{D7FF}\x{E000}-\x{FFFD}\x{10000}-\x{10FFFF}]/u', '', mb_scrub($text, 'UTF-8'));
+
+    return htmlspecialchars($text, ENT_XML1 | ENT_QUOTES);
+  }
+
+  /**
+   * Render the link to the documentation of a rule.
+   *
+   * @return string
+   *   The link, or an empty string when the URL is not an HTTP one.
+   */
+  protected static function accessibilityRenderHelpLink(string $url): string {
+    if (preg_match('~^https?://~i', $url) !== 1) {
+      return '';
+    }
+
+    return sprintf('<a href="%s" target="_blank" rel="noopener">docs</a>', htmlspecialchars($url, ENT_QUOTES));
   }
 
   /**
@@ -2371,8 +2397,10 @@ HTML;
         $impact = htmlspecialchars((string) ($issue['impact'] ?? 'unknown'), ENT_QUOTES);
         $issue_html = sprintf('<div class="issue %s"><span class="impact %s">%s</span><span class="rule-id">%s</span> &mdash; %s', htmlspecialchars($css_class, ENT_QUOTES), $impact, $impact, htmlspecialchars((string) ($issue['id'] ?? ''), ENT_QUOTES), htmlspecialchars((string) ($issue['help'] ?? ''), ENT_QUOTES));
 
-        if (((string) ($issue['helpUrl'] ?? '')) !== '') {
-          $issue_html .= sprintf(' (<a href="%s" target="_blank" rel="noopener">docs</a>)', htmlspecialchars((string) $issue['helpUrl'], ENT_QUOTES));
+        $help_link = static::accessibilityRenderHelpLink((string) ($issue['helpUrl'] ?? ''));
+
+        if ($help_link !== '') {
+          $issue_html .= sprintf(' (%s)', $help_link);
         }
 
         if (((string) ($issue['reason'] ?? '')) !== '') {
@@ -2453,7 +2481,8 @@ HTML;
         }
 
         $impact = htmlspecialchars((string) ($rule['impact'] ?? self::ACCESSIBILITY_IMPACT_MINOR), ENT_QUOTES);
-        $docs = ((string) ($rule['helpUrl'] ?? '')) !== '' ? sprintf(' &middot; <a href="%s" target="_blank" rel="noopener">docs</a>', htmlspecialchars((string) $rule['helpUrl'], ENT_QUOTES)) : '';
+        $help_link = static::accessibilityRenderHelpLink((string) ($rule['helpUrl'] ?? ''));
+        $docs = $help_link === '' ? '' : ' &middot; ' . $help_link;
         $blocks[] = sprintf('<div class="rule"><h3><span class="impact %s">%s</span> <span class="rule-id">%s</span></h3><p class="meta">%s &middot; affects %d page(s) &middot; %d element(s)%s</p>%s</div>', $impact, $impact, htmlspecialchars((string) ($rule['id'] ?? 'unknown'), ENT_QUOTES), htmlspecialchars((string) ($rule['help'] ?? ''), ENT_QUOTES), (int) ($rule['page_count'] ?? 0), count($rule['nodes'] ?? []), $docs, implode('', $nodes));
       }
 

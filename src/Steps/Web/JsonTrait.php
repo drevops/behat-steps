@@ -13,6 +13,7 @@ use Behat\Mink\Exception\ExpectationException;
 use Behat\Step\Given;
 use Behat\Step\Then;
 use Behat\Step\When;
+use DrevOps\BehatSteps\Extension\Output\OutputSanitizer;
 use DrevOps\BehatSteps\Steps\Helper\Web\FixtureDirectoryTrait;
 use DrevOps\BehatSteps\Steps\Helper\Web\JsonPathTrait;
 use DrevOps\BehatSteps\Steps\Helper\Web\RestResponseTrait;
@@ -166,7 +167,7 @@ trait JsonTrait {
   public function jsonPrintLastResponse(): void {
     $data = $this->jsonDecodeLoose($this->jsonGetContent());
 
-    print (string) json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    print OutputSanitizer::escape((string) json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
   }
 
   /**
@@ -668,6 +669,8 @@ trait JsonTrait {
    */
   #[Then('the response should match the following JSON schema:')]
   public function jsonAssertMatchesSchema(PyStringNode $schema): void {
+    $this->jsonRequireWrittenReferences($schema);
+
     $this->jsonAssertResponseMatchesSchema($schema->getRaw());
   }
 
@@ -1261,6 +1264,32 @@ trait JsonTrait {
    */
   protected function jsonFormatDifferences(array $differences): string {
     return PHP_EOL . '- ' . implode(PHP_EOL . '- ', $differences);
+  }
+
+  /**
+   * Require every document a schema refers to to be named in the step.
+   *
+   * The validator loads the document a '$ref' names from any URL or path.
+   *
+   * @throws \RuntimeException
+   *   When a saved value is part of a reference to another document.
+   */
+  protected function jsonRequireWrittenReferences(PyStringNode $schema): void {
+    $written = array_map(fn(string $line): string => $this->savedValueReplace($line, static fn(): string => "\0") ?? $line, $schema->getStrings());
+
+    if ($written === $schema->getStrings()) {
+      return;
+    }
+
+    $written = str_replace('\/', '/', implode("\n", $written));
+    $data = json_decode($schema->getRaw(), TRUE);
+    $data = is_array($data) ? $data : [];
+
+    array_walk_recursive($data, static function (mixed $value, int|string $key) use ($written): void {
+      if ($key === '$ref' && is_string($value) && !str_starts_with($value, '#') && !str_contains($written, '"' . $value . '"')) {
+        throw new \RuntimeException(sprintf('The JSON schema refers to "%s" through a saved value. Write a reference to another document in the step.', $value));
+      }
+    });
   }
 
   /**

@@ -48,6 +48,10 @@ trait WebformTrait {
    */
   #[Given('the webform :title does not exist')]
   public function webformDelete(string $title): void {
+    if (trim($title) === '') {
+      throw new \RuntimeException('The webform title must not be empty, because every title contains an empty string.');
+    }
+
     $backend = $this->backendFor(ContentCapabilityInterface::class);
 
     $this->assertPrerequisites(__TRAIT__);

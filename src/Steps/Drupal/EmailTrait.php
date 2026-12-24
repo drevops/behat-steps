@@ -14,6 +14,7 @@ use Behat\Step\Then;
 use Behat\Step\When;
 use DrevOps\BehatSteps\Backend\Capability\MailCapabilityInterface;
 use DrevOps\BehatSteps\Extension\Config\Option;
+use DrevOps\BehatSteps\Extension\Output\OutputSanitizer;
 use DrevOps\BehatSteps\Extension\Prerequisite\Prerequisite;
 use DrevOps\BehatSteps\Extension\Tag;
 use DrevOps\BehatSteps\Steps\Helper\Web\StringTrait;
@@ -322,7 +323,7 @@ trait EmailTrait {
     $messages = $this->emailGetCollectedMessages();
 
     if (count($messages) > 0) {
-      throw new ExpectationException('An email was sent, but it should not have been:' . PHP_EOL . print_r($messages, TRUE), $this->getSession()->getDriver());
+      throw new ExpectationException('An email was sent, but it should not have been:' . PHP_EOL . $this->emailFormatMessages($messages), $this->getSession()->getDriver());
     }
   }
 
@@ -747,6 +748,27 @@ trait EmailTrait {
   }
 
   /**
+   * Format messages for a failure message, 1 per line.
+   *
+   * Only the recipient and the subject are shown, because the body and the
+   * parameters can hold a login link or an account.
+   *
+   * @param array<int, array<string, mixed>> $messages
+   *   The messages.
+   */
+  protected function emailFormatMessages(array $messages): string {
+    $lines = [];
+
+    foreach ($messages as $message) {
+      $to = $this->stringFormatExcerpt($this->emailGetFieldValue($message, 'to'));
+      $subject = $this->stringFormatExcerpt($this->emailGetFieldValue($message, 'subject'));
+      $lines[] = sprintf('- To "%s" with the subject "%s"', $to, $subject);
+    }
+
+    return implode(PHP_EOL, $lines);
+  }
+
+  /**
    * Get email messages collected during the test.
    *
    * @return array<int, array<string, mixed>>
@@ -771,7 +793,7 @@ trait EmailTrait {
           $value = $this->emailGetFieldValue($messages[$index], $field);
 
           printf('Field: %s' . PHP_EOL, $field);
-          printf('Value: %s' . PHP_EOL, $value === '' ? '<EMPTY>' : $value);
+          printf('Value: %s' . PHP_EOL, $value === '' ? '<EMPTY>' : OutputSanitizer::escape($value));
           print PHP_EOL;
         }
       }

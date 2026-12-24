@@ -15,6 +15,11 @@ custom_edit_url: null
 >  Supports automatic module management via scenario and feature tags. A
 >  scenario tag overrides a feature tag naming the same module.
 >  <br/><br/>
+>  Drupal deletes a module's configuration when it uninstalls the module. A
+>  module disabled for a scenario gets its `<module>.settings` object back. Its
+>  other configuration, its content and the modules that depend on it do not
+>  come back, so keep a module that protects the site enabled when it has any.
+>  <br/><br/>
 >  Skip processing with tag: `@behat-steps-skip:ModuleTrait`.
 >  <br/><br/>
 >  Special tags:

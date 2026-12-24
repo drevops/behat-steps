@@ -6,6 +6,7 @@ namespace DrevOps\BehatSteps\Tests\Unit\Steps\Drupal;
 
 use DrevOps\BehatSteps\Backend\BackendInterface;
 use DrevOps\BehatSteps\Backend\Capability\CacheCapabilityInterface;
+use DrevOps\BehatSteps\Backend\Drupal\Capability\ConfigCapabilityInterface;
 use DrevOps\BehatSteps\Backend\Drupal\Capability\ModuleCapabilityInterface;
 use DrevOps\BehatSteps\Extension\Registry\BackendRegistry;
 use DrevOps\BehatSteps\Steps\Drupal\ModuleTrait;
@@ -55,6 +56,44 @@ class ModuleTraitTest extends UnitTestCase {
       'the scenario enables what the feature disables' => [['module:help'], ['module:!help'], TRUE, NULL],
       'skipped on the feature' => [['module:help'], ['behat-steps-skip:ModuleTrait'], FALSE, NULL],
     ];
+  }
+
+  /**
+   * Tests that a reinstalled module gets its stored settings back.
+   *
+   * @param array<string, mixed> $settings
+   *   The settings of the module before the scenario.
+   * @param bool $is_restored
+   *   Whether the settings are written back.
+   */
+  #[DataProvider('dataProviderAfterScenarioRestoresSettings')]
+  public function testAfterScenarioRestoresSettings(array $settings, bool $is_restored): void {
+    /** @var \DrevOps\BehatSteps\Backend\BackendInterface&\DrevOps\BehatSteps\Backend\Drupal\Capability\ModuleCapabilityInterface&\DrevOps\BehatSteps\Backend\Drupal\Capability\ConfigCapabilityInterface&\PHPUnit\Framework\MockObject\MockObject $backend */
+    $backend = $this->createMockForIntersectionOfInterfaces([BackendInterface::class, ModuleCapabilityInterface::class, ConfigCapabilityInterface::class]);
+    $is_enabled = TRUE;
+    $backend->method('moduleIsPresent')->willReturn(TRUE);
+    $backend->method('moduleIsEnabled')->willReturnCallback(static function () use (&$is_enabled): bool {
+      return $is_enabled;
+    });
+    $backend->expects($this->once())->method('moduleUninstall')->willReturnCallback(static function () use (&$is_enabled): void {
+      $is_enabled = FALSE;
+    });
+    $backend->expects($this->once())->method('moduleInstall')->willReturnCallback(static function () use (&$is_enabled): void {
+      $is_enabled = TRUE;
+    });
+    $backend->expects($this->once())->method('configGetData')->with('shield.settings')->willReturn($settings);
+    $backend->expects($is_restored ? $this->once() : $this->never())->method('configSetData')->with('shield.settings', $settings);
+
+    $context = $this->createContext($backend);
+    $context->moduleEnsureDisabled('shield');
+    $context->moduleAfterScenario($this->createAfterScenarioScope());
+
+    $this->assertTrue($context->moduleIsEnabled('shield'));
+  }
+
+  public static function dataProviderAfterScenarioRestoresSettings(): \Iterator {
+    yield 'stored settings' => [['credentials' => ['user' => 'admin']], TRUE];
+    yield 'no settings' => [[], FALSE];
   }
 
   /**

@@ -63,6 +63,63 @@ class FieldTraitTest extends UnitTestCase {
     $this->testObject->setMink($mink);
   }
 
+  /**
+   * Tests that a saved value fills no file input.
+   *
+   * @param string $method
+   *   The step method.
+   * @param array<int, string> $arguments
+   *   Its arguments, with a token naming the value.
+   * @param string|null $type
+   *   The type of the field.
+   * @param bool $is_accepted
+   *   Whether the field is filled.
+   */
+  #[DataProvider('dataProviderSavedValueFillsNoFileInput')]
+  public function testSavedValueFillsNoFileInput(string $method, array $arguments, ?string $type, bool $is_accepted): void {
+    $field = $this->createMock(NodeElement::class);
+    $field->method('getAttribute')->willReturn($type);
+    $field->method('getValue')->willReturn('');
+    $field->expects($is_accepted ? $this->atLeastOnce() : $this->never())->method('setValue');
+    $this->page->method('find')->willReturn($field);
+    $this->page->method('findField')->willReturn($field);
+    $this->testObject->savedValueSet('value', '/etc/passwd');
+
+    if (!$is_accepted) {
+      $this->expectException(\RuntimeException::class);
+      $this->expectExceptionMessage('A saved value cannot fill a file input. Use a step that attaches a file.');
+    }
+
+    $this->testObject->{$method}(...array_map($this->testObject->savedValueSubstitute(...), $arguments));
+  }
+
+  public static function dataProviderSavedValueFillsNoFileInput(): \Iterator {
+    yield 'saved value in a file input' => ['fieldFillField', ['#field', '{{ value }}'], 'FILE', FALSE];
+    yield 'saved value in a text input' => ['fieldFillField', ['#field', '{{ value }}'], 'text', TRUE];
+    yield 'saved value in a textarea' => ['fieldFillField', ['#field', '{{ value }}'], NULL, TRUE];
+    yield 'written value in a file input' => ['fieldFillField', ['#field', '/app/report.pdf'], 'file', TRUE];
+    yield 'WYSIWYG field' => ['fieldFillWysiwyg', ['Body', '{{ value }}'], 'file', FALSE];
+    yield 'appended to a WYSIWYG field' => ['fieldAppendWysiwyg', ['{{ value }}', 'Body'], 'file', FALSE];
+    yield 'datetime field' => ['fieldFillDatetime', ['Event date', '{{ value }}', ''], 'file', FALSE];
+  }
+
+  public function testSavedValueFillsNoFileInputOfMultiValueField(): void {
+    $this->testObject->getBrowserCapabilityResolver()->registerAdapter(AnyDriverAdapter::class);
+    $this->testObject->savedValueSet('value', '/etc/passwd');
+
+    $row = $this->createMock(NodeElement::class);
+    $row->method('getAttribute')->willReturn('file');
+    $row->expects($this->never())->method('setValue');
+    $wrapper = $this->createMock(NodeElement::class);
+    $wrapper->method('findAll')->willReturn([$row]);
+    $this->page->method('find')->willReturn($wrapper);
+
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage('A saved value cannot fill a file input.');
+
+    $this->testObject->fieldFillMultiValue('Tags', new TableNode([['value'], [$this->testObject->savedValueSubstitute('{{ value }}')]]));
+  }
+
   public function testFillMultiValueRequiresJavascriptDriver(): void {
     // No adapter supports a bare driver mock, so the step resolves no
     // JavaScript capability.

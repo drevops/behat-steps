@@ -32,6 +32,13 @@ final class SavedValueRegistry implements SavedValueRegistryInterface {
   protected array $reserved = [];
 
   /**
+   * The pieces of every string that holds a saved value, keyed by the string.
+   *
+   * @var array<array-key, array<int, array{text: string, value: string|null}>>
+   */
+  protected array $substitutions = [];
+
+  /**
    * {@inheritdoc}
    */
   public function set(string $name, string $value): void {
@@ -74,7 +81,21 @@ final class SavedValueRegistry implements SavedValueRegistryInterface {
    * {@inheritdoc}
    */
   public function substitute(string $text): string {
-    return implode('', array_map(static fn(array $piece): string => $piece['value'] ?? $piece['text'], $this->split($text)));
+    $pieces = $this->split($text);
+    $result = implode('', array_map(static fn(array $piece): string => $piece['value'] ?? $piece['text'], $pieces));
+
+    if (array_filter(array_column($pieces, 'value'), is_string(...)) !== []) {
+      $this->substitutions[$result] = $pieces;
+    }
+
+    return $result;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getPieces(string $text): ?array {
+    return $this->substitutions[$text] ?? NULL;
   }
 
   /**
@@ -98,6 +119,7 @@ final class SavedValueRegistry implements SavedValueRegistryInterface {
   public function clear(): void {
     $this->values = [];
     $this->reserved = [];
+    $this->substitutions = [];
   }
 
   /**

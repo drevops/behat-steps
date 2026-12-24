@@ -11,6 +11,7 @@ use Behat\Step\When;
 use DrevOps\BehatSteps\Extension\Browser\Capability\JavascriptCapabilityInterface;
 use DrevOps\BehatSteps\Extension\Config\Option;
 use DrevOps\BehatSteps\Steps\Helper\Web\PageChangeTrait;
+use DrevOps\BehatSteps\Steps\Helper\Web\SavedValueTrait;
 use DrevOps\BehatSteps\Steps\Helper\Web\StringTrait;
 
 /**
@@ -34,6 +35,7 @@ use DrevOps\BehatSteps\Steps\Helper\Web\StringTrait;
 trait AutocompleteTrait {
 
   use PageChangeTrait;
+  use SavedValueTrait;
   use StringTrait;
 
   /**
@@ -79,6 +81,7 @@ trait AutocompleteTrait {
   public function autocompleteType(string $value, string $field): void {
     $element = $this->autocompleteGetField($field);
 
+    $this->savedValueRequireTextInput($element, $value);
     $element->setValue($this->stringFixStepArgument($value));
     $this->getSession()->executeScript(sprintf(self::AUTOCOMPLETE_SEARCH_SCRIPT, json_encode($element->getXpath(), JSON_UNESCAPED_SLASHES)));
   }

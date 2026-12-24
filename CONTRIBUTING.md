@@ -448,12 +448,13 @@ The package ships 3 layers, and the dependency only runs one way: `Steps` on `Ex
 - **`src/Extension`** is the Behat extension, in these directories:
   - `ServiceContainer/`: `BehatStepsExtension`, which reads the `behat_steps` configuration and builds the container, and `BackendProviderInterface`, which each backend provider implements to contribute to it. `ServiceContainer/Driver/` holds the `browserkit_http` browser driver factory.
   - `Registry/`: the backend, user, scenario tag and saved value registries.
-  - `Call/`: the call filter that replaces `{{ name }}` tokens with saved values once every `#[Transform]` has run, and the attribute that marks a step it leaves alone. Mark a step that runs its argument as code, and escape each value in the step.
+  - `Call/`: the call filter that replaces `{{ name }}` tokens with saved values once every `#[Transform]` has run, and the attribute that marks a step it leaves alone. Mark a step that runs its argument as code, and escape each value in the step. It also holds the result filter that cleans the message of each failure raised through this package.
   - `Auth/`: the authenticator and the basic authenticator.
   - `Context/`: the contracts the context initializer injects through, the initializer itself and the hook attribute reader.
   - `Config/`: option resolution and `ParametersTrait`, which reads the extension parameters.
   - `Browser/`: the browser capabilities with their adapters and resolver, the `DocumentElement` installed in place of Mink's own and `MinkAwareTrait`.
   - `Http/`: the factory behind the detached and bare HTTP clients and the default REST session.
+  - `Output/`: the sanitizer for text that quotes the site under test. A failure message passes through it on its own, so call it only where a step prints or writes to the output itself.
   - `Prerequisite/`: the prerequisite declarations and their reader.
   - `Hook/`, `Listener/`, `Selector/` and `Generator/`: the entity and user creation hooks, the per-scenario backend selection and skip-tag check, the `region` Mink selector and the starter-class generator.
   - `Drupal/`: what the extension needs for a Drupal site. `ServiceContainer/DrupalBackendProvider` adds the `drupal` and `drush` settings, the Drupal login text and selector defaults and the 2 backends' service definitions, and `Hook/` holds the node, term and language creation hooks.

@@ -10,6 +10,7 @@ use Behat\Hook\AfterStep;
 use Behat\Hook\BeforeScenario;
 use Behat\Testwork\Tester\Result\ExceptionResult;
 use DrevOps\BehatSteps\Extension\Config\Option;
+use DrevOps\BehatSteps\Extension\Output\OutputSanitizer;
 use DrevOps\BehatSteps\Steps\Helper\Web\JavascriptErrorTrait;
 
 /**
@@ -119,7 +120,7 @@ trait DiagnosticsTrait {
     }
 
     $property = new \ReflectionProperty(\Exception::class, 'message');
-    $property->setValue($exception, $exception->getMessage() . PHP_EOL . PHP_EOL . $block);
+    $property->setValue($exception, $exception->getMessage() . PHP_EOL . PHP_EOL . OutputSanitizer::sanitize($block));
   }
 
   /**

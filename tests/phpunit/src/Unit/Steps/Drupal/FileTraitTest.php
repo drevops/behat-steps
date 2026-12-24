@@ -5,6 +5,10 @@ declare(strict_types=1);
 namespace DrevOps\BehatSteps\Tests\Unit\Steps\Drupal;
 
 use Behat\Gherkin\Node\TableNode;
+use Behat\Mink\Driver\DriverInterface;
+use Behat\Mink\Exception\ExpectationException;
+use Behat\Mink\Mink;
+use Behat\Mink\Session;
 use DrevOps\BehatSteps\Backend\BlackboxBackendInterface;
 use DrevOps\BehatSteps\Backend\Drupal\DrupalBackendInterface;
 use DrevOps\BehatSteps\Backend\Drupal\DrushBackendInterface;
@@ -69,6 +73,78 @@ class FileTraitTest extends UnitTestCase {
     $context->fileAssertUnmanagedNotExists('public://missing.txt');
     $context->fileAssertUnmanagedContains('public://present.txt', 'debug=true');
     $context->fileAssertUnmanagedNotContains('public://present.txt', 'debug=false');
+  }
+
+  /**
+   * Tests that a saved value cannot move a file outside the written URI.
+   *
+   * @param string $method
+   *   The step to call.
+   * @param array<int, string> $args
+   *   The arguments after the URI.
+   */
+  #[DataProvider('dataProviderSavedValueStaysBelowTheUri')]
+  public function testSavedValueStaysBelowTheUri(string $method, array $args): void {
+    $drupal = $this->createMock(DrupalBackendInterface::class);
+    $drupal->expects($this->never())->method('fileExistsUnmanaged');
+    $drupal->expects($this->never())->method('fileReadUnmanaged');
+    $drupal->expects($this->never())->method('fileWriteUnmanaged');
+    $context = $this->createContext($drupal);
+    $context->savedValueSet('name', '../../settings.php');
+
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage('A saved value in the file URI must not hold a URL scheme, an absolute path or a ".." segment');
+
+    $context->{$method}($context->savedValueSubstitute('public://{{ name }}'), ...$args);
+  }
+
+  public static function dataProviderSavedValueStaysBelowTheUri(): \Iterator {
+    yield 'exists' => ['fileAssertUnmanagedExists', []];
+    yield 'not exists' => ['fileAssertUnmanagedNotExists', []];
+    yield 'contains' => ['fileAssertUnmanagedContains', ['a']];
+    yield 'not contains' => ['fileAssertUnmanagedNotContains', ['a']];
+    yield 'create' => ['fileCreateUnmanagedWithContent', ['a']];
+  }
+
+  public function testManagedFileRejectsSavedValueWithAbsolutePath(): void {
+    $drupal = $this->createStub(DrupalBackendInterface::class);
+    $drupal->method('moduleIsEnabled')->willReturn(TRUE);
+    $context = $this->createContext($drupal);
+    $context->savedValueSet('path', '/etc/passwd');
+
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage('A saved value in the file path must not hold');
+
+    $context->fileCreateEntity($context->savedValueSubstitute('{{ path }}'), new EntityStub('file', NULL, ['status' => 1]));
+  }
+
+  /**
+   * Tests that a failure quotes only the start of a long file.
+   *
+   * @param string $method
+   *   The step to call.
+   * @param string $content
+   *   The content the step looks for.
+   */
+  #[DataProvider('dataProviderFailureQuotesTheStartOfTheFile')]
+  public function testFailureQuotesTheStartOfTheFile(string $method, string $content): void {
+    $drupal = $this->createStub(DrupalBackendInterface::class);
+    $drupal->method('fileExistsUnmanaged')->willReturn(TRUE);
+    $drupal->method('fileReadUnmanaged')->willReturn(str_repeat('é', 201) . 'secret');
+    $context = $this->createContext($drupal);
+    $mink = new Mink(['default' => new Session($this->createStub(DriverInterface::class))]);
+    $mink->setDefaultSessionName('default');
+    $context->setMink($mink);
+
+    $this->expectException(ExpectationException::class);
+    $this->expectExceptionMessage('The file content "' . str_repeat('é', 200) . '..."');
+
+    $context->{$method}('public://present.txt', $content);
+  }
+
+  public static function dataProviderFailureQuotesTheStartOfTheFile(): \Iterator {
+    yield 'contains' => ['fileAssertUnmanagedContains', 'missing'];
+    yield 'not contains' => ['fileAssertUnmanagedNotContains', 'é'];
   }
 
   public function testWriteUnmanagedWritesThroughTheBackendAndTeardownDeletesTheFiles(): void {

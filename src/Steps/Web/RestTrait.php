@@ -14,11 +14,13 @@ use Behat\Step\Given;
 use Behat\Step\Then;
 use Behat\Step\When;
 use DrevOps\BehatSteps\Extension\Config\Option;
+use DrevOps\BehatSteps\Extension\Output\OutputSanitizer;
 use DrevOps\BehatSteps\Extension\ServiceContainer\BehatStepsExtension;
 use DrevOps\BehatSteps\Steps\Helper\Web\FixtureDirectoryTrait;
 use DrevOps\BehatSteps\Steps\Helper\Web\JsonPathTrait;
 use DrevOps\BehatSteps\Steps\Helper\Web\RequestHeadersTrait;
 use DrevOps\BehatSteps\Steps\Helper\Web\RestResponseTrait;
+use DrevOps\BehatSteps\Steps\Helper\Web\SavedValueTrait;
 use DrevOps\BehatSteps\Steps\Helper\Web\StringTrait;
 use Symfony\Component\BrowserKit\AbstractBrowser;
 use Symfony\Component\Mime\Part\DataPart;
@@ -56,6 +58,7 @@ trait RestTrait {
   use JsonPathTrait;
   use RequestHeadersTrait;
   use RestResponseTrait;
+  use SavedValueTrait;
   use StringTrait;
 
   /**
@@ -70,6 +73,16 @@ trait RestTrait {
     'client error' => 4,
     'server error' => 5,
   ];
+
+  /**
+   * The number of redirects a REST request follows before it fails.
+   */
+  protected const int REST_MAX_REDIRECTS = 20;
+
+  /**
+   * The server array keys of the headers that any site can receive.
+   */
+  protected const array REST_CONTENT_HEADERS = ['HTTP_ACCEPT' => TRUE, 'HTTP_ACCEPT_LANGUAGE' => TRUE];
 
   /**
    * The headers the REST steps set, sent with REST requests only.
@@ -247,7 +260,7 @@ trait RestTrait {
    */
   #[When('I send a REST :method request to :url with the following query parameters:')]
   public function restSendRequestWithQueryParameters(string $method, string $url, TableNode $parameters): void {
-    $this->restSend($method, $this->restBuildUrl($url, $this->restParseFields($parameters)));
+    $this->restSendContent($method, $this->restBuildUrl($url, $this->restParseFields($parameters)), NULL, NULL, $url);
   }
 
   /**
@@ -261,7 +274,7 @@ trait RestTrait {
    */
   #[When('I print the last REST response')]
   public function restPrintLastResponse(): void {
-    print $this->restResponseGetContent();
+    print OutputSanitizer::escape($this->restResponseGetContent());
   }
 
   /**
@@ -629,10 +642,16 @@ trait RestTrait {
    * @param string|null $content_type
    *   The content type of the body, which replaces one a header step set, or
    *   NULL to keep the header as it is.
+   * @param string|null $written_url
+   *   The URL as the step received it, when $url differs from it.
    */
-  protected function restSendContent(string $method, string $url, ?string $body, ?string $content_type = NULL): void {
+  protected function restSendContent(string $method, string $url, ?string $body, ?string $content_type = NULL, ?string $written_url = NULL): void {
     $browser = $this->restGetBrowser();
     $server = $this->restCreateServerArray();
+
+    if ($this->restHasSavedSite($written_url ?? $url)) {
+      $server = array_intersect_key($server, self::REST_CONTENT_HEADERS + ['CONTENT_TYPE' => TRUE]);
+    }
 
     if ($content_type !== NULL) {
       $server['CONTENT_TYPE'] = $content_type;
@@ -641,9 +660,100 @@ trait RestTrait {
     $this->restResponseTime = NULL;
     $started = microtime(TRUE);
 
-    $browser->request(strtoupper($method), $this->restResolveUrl($url), [], [], $server, $body);
+    $is_following = $browser->isFollowingRedirects();
+    $browser->followRedirects(FALSE);
+
+    try {
+      $browser->request(strtoupper($method), $this->restResolveUrl($url), [], [], $server, $body);
+
+      if ($is_following) {
+        $this->restFollowRedirects($browser, $server);
+      }
+    }
+    finally {
+      $browser->followRedirects($is_following);
+    }
 
     $this->restResponseTime = microtime(TRUE) - $started;
+  }
+
+  /**
+   * Follows the redirects of the last request, up to a limit.
+   *
+   * A redirect to another site gets no body and only the headers that
+   * negotiate content, because the others can hold credentials.
+   *
+   * @param \Symfony\Component\BrowserKit\AbstractBrowser<covariant object, covariant object> $browser
+   *   The browser, which has sent the request.
+   * @param array<string, string> $server
+   *   The server array of the request.
+   *
+   * @throws \RuntimeException
+   *   When the response is still a redirect after the last one allowed.
+   */
+  protected function restFollowRedirects(AbstractBrowser $browser, array $server): void {
+    $negotiation = array_intersect_key($server, self::REST_CONTENT_HEADERS);
+
+    for ($count = 0; TRUE; $count++) {
+      $status = $browser->getInternalResponse()->getStatusCode();
+      $location = $browser->getInternalResponse()->getHeader('Location');
+
+      if ($status < 300 || $status >= 400 || !is_string($location) || $location === '') {
+        return;
+      }
+
+      if ($count === self::REST_MAX_REDIRECTS) {
+        throw new \RuntimeException(sprintf('The REST request was redirected more than %d times.', self::REST_MAX_REDIRECTS));
+      }
+
+      $current = $browser->getInternalRequest()->getUri();
+      $target = preg_match('~^[/\\\\]{2}~', $location) === 1 ? parse_url($current, PHP_URL_SCHEME) . ':' . $location : $location;
+
+      if (preg_match('/^[a-z][a-z0-9+.-]*:/i', $target) !== 1 || $this->restIsSameSite($current, $target)) {
+        $browser->followRedirect();
+
+        continue;
+      }
+
+      $method = in_array($status, [301, 302, 303], TRUE) ? 'GET' : $browser->getInternalRequest()->getMethod();
+      $browser->request($method, $target, [], [], $negotiation);
+    }
+  }
+
+  /**
+   * Whether a saved value takes a request to a site other than the suite's.
+   *
+   * The site under test can choose a saved value, so the scenario's headers
+   * go to another host only when the step names it.
+   *
+   * @param string $url
+   *   The URL as the step received it.
+   */
+  protected function restHasSavedSite(string $url): bool {
+    $written = $this->savedValueReplace($url, static fn(): string => "\0");
+
+    if ($written === NULL || preg_match('~^https?://[^/?#\\\\\0]+([/?#\\\\]|$)~i', $written) === 1) {
+      return FALSE;
+    }
+
+    return !$this->restIsSameSite((string) $this->getMinkParameter('base_url'), $this->restResolveUrl($url));
+  }
+
+  /**
+   * Whether a redirect target belongs to the site that redirects to it.
+   *
+   * The site is the host, with or without 'www.', and its subdomains. A
+   * change from HTTPS to HTTP leaves the site.
+   */
+  protected function restIsSameSite(string $current, string $target): bool {
+    if (parse_url($current, PHP_URL_SCHEME) === 'https' && parse_url($target, PHP_URL_SCHEME) !== 'https') {
+      return FALSE;
+    }
+
+    $current_host = (string) preg_replace('/^www\./', '', strtolower((string) parse_url($current, PHP_URL_HOST)));
+    $target_host = (string) preg_replace('/^www\./', '', strtolower((string) parse_url($target, PHP_URL_HOST)));
+
+    return $target_host === $current_host || str_ends_with($target_host, '.' . $current_host);
   }
 
   /**
@@ -665,11 +775,15 @@ trait RestTrait {
   /**
    * Creates the value of a multipart field: text, or the file it names.
    *
+   * An '@' that a saved value starts with is text.
+   *
    * @param string $value
    *   The value, as restSendMultipartFields() takes it.
    */
   protected function restCreatePartValue(string $value): string|DataPart {
-    if (!str_starts_with($value, '@')) {
+    $written = $this->savedValueReplace($value, static fn(): string => ' ') ?? $value;
+
+    if (!str_starts_with($value, '@') || !str_starts_with($written, '@')) {
       return $value;
     }
 

@@ -353,8 +353,17 @@ trait CommandTrait {
       // Quotes nest inside a substitution or an expansion, a here-document
       // keeps them as text, and arithmetic evaluates a variable. A shell joins
       // lines at an escaped line break, so any of these can span 2 lines.
-      if (preg_match('/`|\$\(|\$\[|\(\(|<<|\$\{[^}]*\z/', str_replace("\\\n", '', $written)) === 1) {
+      if (preg_match('/`|\$\(|\$\[|\(\(|<</', str_replace("\\\n", '', $written)) === 1 || $this->commandHasOpenExpansion($written)) {
         throw new \RuntimeException(sprintf('The token "%s" comes after a command substitution, shell arithmetic or a here-document, or inside "${ }", where the shell could split or evaluate the saved value. Move the token before it, or run the commands in separate steps.', $piece['text']));
+      }
+
+      $written .= $piece['text'];
+      $rest = substr($command, strlen($written));
+
+      // A numeric operator of '[[ ]]' and an array subscript evaluate the
+      // value they receive, as arithmetic does.
+      if ((preg_match('/\[\[(?:(?!\]\]).)*\z/s', $written, $matches) === 1 && preg_match('/\s-(?:eq|ne|lt|le|gt|ge|v)\s/', $matches[0] . explode(']]', $rest)[0]) === 1) || (preg_match('/\w\[[^\]]*\z/', $written) === 1 && preg_match('/^[^\]]*\]\+?=/', $rest) === 1)) {
+        throw new \RuntimeException(sprintf('The shell would evaluate the saved value of the token "%s" as arithmetic. Use "[ ]" to compare numbers, and keep the token out of an array subscript.', $piece['text']));
       }
 
       [$word, $quote] = $this->savedValueParseWord($pending, $word, $quote, TRUE);
@@ -363,7 +372,8 @@ trait CommandTrait {
       if ($quote !== '#') {
         // Match dashes at the start of the word up to the value's first
         // character. A variable before them can be empty or end in a space.
-        if ($value !== '' && preg_match('/(^|\$(\{[^}]*\}|\w+|[^\w{]))-+.?\z/s', $word . $value[0]) === 1) {
+        // A brace expansion makes a word of each item in it.
+        if ($value !== '' && preg_match('/(^|\$((?<nested>\{(?:[^{}]++|(?&nested))*\})|\w+|[^\w{])' . ($this->commandHasOpenBrace($written) ? '|[{,]' : '') . ')-+.?\z/s', $word . $value[0]) === 1) {
           throw new \RuntimeException(sprintf('The command could read the saved value "%s" as an option, because the value or the text right before it starts with "-".', $value));
         }
 
@@ -386,6 +396,38 @@ trait CommandTrait {
     }
 
     return [$result, $environment];
+  }
+
+  /**
+   * Whether a command ends inside a '${ }' expansion.
+   *
+   * A quote in an expansion can hold a brace that does not end it, so an
+   * expansion with a quote counts as open.
+   *
+   * @param string $command
+   *   The command up to a token.
+   */
+  protected function commandHasOpenExpansion(string $command): bool {
+    $command = (string) preg_replace(['/\\\\\n/', '/\{\{[^{}\r\n]+\}\}/'], '', $command);
+
+    do {
+      $command = (string) preg_replace('/\$\{[^{}\'"\\\\]*\}/', '', $command, -1, $count);
+    } while ($count > 0);
+
+    return str_contains($command, '${');
+  }
+
+  /**
+   * Whether a command ends inside a brace of a shell word.
+   *
+   * @param string $command
+   *   The command up to and including a token. A brace inside quotes, or in a
+   *   token, does not count.
+   */
+  protected function commandHasOpenBrace(string $command): bool {
+    $unquoted = preg_replace(['/\{\{[^{}\r\n]+\}\}/', '/\'[^\']*(?:\'|\z)|"(?:\\\\.|[^"\\\\])*(?:"|\z)|\\\\./s'], '', $command);
+
+    return preg_match('/\{[^\s;|&()<>]*\z/', (string) $unquoted) === 1;
   }
 
   /**

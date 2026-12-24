@@ -8,6 +8,7 @@ use Behat\Step\Then;
 use Behat\Step\When;
 use DrevOps\BehatSteps\Backend\Drupal\Capability\DrushCapabilityInterface;
 use DrevOps\BehatSteps\Extension\Call\Attribute\KeepSavedValueTokens;
+use DrevOps\BehatSteps\Extension\Output\OutputSanitizer;
 use DrevOps\BehatSteps\Steps\Exception\AssertionException;
 use DrevOps\BehatSteps\Steps\Helper\Drupal\StaticCacheTrait;
 use DrevOps\BehatSteps\Steps\Helper\Web\SavedValueTrait;
@@ -129,7 +130,7 @@ trait DrushTrait {
    */
   #[When('I print the last drush output')]
   public function drushPrintOutput(): void {
-    print $this->drushGetOutput();
+    print OutputSanitizer::escape($this->drushGetOutput());
   }
 
   /**

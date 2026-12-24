@@ -134,6 +134,36 @@ class CookieTraitTest extends UnitTestCase {
   }
 
   /**
+   * Tests how a failure shows the value of a cookie.
+   *
+   * @param string $value
+   *   The value the cookie holds.
+   * @param string $expected
+   *   The value the message shows.
+   */
+  #[DataProvider('dataProviderFailureShortensLongValue')]
+  public function testFailureShortensLongValue(string $value, string $expected): void {
+    AnyDriverAdapter::$cookies = [['name' => 'id', 'value' => $value]];
+
+    try {
+      $this->testObject->cookieAssertExists('id', 'other');
+      $this->fail('A cookie with another value passed.');
+    }
+    catch (ExpectationException $exception) {
+      $this->assertSame(sprintf('The cookie "id" was set with the value "%s", but it should be "other".', $expected), $exception->getMessage());
+    }
+    finally {
+      AnyDriverAdapter::$cookies = [];
+    }
+  }
+
+  public static function dataProviderFailureShortensLongValue(): \Iterator {
+    yield 'short' => ['dark', 'dark'];
+    yield 'at the limit' => [str_repeat('a', 16), str_repeat('a', 16)];
+    yield 'long' => ['abcd' . str_repeat('e', 28), 'abcd... (32 characters)'];
+  }
+
+  /**
    * Tests that an attribute the browser driver cannot tell never passes.
    *
    * @param string $method

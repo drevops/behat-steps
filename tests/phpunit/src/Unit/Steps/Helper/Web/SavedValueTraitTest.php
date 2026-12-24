@@ -38,6 +38,59 @@ class SavedValueTraitTest extends UnitTestCase {
     $this->assertSame('42', $context->savedValueSubstitute('{{ order_id }}'));
   }
 
+  public function testReplaceRebuildsArgumentWithSavedValue(): void {
+    $context = new SavedValueTraitTestImplementation();
+    $context->savedValueSet('name', 'a"b');
+
+    $this->assertSame('<A"B> x', $context->callReplace($context->savedValueSubstitute('{{ name }} x')));
+    $this->assertNull($context->callReplace('written'));
+  }
+
+  /**
+   * Tests the paths a saved value may be part of.
+   *
+   * @param string $text
+   *   The path, with a token naming the value.
+   * @param string $value
+   *   The saved value.
+   * @param bool $is_accepted
+   *   Whether the path is accepted.
+   */
+  #[DataProvider('dataProviderRequireRelativePath')]
+  public function testRequireRelativePath(string $text, string $value, bool $is_accepted): void {
+    $context = new SavedValueTraitTestImplementation();
+    $context->savedValueSet('value', $value);
+    $path = $context->savedValueSubstitute($text);
+
+    if (!$is_accepted) {
+      $this->expectException(\RuntimeException::class);
+      $this->expectExceptionMessage(sprintf('A saved value in the file path must not hold a URL scheme, an absolute path or a ".." segment, but the result is "%s". Write that part in the step.', $path));
+    }
+
+    $context->callRequireRelativePath($path);
+    $this->addToAssertionCount(1);
+  }
+
+  public static function dataProviderRequireRelativePath(): \Iterator {
+    yield 'no saved value' => ['../a', '', TRUE];
+    yield 'file name' => ['{{ value }}', 'report.pdf', TRUE];
+    yield 'directory and name' => ['{{ value }}', 'docs/report..final.pdf', TRUE];
+    yield 'name after a written scheme' => ['public://{{ value }}', 'report.pdf', TRUE];
+    yield 'name after a written absolute path' => ['/app/{{ value }}', 'report.pdf', TRUE];
+    yield 'name after a written parent' => ['../{{ value }}', 'report.pdf', TRUE];
+    yield 'scheme' => ['{{ value }}', 'php://filter/resource=a', FALSE];
+    yield 'scheme name' => ['{{ value }}://settings.php', 'private', FALSE];
+    yield 'end of a scheme' => ['private{{ value }}', '://settings.php', FALSE];
+    yield 'absolute path' => ['{{ value }}', '/etc/passwd', FALSE];
+    yield 'absolute path after a space' => ['{{ value }}', ' /etc/passwd', FALSE];
+    yield 'Windows path' => ['{{ value }}', 'C:\\secret', FALSE];
+    yield 'absolute path in a list' => ['a.pdf, {{ value }}', '/etc/passwd', FALSE];
+    yield 'parent' => ['public://{{ value }}', '../private/a', FALSE];
+    yield 'parent in the middle' => ['public://{{ value }}', 'a/../../b', FALSE];
+    yield 'half of a parent' => ['public://.{{ value }}', './private/a', FALSE];
+    yield 'parent with backslashes' => ['public://{{ value }}', '..\\a', FALSE];
+  }
+
   /**
    * Tests the word and the quote open at the end of a command line.
    *
@@ -115,6 +168,20 @@ class SavedValueTraitTestImplementation {
    */
   public function callParseWord(string $text, bool $is_shell): array {
     return $this->savedValueParseWord($text, NULL, NULL, $is_shell);
+  }
+
+  /**
+   * Mark each saved value in an argument and put it in upper case.
+   */
+  public function callReplace(string $text): ?string {
+    return $this->savedValueReplace($text, static fn(string $value): string => '<' . strtoupper($value) . '>');
+  }
+
+  /**
+   * Check the saved values in a path.
+   */
+  public function callRequireRelativePath(string $path): void {
+    $this->savedValueRequireRelativePath($path, 'the file path');
   }
 
 }

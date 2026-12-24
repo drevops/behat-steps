@@ -2220,7 +2220,7 @@ Assert that the response validates against a DTD
 </details>
 
 <details>
-  <summary><code>public function xmlAssertResponseMatchesRelaxNg(string $schema): void</code></summary>
+  <summary><code>public function xmlAssertResponseMatchesRelaxNg(string $schema, bool $is_isolated = FALSE): void</code></summary>
 
 <br/>
 Assert that the response validates against a RelaxNG schema
@@ -2229,7 +2229,7 @@ Assert that the response validates against a RelaxNG schema
 </details>
 
 <details>
-  <summary><code>public function xmlAssertResponseMatchesXsd(string $schema): void</code></summary>
+  <summary><code>public function xmlAssertResponseMatchesXsd(string $schema, bool $is_isolated = FALSE): void</code></summary>
 
 <br/>
 Assert that the response validates against an XSD schema

@@ -269,6 +269,47 @@ class JsonTraitTest extends UnitTestCase {
   }
 
   /**
+   * Tests that a saved value cannot name the document of a schema reference.
+   *
+   * @param string $schema
+   *   The schema, with a token naming the value.
+   * @param string $value
+   *   The saved value.
+   * @param string|null $expected_reference
+   *   The reference the failure names, or NULL when the schema is accepted.
+   */
+  #[DataProvider('dataProviderSchemaReference')]
+  public function testSchemaReference(string $schema, string $value, ?string $expected_reference): void {
+    $this->testObject->jsonSetContent(new PyStringNode(['{"id": 42}'], 1));
+    $this->testObject->savedValueSet('value', $value);
+
+    if ($expected_reference !== NULL) {
+      $this->expectException(\RuntimeException::class);
+      $this->expectExceptionMessage(sprintf('The JSON schema refers to "%s" through a saved value. Write a reference to another document in the step.', $expected_reference));
+    }
+
+    $this->testObject->jsonAssertMatchesSchema(new PyStringNode([$this->testObject->savedValueSubstitute($schema)], 1));
+    $this->addToAssertionCount(1);
+  }
+
+  public static function dataProviderSchemaReference(): \Iterator {
+    yield 'value of a constraint' => ['{"properties": {"id": {"enum": [{{ value }}]}}}', '42', NULL];
+    yield 'reference inside the schema' => ['{"definitions": {"id": {"enum": [{{ value }}]}}, "properties": {"id": {"$ref": "#/definitions/id"}}}', '42', NULL];
+    yield 'reference to a URL' => ['{"$ref": "{{ value }}"}', 'http://169.254.169.254/latest', 'http://169.254.169.254/latest'];
+    yield 'part of a reference' => ['{"$ref": "file:///app/{{ value }}"}', 'a.json', 'file:///app/a.json'];
+    yield 'reference added next to a value' => ['{"title": "{{ value }}"}', 'a", "$ref": "file:///etc/passwd', 'file:///etc/passwd'];
+    yield 'escaped reference' => ['{"title": "{{ value }}"}', 'a", "\u0024ref": "file:///etc/passwd', 'file:///etc/passwd'];
+  }
+
+  public function testPrintLastResponseEscapesControlCharacters(): void {
+    $this->testObject->jsonSetContent(new PyStringNode(["{\"name\": \"a\u{9B}31mb\"}"], 1));
+
+    $this->expectOutputString("{\n    \"name\": \"a 31mb\"\n}");
+
+    $this->testObject->jsonPrintLastResponse();
+  }
+
+  /**
    * Tests the text a JSON scalar is saved as.
    *
    * @param string $path

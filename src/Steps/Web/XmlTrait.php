@@ -14,8 +14,10 @@ use Behat\Mink\Exception\ExpectationException;
 use Behat\Step\Given;
 use Behat\Step\Then;
 use Behat\Step\When;
+use DrevOps\BehatSteps\Extension\Output\OutputSanitizer;
 use DrevOps\BehatSteps\Steps\Helper\Web\FixtureDirectoryTrait;
 use DrevOps\BehatSteps\Steps\Helper\Web\RestResponseTrait;
+use DrevOps\BehatSteps\Steps\Helper\Web\SavedValueTrait;
 use DrevOps\BehatSteps\Steps\Helper\Web\StringTrait;
 
 /**
@@ -37,6 +39,7 @@ trait XmlTrait {
 
   use FixtureDirectoryTrait;
   use RestResponseTrait;
+  use SavedValueTrait;
   use StringTrait;
 
   /**
@@ -136,7 +139,7 @@ trait XmlTrait {
       throw new \RuntimeException('Failed to format the XML response.');
     }
 
-    print $output;
+    print OutputSanitizer::escape($output);
   }
 
   /**
@@ -525,7 +528,7 @@ trait XmlTrait {
    */
   #[Then('the response should match the following XSD schema:')]
   public function xmlAssertMatchesXsd(PyStringNode $schema): void {
-    $this->xmlAssertResponseMatchesXsd($schema->getRaw());
+    $this->xmlAssertResponseMatchesXsd($schema->getRaw(), $this->xmlHasSavedValue($schema));
   }
 
   /**
@@ -595,7 +598,7 @@ trait XmlTrait {
    */
   #[Then('the response should match the following RelaxNG schema:')]
   public function xmlAssertMatchesRelaxNg(PyStringNode $schema): void {
-    $this->xmlAssertResponseMatchesRelaxNg($schema->getRaw());
+    $this->xmlAssertResponseMatchesRelaxNg($schema->getRaw(), $this->xmlHasSavedValue($schema));
   }
 
   /**
@@ -836,16 +839,15 @@ trait XmlTrait {
    *
    * @param string $schema
    *   The XSD schema source.
+   * @param bool $is_isolated
+   *   TRUE to load no document the schema refers to.
    */
-  public function xmlAssertResponseMatchesXsd(string $schema): void {
+  public function xmlAssertResponseMatchesXsd(string $schema, bool $is_isolated = FALSE): void {
     $this->xmlEnsureDocument();
 
-    libxml_clear_errors();
-    $is_valid = @$this->xmlDocument->schemaValidateSource($schema);
-    $errors = libxml_get_errors();
-    libxml_clear_errors();
+    $errors = $this->xmlValidateSchema($schema, FALSE, $is_isolated);
 
-    if (!$is_valid) {
+    if ($errors !== NULL) {
       throw new ExpectationException(sprintf('The response does not match the XSD schema: %s.', $this->xmlFormatErrors($errors)), $this->httpRestSession()->getDriver());
     }
   }
@@ -855,17 +857,65 @@ trait XmlTrait {
    *
    * @param string $schema
    *   The RelaxNG schema source.
+   * @param bool $is_isolated
+   *   TRUE to load no document the schema refers to.
    */
-  public function xmlAssertResponseMatchesRelaxNg(string $schema): void {
+  public function xmlAssertResponseMatchesRelaxNg(string $schema, bool $is_isolated = FALSE): void {
     $this->xmlEnsureDocument();
 
-    libxml_clear_errors();
-    $is_valid = @$this->xmlDocument->relaxNGValidateSource($schema);
-    $errors = libxml_get_errors();
+    $errors = $this->xmlValidateSchema($schema, TRUE, $is_isolated);
+
+    if ($errors !== NULL) {
+      throw new ExpectationException(sprintf('The response does not match the RelaxNG schema: %s.', $this->xmlFormatErrors($errors)), $this->httpRestSession()->getDriver());
+    }
+  }
+
+  /**
+   * Whether a multi-line argument holds a saved value.
+   */
+  protected function xmlHasSavedValue(PyStringNode $argument): bool {
+    foreach ($argument->getStrings() as $line) {
+      if ($this->savedValueReplace($line, static fn(): string => '') !== NULL) {
+        return TRUE;
+      }
+    }
+
+    return FALSE;
+  }
+
+  /**
+   * Validate the current document against a schema.
+   *
+   * @param string $schema
+   *   The schema source.
+   * @param bool $is_relax_ng
+   *   TRUE for a RelaxNG schema, FALSE for an XSD one.
+   * @param bool $is_isolated
+   *   TRUE to load no document the schema refers to.
+   *
+   * @return array<\LibXMLError>|null
+   *   The errors, or NULL when the document is valid.
+   */
+  protected function xmlValidateSchema(string $schema, bool $is_relax_ng, bool $is_isolated): ?array {
+    $original_loader = function_exists('libxml_get_external_entity_loader') ? libxml_get_external_entity_loader() : NULL;
+
+    if ($is_isolated) {
+      libxml_set_external_entity_loader(static fn(): null => NULL);
+    }
+
     libxml_clear_errors();
 
-    if (!$is_valid) {
-      throw new ExpectationException(sprintf('The response does not match the RelaxNG schema: %s.', $this->xmlFormatErrors($errors)), $this->httpRestSession()->getDriver());
+    try {
+      $is_valid = $is_relax_ng ? @$this->xmlDocument->relaxNGValidateSource($schema) : @$this->xmlDocument->schemaValidateSource($schema);
+
+      return $is_valid ? NULL : libxml_get_errors();
+    }
+    finally {
+      libxml_clear_errors();
+
+      if ($is_isolated) {
+        libxml_set_external_entity_loader($original_loader);
+      }
     }
   }
 

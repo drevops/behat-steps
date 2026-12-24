@@ -22,6 +22,8 @@ use DrevOps\BehatSteps\Extension\Prerequisite\Prerequisite;
 use DrevOps\BehatSteps\Steps\Helper\Drupal\EntityLifecycleTrait;
 use DrevOps\BehatSteps\Steps\Helper\Drupal\QueryTrait;
 use DrevOps\BehatSteps\Steps\Helper\Web\FixtureDirectoryTrait;
+use DrevOps\BehatSteps\Steps\Helper\Web\SavedValueTrait;
+use DrevOps\BehatSteps\Steps\Helper\Web\StringTrait;
 
 /**
  * Manage Drupal file entities with upload and storage operations.
@@ -41,6 +43,8 @@ trait FileTrait {
   use EntityLifecycleTrait;
   use FixtureDirectoryTrait;
   use QueryTrait;
+  use SavedValueTrait;
+  use StringTrait;
 
   /**
    * Unmanaged file URIs.
@@ -191,6 +195,8 @@ trait FileTrait {
    */
   #[Then('the unmanaged file at the URI :uri should exist')]
   public function fileAssertUnmanagedExists(string $uri): void {
+    $this->savedValueRequireRelativePath($uri, 'the file URI');
+
     if (!$this->backendFor(FileCapabilityInterface::class)->fileExistsUnmanaged($uri)) {
       throw new ExpectationException(sprintf('The file "%s" does not exist.', $uri), $this->getSession()->getDriver());
     }
@@ -207,6 +213,8 @@ trait FileTrait {
    */
   #[Then('the unmanaged file at the URI :uri should not exist')]
   public function fileAssertUnmanagedNotExists(string $uri): void {
+    $this->savedValueRequireRelativePath($uri, 'the file URI');
+
     if ($this->backendFor(FileCapabilityInterface::class)->fileExistsUnmanaged($uri)) {
       throw new ExpectationException(sprintf('The file "%s" exists, but it should not.', $uri), $this->getSession()->getDriver());
     }
@@ -226,7 +234,7 @@ trait FileTrait {
     $file_content = $this->fileGetUnmanagedContent($uri);
 
     if (!str_contains($file_content, $content)) {
-      throw new ExpectationException(sprintf('The file content "%s" does not contain "%s".', $file_content, $content), $this->getSession()->getDriver());
+      throw new ExpectationException(sprintf('The file content "%s" does not contain "%s".', $this->stringFormatExcerpt($file_content), $content), $this->getSession()->getDriver());
     }
   }
 
@@ -244,7 +252,7 @@ trait FileTrait {
     $file_content = $this->fileGetUnmanagedContent($uri);
 
     if (str_contains($file_content, $content)) {
-      throw new ExpectationException(sprintf('The file content "%s" contains "%s", but it should not.', $file_content, $content), $this->getSession()->getDriver());
+      throw new ExpectationException(sprintf('The file content "%s" contains "%s", but it should not.', $this->stringFormatExcerpt($file_content), $content), $this->getSession()->getDriver());
     }
   }
 
@@ -262,6 +270,8 @@ trait FileTrait {
    *   When the directory cannot be created or the file cannot be written.
    */
   public function fileWriteUnmanaged(string $uri, string $content): void {
+    $this->savedValueRequireRelativePath($uri, 'the file URI');
+
     $this->backendFor(FileCapabilityInterface::class)->fileWriteUnmanaged($uri, $content);
 
     $this->fileUnmanagedUris[] = $uri;
@@ -282,6 +292,8 @@ trait FileTrait {
    *   When the file cannot be read.
    */
   public function fileGetUnmanagedContent(string $uri): string {
+    $this->savedValueRequireRelativePath($uri, 'the file URI');
+
     $backend = $this->backendFor(FileCapabilityInterface::class);
 
     if (!$backend->fileExistsUnmanaged($uri)) {
@@ -368,6 +380,9 @@ trait FileTrait {
     $backend = $this->backendFor(FileCapabilityInterface::class);
 
     $this->assertPrerequisites(__TRAIT__);
+
+    $this->savedValueRequireRelativePath($path, 'the file path');
+    $this->savedValueRequireRelativePath((string) $uri, 'the file URI');
 
     $path = ltrim($path, '/');
     $path = $this->fixtureDirectoryFindFile($path) ?? $path;
