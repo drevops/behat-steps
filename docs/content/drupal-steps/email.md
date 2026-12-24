@@ -13,7 +13,7 @@ custom_edit_url: null
 >  Test Drupal email functionality with content verification.
 >  - Capture and examine outgoing emails with header and body validation.
 >  - Follow links and test attachments within email content.
->  - Limit the hosts a followed link can lead to with the `allowed_hosts` extension option.
+>  - Fail a step whose link is on, or redirects to a page on, a host the `allowed_hosts` extension option leaves out.
 >  - Configure mail handler systems for proper test isolation.
 >  
 >  Skip processing with tag: `@behat-steps-skip:EmailTrait`.

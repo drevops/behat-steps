@@ -82,6 +82,20 @@ Feature: Login
     Then it should pass
 
   @test-trait:Drupal\UserTrait
+  Scenario: Assert that a login works on the base URL host when no other host is allowed in a real browser
+    Given a configuration with the extension options:
+      """
+      'allowed_hosts' => [],
+      """
+    And some behat configuration
+    And scenario steps tagged with "@javascript":
+      """
+      Given I am logged in as a user with the role "administrator"
+      """
+    When I run "behat --no-colors"
+    Then it should pass
+
+  @test-trait:Drupal\UserTrait
   Scenario: Assert that a login fails on a host that is not allowed
     Given a configuration with the extension options:
       """

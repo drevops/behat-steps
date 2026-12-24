@@ -209,7 +209,7 @@ final class BehatStepsExtension implements ExtensionInterface {
       ->end()
       ->variableNode('allowed_hosts')
         ->defaultNull()
-        ->info('The hosts, besides the one of Mink\'s "base_url", that the login steps can fill in the login form on and the email link steps can follow a link to. Without a list, the default, both work on any host. With one, a step fails before it opens a URL on another host, and fails when a URL redirects to one, so the login steps never type a password there. An empty list allows only the host of "base_url". An entry is a whole host name, without a scheme, a port, a path or a wildcard, and it matches every port of that host. The one-time login link step isn\'t checked.' . PHP_EOL
+        ->info('The hosts, besides the one of Mink\'s "base_url", that the login steps can fill in the login form on and the email link steps can follow a link to. Without a list, the default, both work on any host. With one, a step fails before it opens a URL on another host. The browser follows redirects on its own, so a step checks the page they end on and fails when that page is on another host. The login steps check the page again right before they type the password and submit the form. An empty list allows only the host of "base_url". An entry is a whole host name, without a scheme, a port, a path or a wildcard, and it matches every port of that host. The one-time login link step isn\'t checked.' . PHP_EOL
           . '  - sso.example.com' . PHP_EOL
           . '  - accounts.example.com' . PHP_EOL)
         ->validate()

@@ -23,6 +23,9 @@ trait AllowedHostsTrait {
   /**
    * Visits a URL, asserting its host and the host of the page it leads to.
    *
+   * The browser follows redirects on its own, so a host between the URL and the
+   * final page is not checked.
+   *
    * @param string $url
    *   The absolute URL to visit.
    *

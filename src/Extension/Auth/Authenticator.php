@@ -98,10 +98,11 @@ final class Authenticator implements AuthenticatorInterface, FastLogoutInterface
       throw new ElementNotFoundException($session->getDriver(), 'submit button', 'css', 'login form');
     }
 
+    $this->assertPageOnAllowedHost();
+
     // The login URL can redirect, so the wait compares against the URL the
     // form is submitted from.
     $form_url = $session->getCurrentUrl();
-    $this->assertAllowedHost($form_url);
     $login_element->click();
 
     $navigation_wait = $this->getLoginSignalWait();
