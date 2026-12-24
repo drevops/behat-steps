@@ -25,6 +25,7 @@ use DrevOps\BehatSteps\Extension\Context\BackendAwareInterface;
 use DrevOps\BehatSteps\Extension\Http\HttpClientFactory;
 use DrevOps\BehatSteps\Extension\Http\HttpClientFactoryInterface;
 use DrevOps\BehatSteps\Extension\Http\HttpIdentity;
+use DrevOps\BehatSteps\Extension\Http\ScopedCookieJar;
 use DrevOps\BehatSteps\Extension\Registry\BackendRegistry;
 use DrevOps\BehatSteps\Tests\Unit\Extension\Fixtures\PrerequisiteContext;
 use DrevOps\BehatSteps\Tests\Unit\Extension\Fixtures\SamplePrerequisiteTrait;
@@ -181,6 +182,8 @@ class WebRawContextTest extends UnitTestCase {
         ['name' => 'unknown', 'value' => '5'],
         ['name' => 'twice', 'value' => '6', 'domain' => '.example.com', 'secure' => TRUE],
         ['name' => 'twice', 'value' => '7', 'domain' => 'www.example.com'],
+        ['name' => 'widened', 'value' => '8', 'domain' => 'www.example.com'],
+        ['name' => 'widened', 'value' => '9', 'domain' => '.www.example.com'],
       ],
     ]);
     $driver = $this->createStub(ChromeDriver::class);
@@ -194,8 +197,18 @@ class WebRawContextTest extends UnitTestCase {
 
     $identity = $this->captureDetachedIdentity($context);
 
-    $this->assertSame(['host' => '1', 'parent' => '2', 'unknown' => '5', 'twice' => '7'], $identity->cookies);
+    $this->assertSame(['host' => '1', 'parent' => '2', 'unknown' => '5', 'twice' => '7', 'widened' => '9'], $identity->cookies);
     $this->assertSame(['host'], $identity->secureCookies);
+    $this->assertSame(['parent' => '.example.com', 'widened' => '.www.example.com'], $identity->cookieDomains);
+  }
+
+  public function testHttpDetachedClientCarriesTheCookiesOfAnIpv6Host(): void {
+    $page = new MockResponse('<html><body>Page</body></html>', ['response_headers' => ['Set-Cookie: SESS=abc; path=/']]);
+    $jar = new ScopedCookieJar();
+    $context = $this->createBrowserKitContext(new HttpBrowser(new MockHttpClient($page), NULL, $jar));
+    $context->getSession()->visit('http://[0:0:0:0:0:0:0:1]/page');
+
+    $this->assertSame(['SESS' => 'abc'], $this->captureDetachedIdentity($context)->cookies);
   }
 
   public function testHttpDetachedClientBeforeAnyPageCarriesNoCookies(): void {

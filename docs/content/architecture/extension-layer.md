@@ -22,7 +22,7 @@ Each entry names a place where Behat or Mink lets an extension in, then the piec
 - Result filters: `FailureMessageFilter` cleans the message of each failure raised through Behat Steps before Behat prints it. It replaces control characters, removes the credentials of a URL and hides the hash of a one-time login link.
 - Attribute readers: `HookAttributeReader` turns `#[BeforeNodeCreate]` and the other creation hook attributes into hooks.
 - Class generator: `ClassGenerator` writes the starter context of `behat --init`, which extends `WebRawContext`.
-- Mink's browser driver factories: `BrowserKitFactory` builds `browserkit_http` sessions exactly as Mink does, and records their `http_client_parameters` for the HTTP clients.
+- Mink's browser driver factories: `BrowserKitFactory` builds `browserkit_http` sessions as Mink does, gives each one a cookie jar that scopes cookies as a browser does, and records their `http_client_parameters` for the HTTP clients.
 - Mink's selectors: `RegionSelector` adds the `region` selector, which turns a region name from `regions` into its CSS.
 - Mink's `DocumentElement`: a `DocumentElement` of Behat Steps' own takes its place, so the page text a step reads matches what a browser renders.
 
@@ -58,7 +58,7 @@ The layer also holds these pieces:
 
 - `Prerequisite` and `PrerequisiteReader` let a trait declare what it needs from the site in a `<prefix>Prerequisites()` method. `WebRawContext::assertPrerequisites()` checks the declaration and fails the scenario with a message that names what's missing.
 - `Extension\Browser` holds the browser capabilities, 1 adapter per browser driver and the resolver behind `browserDriverFor()`. [Browsers](../guides/browsers.md) compares what each browser driver provides.
-- `Extension\Http` holds the factory behind the detached and bare clients and the default REST session, which [HTTP clients](../guides/http-clients.md) covers.
+- `Extension\Http` holds the factory behind the detached and bare clients and the default REST session, and the cookie jar that decides which hosts a cookie goes to, which [HTTP clients](../guides/http-clients.md) covers.
 
 ## The Drupal half
 

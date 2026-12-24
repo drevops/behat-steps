@@ -102,7 +102,7 @@ class HttpClientFactoryTest extends UnitTestCase {
   #[DataProvider('dataProviderDetachedBrowserSendsTheIdentityToTheSite')]
   public function testDetachedBrowserSendsTheIdentityToTheSite(string $url, ?string $cookie, ?string $token, ?string $authorization): void {
     $factory = new HttpClientFactory($this->createRecordingClient(), 'http://example.com');
-    $identity = new HttpIdentity(['SESS' => 'abc'], 'http://example.com/page', ['X-Token' => 't1'], ['username' => 'bob', 'password' => 'pw']);
+    $identity = new HttpIdentity(['SESS' => 'abc', 'shared' => 'yes'], 'http://example.com/page', ['X-Token' => 't1'], ['username' => 'bob', 'password' => 'pw'], [], ['shared' => '.example.com']);
 
     $factory->createDetached($identity)->request('GET', $url);
 
@@ -112,9 +112,39 @@ class HttpClientFactoryTest extends UnitTestCase {
   }
 
   public static function dataProviderDetachedBrowserSendsTheIdentityToTheSite(): \Iterator {
-    yield 'the site' => ['http://example.com/file', 'SESS=abc', 't1', 'Basic ' . base64_encode('bob:pw')];
-    yield 'a subdomain of the site' => ['http://files.example.com/file', 'SESS=abc', NULL, NULL];
+    yield 'the site' => ['http://example.com/file', 'SESS=abc; shared=yes', 't1', 'Basic ' . base64_encode('bob:pw')];
+    yield 'a subdomain of the site' => ['http://files.example.com/file', 'shared=yes', NULL, NULL];
     yield 'a third-party host' => ['https://cdn.example.org/file', NULL, NULL, NULL];
+  }
+
+  /**
+   * Tests that a browser keeps a cookie it receives within its scope.
+   *
+   * @param string $browser
+   *   The browser to build: 'bare' or 'detached'.
+   */
+  #[DataProvider('dataProviderReceivedCookieKeepsItsScope')]
+  public function testReceivedCookieKeepsItsScope(string $browser): void {
+    $transport = new MockHttpClient(function (string $method, string $url, array $options): MockResponse {
+      $this->requests[] = ['url' => $url, 'options' => $options];
+
+      return new MockResponse('', ['response_headers' => ['Set-Cookie: host=1; Path=/', 'Set-Cookie: shared=2; Path=/; Domain=example.com']]);
+    });
+    $factory = new HttpClientFactory($transport, 'http://example.com');
+    $client = $browser === 'bare' ? $factory->createBare() : $factory->createDetached(new HttpIdentity());
+
+    $client->request('GET', 'http://example.com/');
+    $client->request('GET', 'http://example.com/');
+    $client->request('GET', 'http://api.example.com/');
+
+    $this->assertNull($this->readRequestHeader(0, 'Cookie'));
+    $this->assertSame('host=1; shared=2', $this->readRequestHeader(1, 'Cookie'));
+    $this->assertSame('shared=2', $this->readRequestHeader(2, 'Cookie'));
+  }
+
+  public static function dataProviderReceivedCookieKeepsItsScope(): \Iterator {
+    yield 'bare' => ['bare'];
+    yield 'detached, which the REST session is built on' => ['detached'];
   }
 
   /**

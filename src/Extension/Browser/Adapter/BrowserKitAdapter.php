@@ -12,7 +12,6 @@ use DrevOps\BehatSteps\Extension\Browser\Capability\HttpClientCapabilityInterfac
 use DrevOps\BehatSteps\Extension\Browser\Capability\RequestHeaderCapabilityInterface;
 use Symfony\Component\BrowserKit\AbstractBrowser;
 use Symfony\Component\BrowserKit\Cookie;
-use Symfony\Component\BrowserKit\CookieJar;
 
 /**
  * Capabilities of a BrowserKit-based browser driver.
@@ -55,14 +54,7 @@ class BrowserKitAdapter extends BrowserAdapterBase implements CookieCapabilityIn
 
       $name = $cookie->getName();
 
-      if (isset($cookies[$name]) || ($resolved[$name] ?? NULL) !== $cookie->getRawValue()) {
-        continue;
-      }
-
-      $own_jar = new CookieJar();
-      $own_jar->set($cookie);
-
-      if ($own_jar->allValues($url) === []) {
+      if (isset($cookies[$name]) || ($resolved[$name] ?? NULL) !== $cookie->getRawValue() || !$this->cookieIsVisible($cookie)) {
         continue;
       }
 
@@ -81,10 +73,10 @@ class BrowserKitAdapter extends BrowserAdapterBase implements CookieCapabilityIn
    * {@inheritdoc}
    */
   public function cookieSet(string $name, string $value): void {
-    $host = (string) parse_url($this->driver->getCurrentUrl(), PHP_URL_HOST);
+    // Parsed with a URL, the cookie belongs to the exact host of that URL.
+    $cookie = Cookie::fromString(sprintf('%s=%s; Path=/', $name, $value), $this->driver->getCurrentUrl());
 
-    // Without a domain, the jar would send the cookie to every host.
-    $this->httpClient()->getCookieJar()->set(new Cookie($name, $value, NULL, '/', $host, FALSE, FALSE, TRUE));
+    $this->httpClient()->getCookieJar()->set($cookie);
   }
 
   /**
@@ -134,25 +126,46 @@ class BrowserKitAdapter extends BrowserAdapterBase implements CookieCapabilityIn
    *   The cookies, empty when there is none.
    */
   protected function cookieLoadVisible(string $name): array {
-    $url = $this->driver->getCurrentUrl();
     $cookies = [];
 
     foreach ($this->httpClient()->getCookieJar()->all() as $cookie) {
-      if ($cookie->getName() !== $name) {
-        continue;
-      }
-
-      // A jar holding only this cookie applies the domain, path and secure
-      // rules to it alone.
-      $jar = new CookieJar();
-      $jar->set($cookie);
-
-      if ($jar->allValues($url) !== []) {
+      if ($cookie->getName() === $name && $this->cookieIsVisible($cookie)) {
         $cookies[] = $cookie;
       }
     }
 
     return $cookies;
+  }
+
+  /**
+   * Whether the open page can see a cookie.
+   *
+   * @param \Symfony\Component\BrowserKit\Cookie $cookie
+   *   The cookie, as the jar holds it.
+   */
+  protected function cookieIsVisible(object $cookie): bool {
+    // A jar holding only this cookie applies the domain, path and secure
+    // rules to it alone.
+    $jar = $this->cookieCreateJar();
+    $jar->set($cookie);
+
+    return $jar->allValues($this->driver->getCurrentUrl()) !== [];
+  }
+
+  /**
+   * Creates an empty jar with the scope rules of the session's own jar.
+   *
+   * The native return type is 'object' for the reason the parameter type of
+   * 'cookieFindSecureInResponse()' is.
+   *
+   * @return \Symfony\Component\BrowserKit\CookieJar
+   *   The jar.
+   */
+  protected function cookieCreateJar(): object {
+    $jar = clone $this->httpClient()->getCookieJar();
+    $jar->clear();
+
+    return $jar;
   }
 
   /**
@@ -181,16 +194,13 @@ class BrowserKitAdapter extends BrowserAdapterBase implements CookieCapabilityIn
     $is_secure = NULL;
 
     foreach ((array) $this->httpClient()->getInternalResponse()->getHeader('Set-Cookie', FALSE) as $header) {
-      try {
-        $candidate = Cookie::fromString((string) $header, $url);
-      }
-      catch (\InvalidArgumentException) {
-        // The jar ignores a malformed header too.
-        continue;
-      }
+      $jar = $this->cookieCreateJar();
+      $jar->updateFromSetCookie([(string) $header], $url);
 
-      if ($identify($candidate) === $identify($cookie)) {
-        $is_secure = $candidate->isSecure();
+      foreach ($jar->all() as $candidate) {
+        if ($identify($candidate) === $identify($cookie)) {
+          $is_secure = $candidate->isSecure();
+        }
       }
     }
 

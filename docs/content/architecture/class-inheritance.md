@@ -49,6 +49,7 @@ These classes are where the library plugs into Behat, Mink and Symfony:
 | `Extension\ServiceContainer\BehatStepsExtension` | `Behat\Testwork\ServiceContainer\Extension` |
 | `Extension\ServiceContainer\BackendPass` | `Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface` |
 | `Extension\ServiceContainer\Driver\BrowserKitFactory` | `Behat\MinkExtension\ServiceContainer\Driver\BrowserKitFactory`, which it replaces for `browserkit_http` sessions |
+| `Extension\Http\ScopedCookieJar` | `Symfony\Component\BrowserKit\CookieJar` |
 | `Extension\Context\Initializer\BackendAwareInitializer` | `Behat\Behat\Context\Initializer\ContextInitializer` |
 | `Extension\Call\SavedValueFilter` | `Behat\Testwork\Call\Filter\CallFilter` |
 | `Extension\Call\FailureMessageFilter` | `Behat\Testwork\Call\Filter\ResultFilter` |
