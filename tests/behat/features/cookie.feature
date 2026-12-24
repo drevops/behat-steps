@@ -186,7 +186,7 @@ Feature: Check that CookieTrait works
     When I run "behat --no-colors"
     Then it should fail with an error:
       """
-      A cookie with a name containing "estna" was set with the value "prefixtestvaluesuffix", but it should be "testvalue".
+      A cookie with a name containing "estna" was set with the value "pref... (21 characters)", but it should be "testvalue".
       """
 
   @phpserver
