@@ -92,7 +92,7 @@ GitHub Actions tests every pull request and publishes the documentation site. Pa
 ### S5 CI and release
 - paths: `.github/workflows/**`, `scripts/**`, `docs.php`, `composer.json`
 - reached by: P2, P4
-- input: the code of a pull request
+- input: the code of a pull request, and the built documentation site, which passes from the build job to the deployment job as an artifact of the same workflow run
 - invariants:
   - I9 Every workflow sets `permissions: {}` at the top, and each job lists the permissions it needs. Enforced: `.github/workflows/test.yml` `permissions`.
   - I10 No workflow runs on `pull_request_target`, so a pull request from a fork gets no repository secret. Enforced: `.github/workflows/test.yml` `on`.
