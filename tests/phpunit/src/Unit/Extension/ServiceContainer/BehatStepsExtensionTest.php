@@ -396,6 +396,10 @@ class BehatStepsExtensionTest extends UnitTestCase {
     yield 'a wildcard' => [['*.example.com'], sprintf($message, '"*.example.com"')];
     yield 'a trailing line break' => [["sso.example.com\n"], sprintf($message, "\"sso.example.com\n\"")];
     yield 'an empty name' => [[''], sprintf($message, '""')];
+    yield 'an IPv6 address with too few groups' => [['[1]'], sprintf($message, '"[1]"')];
+    yield 'an IPv6 address with too many colons' => [['[:::]'], sprintf($message, '"[:::]"')];
+    yield 'an IPv4 address in brackets' => [['[127.0.0.1]'], sprintf($message, '"[127.0.0.1]"')];
+    yield 'an IPv6 address without brackets' => [['::1'], sprintf($message, '"::1"')];
     yield 'a malformed entry after a valid one' => [['sso.example.com', 8080], sprintf($message, 'a value of the type "int"')];
   }
 

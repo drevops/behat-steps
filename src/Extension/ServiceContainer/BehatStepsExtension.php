@@ -424,7 +424,9 @@ final class BehatStepsExtension implements ExtensionInterface {
 
     foreach ($hosts as $host) {
       // An IPv6 address is written in brackets, as in a URL.
-      if (!is_string($host) || preg_match('/^(?:\[[0-9a-f:.]+\]|[^\s:\/\\\\?#@*\[\]]+)\z/i', $host) !== 1) {
+      $is_ipv6 = is_string($host) && preg_match('/^\[(.+)\]\z/', $host, $matches) === 1 && filter_var($matches[1], FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== FALSE;
+
+      if (!is_string($host) || (!$is_ipv6 && preg_match('/^[^\s:\/\\\\?#@*\[\]]+\z/', $host) !== 1)) {
         throw new InvalidConfigurationException(sprintf('The "allowed_hosts" list under "%s" holds %s, which is not a host name. Write each entry as a host such as "sso.example.com", without a scheme, a port, a path or a wildcard.', self::CONFIG_KEY, is_string($host) ? '"' . $host . '"' : 'a value of the type "' . get_debug_type($host) . '"'));
       }
     }
