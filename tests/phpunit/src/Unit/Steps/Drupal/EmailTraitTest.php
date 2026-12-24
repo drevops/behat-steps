@@ -207,6 +207,35 @@ class EmailTraitTest extends UnitTestCase {
     yield 'part only a later email has' => ['emailFollowLinkWithIndexWithSubjectContaining', '2', 'code', 'http://example.com/code/2'];
   }
 
+  /**
+   * Tests that each link step rejects a link to a host that is not allowed.
+   *
+   * @param string $method
+   *   The step method.
+   * @param array<int, string> $arguments
+   *   The step arguments.
+   */
+  #[DataProvider('dataProviderFollowLinkFailsOnHostThatIsNotAllowed')]
+  public function testFollowLinkFailsOnHostThatIsNotAllowed(string $method, array $arguments): void {
+    $session = $this->createSession();
+    $session->expects($this->never())->method('visit');
+
+    $context = $this->createContext(static::MESSAGES, $session);
+    $context->setMinkParameters(['base_url' => 'http://localhost']);
+    $context->setParameters(['allowed_hosts' => []]);
+
+    $this->expectException(ExpectationException::class);
+    $this->expectExceptionMessage('The host "example.com" is not allowed. Add it to the "allowed_hosts" option to visit it.');
+
+    $context->{$method}(...$arguments);
+  }
+
+  public static function dataProviderFollowLinkFailsOnHostThatIsNotAllowed(): \Iterator {
+    yield 'whole subject' => ['emailFollowLinkWithIndexWithSubject', ['1', 'Account Verification']];
+    yield 'part of a subject' => ['emailFollowLinkWithIndexWithSubjectContaining', ['1', 'Verification']];
+    yield 'part of a URL' => ['emailFollowLinkWithUrlContaining', ['example.com/code']];
+  }
+
   #[DataProvider('dataProviderFollowLinkWithIndexBySubjectFails')]
   public function testFollowLinkWithIndexBySubjectFails(string $method, string $index, string $subject, string $expected_message): void {
     $session = $this->createSession();

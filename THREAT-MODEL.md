@@ -80,13 +80,14 @@ GitHub Actions tests every pull request and publishes the documentation site. Pa
   - Drupal's entity, configuration and state APIs. `TestmodeTrait` switches the site's test mode, which on Testmode 3 also applies the config overrides that the site owner declares in `settings.php`. A `@behat-steps-entity-cleanup:` tag that P3 writes makes the teardown delete every entity of the named type with an ID above the highest one before the scenario, including one that another user or a parallel run created on the site (A3) in the meantime.
 
 ### S4 HTTP clients and authentication
-- paths: `src/Extension/Http/**`, `src/Extension/Auth/**`, `src/Steps/Web/BasicAuthTrait.php`, `src/Steps/Web/RestTrait.php`, `src/Steps/Web/PageHealthTrait.php`, `src/Steps/Web/AccessTrait.php`, `src/Steps/Helper/Web/PageFetchTrait.php`, `src/Steps/Helper/Web/SitemapTrait.php`
+- paths: `src/Extension/Http/**`, `src/Extension/Auth/**`, `src/Extension/Browser/AllowedHostsTrait.php`, `src/Steps/Web/BasicAuthTrait.php`, `src/Steps/Web/RestTrait.php`, `src/Steps/Web/PageHealthTrait.php`, `src/Steps/Web/AccessTrait.php`, `src/Steps/Helper/Web/PageFetchTrait.php`, `src/Steps/Helper/Web/SitemapTrait.php`
 - reached by: P1
 - input: redirects and links the site returns, and a saved value used as the URL of `I send a REST :method request to :url` or `I visit :path`
 - invariants:
   - I7 When the base URL names a host, a detached client sends the scenario's headers and credentials to that host only. Enforced: `src/Extension/Http/HttpClientFactory.php` `createDetached`.
   - I8 A detached client holds the session's cookies for the host they were read from. It holds none when that host is unknown, leaves out the cookies of a selected iframe of another host and sends a `Secure` cookie over HTTPS only. Enforced: `src/Extension/Http/HttpClientFactory.php` `cookieJar`, `src/WebRawContext.php` `httpIdentity`.
   - I25 A redirect of a REST request to another site, or from HTTPS to HTTP, carries no body and only the headers that negotiate content. A request that a saved value takes to another site carries only those and `Content-Type`. Enforced: `src/Steps/Web/RestTrait.php` `restFollowRedirects`, `restHasSavedSite`.
+  - I27 With the `allowed_hosts` option set, the login types credentials only on a page of the base URL's host or a listed one, and an email link to any other host isn't opened. The browser follows redirects on its own, so a redirect chain that ends on another host fails the step afterwards, and one that only passes through another host isn't detected. The login checks the page again right before it types the password and right before it submits the form, so a script has only the time of 1 browser call to move the page. The option is off by default. Enforced: `src/Extension/Browser/AllowedHostsTrait.php` `visitAllowedHost`, `src/Extension/Auth/Authenticator.php` `login`.
 - sinks: outgoing HTTP requests
 
 ### S5 CI and release

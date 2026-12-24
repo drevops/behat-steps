@@ -15,7 +15,7 @@ The extension layer, `src/Extension`, connects Behat Steps to Behat and Mink. `B
 
 Each entry names a place where Behat or Mink lets an extension in, then the piece Behat Steps adds there:
 
-- Configuration: `BehatStepsExtension::configure()` declares the `behat_steps` key. It holds `backends`, `regions`, `steps`, `blackbox` and `experimental`, plus 4 login settings: `login_field`, `login_wait`, `text` and `selectors`. `DrupalBackendProvider` adds the `drupal` and `drush` settings.
+- Configuration: `BehatStepsExtension::configure()` declares the `behat_steps` key. It holds `backends`, `regions`, `steps`, `blackbox` and `experimental`, plus 4 login settings: `login_field`, `login_wait`, `text` and `selectors`. `allowed_hosts` limits the hosts the login and the email link steps use. `DrupalBackendProvider` adds the `drupal` and `drush` settings.
 - Context initializers: `BackendAwareInitializer` hands each context Behat builds on `WebRawContext` the services that [What your context receives](#what-your-context-receives) lists.
 - Event dispatcher: `SkipTagListener` and then `BackendListener` run as each scenario starts. The first rejects a `@behat-steps-skip:` tag that names no composed trait, and the second sets the backend order, publishes the scenario's tags and clears the saved values. After the last scenario, `ExperimentalListener` lists the experimental code paths the run took.
 - Call filters: `SavedValueFilter` replaces each `{{ name }}` token in a step's arguments with the value an earlier step saved. It runs after Behat has applied every `#[Transform]`. A step marked `#[KeepSavedValueTokens]` receives its tokens as written and escapes each value itself.

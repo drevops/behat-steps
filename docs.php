@@ -52,6 +52,7 @@ use Symfony\Component\Config\Definition\Builder\TreeBuilder;
 use Symfony\Component\Config\Definition\IntegerNode;
 use Symfony\Component\Config\Definition\NodeInterface;
 use Symfony\Component\Config\Definition\PrototypedArrayNode;
+use Symfony\Component\Config\Definition\VariableNode;
 
 /**
  * Directory holding the step vocabulary, relative to the repository root.
@@ -2749,6 +2750,12 @@ function extension_option_type(NodeInterface $node): string {
 
   if ($node instanceof BooleanNode) {
     return 'boolean';
+  }
+
+  // Every typed node extends 'VariableNode'. The bare class holds a list whose
+  // default is NULL, which a prototyped array cannot have.
+  if ($node::class === VariableNode::class) {
+    return 'list';
   }
 
   return 'string';

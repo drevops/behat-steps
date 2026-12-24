@@ -24,6 +24,7 @@ use DrevOps\BehatSteps\Steps\Helper\Web\StringTrait;
  *
  * - Capture and examine outgoing emails with header and body validation.
  * - Follow links and test attachments within email content.
+ * - Fail a step whose link is on, or redirects to a page on, a host the `allowed_hosts` extension option leaves out.
  * - Configure mail handler systems for proper test isolation.
  *
  * Skip processing with tag: `@behat-steps-skip:EmailTrait`.
@@ -167,7 +168,7 @@ trait EmailTrait {
       throw new ExpectationException(sprintf('No email contains a link with "%s" in its URL.', $partial_url), $this->getSession()->getDriver());
     }
 
-    $this->getSession()->visit($link);
+    $this->visitAllowedHost($link);
   }
 
   /**
@@ -617,7 +618,8 @@ trait EmailTrait {
    *   Whether to search for a partial subject.
    *
    * @throws \Behat\Mink\Exception\ExpectationException
-   *   When no email matches, or the email has no link at the index.
+   *   When no email matches, the email has no link at the index, or the link
+   *   leads to a host that is not allowed.
    * @throws \RuntimeException
    *   When the index is not an integer of 1 or greater.
    */
@@ -648,7 +650,7 @@ trait EmailTrait {
       throw new ExpectationException(sprintf('The link with the index %s was not found among %s links.', $index, count($links)), $this->getSession()->getDriver());
     }
 
-    $this->getSession()->visit($links[$index - 1]);
+    $this->visitAllowedHost($links[$index - 1]);
   }
 
   /**

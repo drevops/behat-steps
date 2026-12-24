@@ -66,3 +66,49 @@ Feature: Login
       """
       Unable to determine if logged in because "Sign out of the site" ('logout') link cannot be found for user "
       """
+
+  @test-trait:Drupal\UserTrait
+  Scenario: Assert that a login works on the base URL host when no other host is allowed
+    Given a configuration with the extension options:
+      """
+      'allowed_hosts' => [],
+      """
+    And some behat configuration
+    And scenario steps:
+      """
+      Given I am logged in as a user with the role "administrator"
+      """
+    When I run "behat --no-colors"
+    Then it should pass
+
+  @test-trait:Drupal\UserTrait
+  Scenario: Assert that a login works on the base URL host when no other host is allowed in a real browser
+    Given a configuration with the extension options:
+      """
+      'allowed_hosts' => [],
+      """
+    And some behat configuration
+    And scenario steps tagged with "@javascript":
+      """
+      Given I am logged in as a user with the role "administrator"
+      """
+    When I run "behat --no-colors"
+    Then it should pass
+
+  @test-trait:Drupal\UserTrait
+  Scenario: Assert that a login fails on a host that is not allowed
+    Given a configuration with the extension options:
+      """
+      'allowed_hosts' => ['sso.example.com'],
+      'text' => ['login_url' => 'http://example.com/login'],
+      """
+    And some behat configuration
+    And scenario steps:
+      """
+      Given I am logged in as a user with the role "administrator"
+      """
+    When I run "behat --no-colors"
+    Then it should fail with an error:
+      """
+      The host "example.com" is not allowed. Add it to the "allowed_hosts" option to visit it.
+      """

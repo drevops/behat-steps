@@ -888,6 +888,117 @@ class AuthenticatorTest extends UnitTestCase {
     $authenticator->login(new EntityStub('user', NULL, ['name' => 'admin', 'pass' => 'password']));
   }
 
+  /**
+   * Tests that no credentials are typed on a host that is not allowed.
+   *
+   * @param string $login_url
+   *   The configured login URL.
+   * @param string $page_url
+   *   The URL of the page the login URL leads to.
+   * @param int $expected_visits
+   *   The number of pages expected to be visited.
+   */
+  #[DataProvider('dataProviderLoginFailsOnHostThatIsNotAllowed')]
+  public function testLoginFailsOnHostThatIsNotAllowed(string $login_url, string $page_url, int $expected_visits): void {
+    $page = $this->createMock(DocumentElement::class);
+    $page->expects($this->never())->method('fillField');
+
+    $session = $this->createSessionMock($page);
+    // @phpstan-ignore method.notFound
+    $session->expects($this->exactly($expected_visits))->method('visit');
+    // @phpstan-ignore method.notFound
+    $session->method('getCurrentUrl')->willReturn($page_url);
+
+    $params = static::EXTENSION_PARAMS;
+    $params['text']['login_url'] = $login_url;
+    $params['allowed_hosts'] = ['sso.example.com'];
+
+    $this->expectException(ExpectationException::class);
+    $this->expectExceptionMessage('The host "other.example.com" is not allowed. Add it to the "allowed_hosts" option to visit it.');
+
+    $this->createAuthenticator($session, NULL, NULL, $params)->login(new EntityStub('user', NULL, ['name' => 'admin', 'pass' => 'password']));
+  }
+
+  public static function dataProviderLoginFailsOnHostThatIsNotAllowed(): \Iterator {
+    yield 'the login URL' => ['https://other.example.com/login', 'https://other.example.com/login', 0];
+    yield 'a redirect of the login URL' => ['/user/login', 'https://other.example.com/login', 1];
+  }
+
+  /**
+   * Tests a page that moves to another host after the visit returned.
+   *
+   * @param int $allowed_reads
+   *   The number of URL reads that return an allowed host.
+   * @param array<int, string> $expected_fields
+   *   The fields expected to be filled in.
+   */
+  #[DataProvider('dataProviderLoginFailsWhenPageMovesToAnotherHost')]
+  public function testLoginFailsWhenPageMovesToAnotherHost(int $allowed_reads, array $expected_fields): void {
+    $submit = $this->createMock(NodeElement::class);
+    $submit->expects($this->never())->method('click');
+
+    $filled = new \ArrayObject();
+    $page = $this->createMock(DocumentElement::class);
+    $page->method('findButton')->willReturn($submit);
+    $page->method('fillField')->willReturnCallback(static function (string $field) use ($filled): void {
+      $filled->append($field);
+    });
+
+    $reads = new \ArrayObject();
+    $session = $this->createSessionMock($page);
+    // @phpstan-ignore method.notFound
+    $session->method('getCurrentUrl')->willReturnCallback(static function () use ($reads, $allowed_reads): string {
+      $reads->append(TRUE);
+
+      return count($reads) <= $allowed_reads ? 'http://localhost/user/login' : 'https://other.example.com/login';
+    });
+
+    try {
+      $this->createAuthenticator($session, NULL, NULL, ['allowed_hosts' => []] + static::EXTENSION_PARAMS)->login(new EntityStub('user', NULL, ['name' => 'admin', 'pass' => 'password']));
+      $this->fail('Expected the login to fail.');
+    }
+    catch (ExpectationException $exception) {
+      $this->assertStringContainsString('The host "other.example.com" is not allowed.', $exception->getMessage());
+    }
+
+    $this->assertSame($expected_fields, $filled->getArrayCopy());
+  }
+
+  public static function dataProviderLoginFailsWhenPageMovesToAnotherHost(): \Iterator {
+    yield 'before the password is typed' => [1, ['Username']];
+    yield 'before the form is submitted' => [2, ['Username', 'Password']];
+  }
+
+  /**
+   * Tests that a login fills in the form of an allowed or unchecked host.
+   *
+   * @param array<int, string>|null $allowed_hosts
+   *   The 'allowed_hosts' parameter.
+   * @param string $page_url
+   *   The URL of the page the login URL leads to.
+   */
+  #[DataProvider('dataProviderLoginFillsFormOnAllowedHost')]
+  public function testLoginFillsFormOnAllowedHost(?array $allowed_hosts, string $page_url): void {
+    $page = $this->createMock(DocumentElement::class);
+    $page->method('findButton')->willReturn($this->createMock(NodeElement::class));
+    $page->method('has')->willReturn(TRUE);
+    $page->expects($this->exactly(2))->method('fillField');
+
+    $session = $this->createSessionMock($page);
+    // @phpstan-ignore method.notFound
+    $session->method('isStarted')->willReturn(TRUE);
+    // @phpstan-ignore method.notFound
+    $session->method('getCurrentUrl')->willReturn($page_url);
+
+    $this->createAuthenticator($session, NULL, NULL, ['allowed_hosts' => $allowed_hosts] + static::EXTENSION_PARAMS)->login(new EntityStub('user', NULL, ['name' => 'admin', 'pass' => 'password']));
+  }
+
+  public static function dataProviderLoginFillsFormOnAllowedHost(): \Iterator {
+    yield 'any host with the option off' => [NULL, 'https://other.example.com/login'];
+    yield 'the base URL host with an empty list' => [[], 'http://localhost/user/login'];
+    yield 'a listed host' => [['sso.example.com'], 'https://sso.example.com/login'];
+  }
+
   public function testLogoutVisitsConfiguredLogoutUrl(): void {
     $page = $this->createMock(DocumentElement::class);
 
