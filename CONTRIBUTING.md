@@ -1015,9 +1015,14 @@ Coverage isn't collected on the Drupal 12 legs.
 
 ### Docs
 
-1 job, on Node 26, with no Docker stack. It builds the site in [docs/](docs), and a broken link or anchor fails the build. It then runs the site's unit tests, its spell check and its accessibility checks, as [docs/README.md](docs/README.md#checks-on-every-pull-request) describes. The unit tests include the check that the step and helper references ship in the Composer package. Last, when the Netlify secrets are set, it deploys the build. Each pull request gets a preview, linked in a comment on it, and every push to `main` updates the development site, as [Previews](docs/README.md#previews) describes.
+2 jobs with no Docker stack: `Docs` and `Docs deploy`. The `Docs` job runs on Node 26. It builds the site in [docs/](docs), and a broken link or anchor fails the build. It then runs the site's unit tests, its spell check and its accessibility checks, as [docs/README.md](docs/README.md#checks-on-every-pull-request) describes. The unit tests include the check that the step and helper references ship in the Composer package. Last, it uploads the build for the `Docs deploy` job, which deploys it when the Netlify secrets are set. Each pull request gets a preview, linked in a comment on it, and every push to `main` updates the development site, as [Previews](docs/README.md#previews) describes.
 
 [.github/workflows/release-docs.yml](.github/workflows/release-docs.yml) publishes the site to GitHub Pages on every release tag, and on a manual run from a tag or branch, as [Publishing](docs/README.md#publishing) describes. [RELEASING.md](RELEASING.md) lists the steps to release a version.
+
+Both workflows build the site in one job and deploy it from another. Keep the 2 apart when you change them:
+
+- Give a job that runs `npm` or `npx` read permissions only, and no secrets.
+- Give a job that deploys the site only steps that use an action. A checkout or a `run` step fails `EnvironmentConfigTest`.
 
 ### Audit
 

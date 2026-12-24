@@ -26,6 +26,12 @@ The `overrides` in `package.json` replace a vulnerable package that arrives thro
 
 Remove an override after its parent package accepts the fixed version. Then run `npm install` and confirm that `npm audit` reports no new vulnerability.
 
+### Release age
+
+Renovate updates a package to a version that is at least 7 days old, as `minimumReleaseAge` in [renovate.json](../renovate.json) sets. It also passes the matching `--before` date to npm, so the age covers the transitive packages in `package-lock.json`, lock file maintenance included. Security updates skip the wait. When the lock file already holds a younger package, npm can reject the date, and Renovate then retries an ordinary update without it.
+
+Your own `npm install` applies no release age. To apply the same one, run `npm install --before="<date>"` with the date of 7 days ago.
+
 ## How the build treats a page
 
 - **Links.** The build rewrites a link that leaves `content/` into a GitHub link. In a release build, the GitHub link points at the tag or branch that `release-docs.yml` publishes. In CI, it points at the commit under test, and in a local build at `main`. The build fails on a broken page link or anchor, and on a link to a repository file that doesn't exist.
@@ -71,7 +77,7 @@ The `Docs` job of the `Test` workflow installs the dependencies, builds the site
 
 ## Previews
 
-When the `NETLIFY_SITE_ID` and `NETLIFY_AUTH_TOKEN` repository secrets are set, the `Docs` job deploys the built site to [Netlify](https://www.netlify.com/). Every push to `main` updates the [development site](https://main--behat-steps-docs.netlify.app/). Any other build gets a preview of its own, and the job links a pull request's preview in a comment on it. GitHub gives a pull request from a fork no secrets, so the job skips the deployment and still builds and tests the docs.
+When the `NETLIFY_SITE_ID` and `NETLIFY_AUTH_TOKEN` repository secrets are set, the `Docs deploy` job deploys the site that the `Docs` job built to [Netlify](https://www.netlify.com/). Every push to `main` updates the [development site](https://main--behat-steps-docs.netlify.app/). Any other build gets a preview of its own, and the job links a pull request's preview in a comment on it. GitHub gives a pull request from a fork no secrets, so `Docs deploy` skips the deployment. The `Docs` job still builds and tests the docs.
 
 The Netlify builds show "development" as the version in the footer. Search engines don't index them, and they don't load Google Analytics.
 
@@ -81,6 +87,8 @@ The Netlify builds show "development" as the version in the footer. Search engin
 
 - A pushed tag whose name holds no `/`, release tags included. The tag becomes the version.
 - A manual run of the **Release docs** workflow from **Actions**, from the tag or branch you type. The pages and their GitHub links then come from that same tag or branch.
+
+The `Build docs` job builds the site, and the `Deploy docs` job publishes that build.
 
 A tag pushed to a maintenance branch commit that still carries `release-docs.yml` republishes the site from that branch, replacing the newer docs. Remove the workflow from a maintenance branch when you cut it.
 

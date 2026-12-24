@@ -72,6 +72,69 @@ class EnvironmentConfigTest extends UnitTestCase {
     yield 'test' => ['test'];
   }
 
+  public function testJobsThatRunPackageCodeHoldNoDeploymentAccess(): void {
+    $jobs = array_filter($this->readWorkflowJobs(), static fn(array $job): bool => preg_match('/\b(?:npm|npx)\b/', implode("\n", array_column($job['steps'], 'run'))) === 1);
+
+    $this->assertSame(['release-docs.yml build', 'test.yml docs'], array_keys($jobs));
+
+    foreach ($jobs as $name => $job) {
+      $this->assertNotContains('write', $job['permissions'], $name);
+      $this->assertStringNotContainsString('secrets.', Yaml::encode($job), $name);
+    }
+  }
+
+  /**
+   * Tests that a deployment job runs no code of the repository or a package.
+   *
+   * @param string $name
+   *   The workflow file and the job.
+   * @param string $build
+   *   The job that builds the site.
+   * @param string[] $actions
+   *   The actions the job runs.
+   */
+  #[DataProvider('dataProviderDeploymentJobRunsActionsOnly')]
+  public function testDeploymentJobRunsActionsOnly(string $name, string $build, array $actions): void {
+    $job = $this->readWorkflowJobs()[$name];
+
+    $this->assertSame($build, $job['needs']);
+    $this->assertSame([], array_column($job['steps'], 'run'));
+    $this->assertSame($actions, array_map(static fn(string $action): string => explode('@', $action)[0], array_column($job['steps'], 'uses')));
+  }
+
+  public static function dataProviderDeploymentJobRunsActionsOnly(): \Iterator {
+    yield 'Netlify' => ['test.yml docs-deploy', 'docs', ['actions/download-artifact', 'nwtgck/actions-netlify']];
+    yield 'GitHub Pages' => ['release-docs.yml deploy', 'build', ['actions/deploy-pages']];
+  }
+
+  public function testReleaseAgeCoversLockFileMaintenance(): void {
+    $config = json_decode($this->readFile('renovate.json'), TRUE, 512, JSON_THROW_ON_ERROR);
+
+    $this->assertSame('7 days', $config['minimumReleaseAge']);
+    $this->assertTrue($config['minimumReleaseAgePackageManagerSync']);
+    $this->assertTrue($config['lockFileMaintenance']['enabled']);
+    $this->assertArrayNotHasKey('minimumReleaseAge', $config['lockFileMaintenance']);
+    $this->assertSame([], array_column($config['packageRules'], 'minimumReleaseAge'));
+  }
+
+  /**
+   * Reads the jobs of every workflow, keyed by workflow file and job.
+   *
+   * @return array<string, array<string, mixed>>
+   *   The jobs.
+   */
+  protected function readWorkflowJobs(): array {
+    $jobs = [];
+
+    foreach (glob(dirname(__DIR__, 3) . '/.github/workflows/*.yml') ?: [] as $file) {
+      foreach (Yaml::decode((string) file_get_contents($file))['jobs'] as $id => $job) {
+        $jobs[basename($file) . ' ' . $id] = $job;
+      }
+    }
+
+    return $jobs;
+  }
+
   /**
    * Reads a file of the repository.
    */

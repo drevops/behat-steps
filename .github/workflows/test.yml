@@ -301,7 +301,6 @@ jobs:
 
     permissions:
       contents: read # Read the documentation source.
-      pull-requests: write # Post the Netlify preview link on the pull request.
 
     steps:
       - name: Check out code
@@ -340,14 +339,43 @@ jobs:
         run: npm run test:accessibility
         working-directory: docs
 
+      - name: Upload documentation site
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: docs-site
+          path: docs/build
+          if-no-files-found: error
+          retention-days: 7
+
+  # Holds the deployment token, so it runs actions only: no checkout, no
+  # package code and no scripts from the repository.
+  docs-deploy:
+    name: Docs deploy
+    needs: docs
+    runs-on: ubuntu-latest
+
+    permissions:
+      pull-requests: write # Post the Netlify preview link on the pull request.
+
+    env:
+      # Fork pull requests get no secrets, so they skip the deployment.
+      HAS_NETLIFY_SECRETS: ${{ secrets.NETLIFY_AUTH_TOKEN != '' && secrets.NETLIFY_SITE_ID != '' }}
+
+    steps:
+      - name: Download documentation site
+        if: env.HAS_NETLIFY_SECRETS == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: docs-site
+          path: docs-site
+
       # A push to 'main' deploys the development site under the 'main' alias,
-      # and any other build deploys a preview. Fork pull requests get no
-      # secrets, so they skip it.
+      # and any other build deploys a preview.
       - name: Deploy documentation to Netlify
-        if: ${{ env.NETLIFY_AUTH_TOKEN != '' && env.NETLIFY_SITE_ID != '' }}
+        if: env.HAS_NETLIFY_SECRETS == 'true'
         uses: nwtgck/actions-netlify@d22a32a27c918fe470bbc562e984f80ec48c2668 # v4.0
         with:
-          publish-dir: docs/build
+          publish-dir: docs-site
           production-deploy: false
           alias: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'main' || '' }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
