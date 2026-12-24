@@ -28,7 +28,7 @@ Remove an override after its parent package accepts the fixed version. Then run 
 
 ### Release age
 
-Renovate updates a package to a version that is at least 7 days old, as `minimumReleaseAge` in [renovate.json](../renovate.json) sets. It also passes the matching `--before` date to npm, so the age covers the transitive packages in `package-lock.json`, lock file maintenance included. Security updates skip the wait.
+Renovate updates a package to a version that is at least 7 days old, as `minimumReleaseAge` in [renovate.json](../renovate.json) sets. It also passes the matching `--before` date to npm, so the age covers the transitive packages in `package-lock.json`, lock file maintenance included. Security updates skip the wait. When the lock file already holds a younger package, npm can reject the date, and Renovate then retries an ordinary update without it.
 
 Your own `npm install` applies no release age. To apply the same one, run `npm install --before="<date>"` with the date of 7 days ago.
 
