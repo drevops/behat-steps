@@ -84,6 +84,9 @@ class SavedValueTraitTest extends UnitTestCase {
     yield 'absolute path' => ['{{ value }}', '/etc/passwd', FALSE];
     yield 'absolute path after a space' => ['{{ value }}', ' /etc/passwd', FALSE];
     yield 'Windows path' => ['{{ value }}', 'C:\\secret', FALSE];
+    yield 'absolute path after a written local scheme' => ['file://{{ value }}', '/etc/passwd', FALSE];
+    yield 'absolute path after a written stream wrapper' => ['public://{{ value }}', '/etc/passwd', FALSE];
+    yield 'name after a written absolute URL' => ['file:///app/{{ value }}', 'report.pdf', TRUE];
     yield 'absolute path in a list' => ['a.pdf, {{ value }}', '/etc/passwd', FALSE];
     yield 'parent' => ['public://{{ value }}', '../private/a', FALSE];
     yield 'parent in the middle' => ['public://{{ value }}', 'a/../../b', FALSE];

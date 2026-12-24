@@ -363,8 +363,8 @@ trait CommandTrait {
       // A numeric operator of '[[ ]]' and an array subscript evaluate the
       // value they receive, as arithmetic does. A quoted '[[' is text, but
       // 'declare' and 'unset' evaluate a subscript in a quoted argument.
-      if ((preg_match('/\[\[(?:(?!\]\]).)*\z/s', $this->commandRemoveQuoted($written), $matches) === 1 && preg_match('/\s-(?:eq|ne|lt|le|gt|ge|v)\s/', $matches[0] . explode(']]', $rest)[0]) === 1) || (preg_match('/\w\[[^\]]*\z/', $written) === 1 && preg_match('/^[^\]]*\]\+?=/', $rest) === 1)) {
-        throw new \RuntimeException(sprintf('The shell would evaluate the saved value of the token "%s" as arithmetic. Use "[ ]" to compare numbers, and keep the token out of an array subscript.', $piece['text']));
+      if ((preg_match('/\[\[(?:(?!\]\]).)*\z/s', $this->commandRemoveQuoted($written), $matches) === 1 && preg_match('/\s-(?:eq|ne|lt|le|gt|ge|v)\s/', $matches[0] . explode(']]', $rest)[0]) === 1) || (preg_match('/\w\[[^\]]*\z/', $written) === 1 && preg_match('/^[^\]]*\]\+?=/', $rest) === 1) || $this->commandHasArithmeticOperand($written)) {
+        throw new \RuntimeException(sprintf('The shell would evaluate the saved value of the token "%s" as arithmetic. Use "[ ]" to compare numbers, and keep the token out of an array subscript, an integer variable and a variable name.', $piece['text']));
       }
 
       [$word, $quote] = $this->savedValueParseWord($pending, $word, $quote, TRUE);
@@ -416,6 +416,36 @@ trait CommandTrait {
     } while ($count > 0);
 
     return str_contains($command, '${');
+  }
+
+  /**
+   * Whether a command ends in an operand that a builtin evaluates.
+   *
+   * 'let' and an integer variable evaluate a value as arithmetic. A builtin
+   * that takes a variable name evaluates a subscript in that name.
+   *
+   * @param string $command
+   *   The command up to and including a token.
+   */
+  protected function commandHasArithmeticOperand(string $command): bool {
+    $unquoted = $this->commandRemoveQuoted($command);
+    $start = '(?:^|[;|&(\n]|\{\s)\s*(?:(?:if|then|else|elif|while|until|do|time|builtin|command|!|\w+=\S*)\s+)*';
+    $integer = '(?:declare|typeset|local)\s(?:[^;|&\n]*\s)?-\w*i\w*\s';
+
+    $patterns = [
+      '/' . $start . '(?:let|unset)\s[^;|&\n]*\z/',
+      '/' . $start . $integer . '[^;|&\n]*\z/',
+      '/' . $start . $integer . '.*(?<![^\s;|&(])\w+\+?=[^\s;|&]*\z/s',
+      '/' . $start . '(?:\[|test)\s(?:[^;|&\n]*\s)?-v\s+_?\z/',
+    ];
+
+    foreach ($patterns as $pattern) {
+      if (preg_match($pattern, $unquoted) === 1) {
+        return TRUE;
+      }
+    }
+
+    return preg_match('/\bprintf\s+-v\s*["\']?\{\{[^{}\r\n]+\}\}\z/', $command) === 1;
   }
 
   /**

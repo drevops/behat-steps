@@ -95,6 +95,10 @@ class CommandTraitTest extends UnitTestCase {
       yield $name . ', after an escaped quote' => ["printf '<%s>' \\'{{ value }}", $value, "<'" . $value . '>'];
     }
 
+    yield 'builtin name as an argument' => ["printf '%s-%s' let {{ value }}", 'abc', 'let-abc'];
+    yield 'variable that is no integer' => ['if false; then declare x={{ value }}; fi; printf done', 'abc', 'done'];
+    yield 'value printed to a variable' => ['if false; then printf -v out %s {{ value }}; fi; printf done', 'abc', 'done'];
+    yield 'value after an integer variable' => ['if false; then declare -i n=1; fi; printf %s {{ value }}', 'abc', 'abc'];
     yield 'comparison as quoted text' => ["printf '%s' '[[ x -eq {{ value }} ]]'", 'abc', '[[ x -eq abc ]]'];
   }
 
@@ -168,6 +172,16 @@ class CommandTraitTest extends UnitTestCase {
     yield 'numeric comparison after a comment on a continued line' => ["echo \\\n# don't\n[[ {{ value }} -eq 1 ]]", 'a[$(echo injected >&2)]', $arithmetic];
 
     yield 'array subscript in a quoted argument' => ['declare "list[{{ value }}]=1"', 'a[$(echo injected >&2)]', $arithmetic];
+    yield 'let' => ['let x={{ value }}', 'a[$(echo injected >&2)]', $arithmetic];
+    yield 'let, quoted and after an operator' => ['true && let "x={{ value }}"', 'a[$(echo injected >&2)]', $arithmetic];
+    yield 'let, after a keyword' => ['if let x={{ value }}; then true; fi', 'a[$(echo injected >&2)]', $arithmetic];
+    yield 'integer variable with declare' => ['declare -i x={{ value }}', 'a[$(echo injected >&2)]', $arithmetic];
+    yield 'integer variable with typeset and 2 options' => ['typeset -r -gi "x={{ value }}"', 'a[$(echo injected >&2)]', $arithmetic];
+    yield 'integer variable with local' => ['f() { local -i x={{ value }}; }; f', 'a[$(echo injected >&2)]', $arithmetic];
+    yield 'integer variable assigned later' => ['declare -i x; x={{ value }}', 'a[$(echo injected >&2)]', $arithmetic];
+    yield 'variable name to unset' => ['unset {{ value }}', 'a[$(echo injected >&2)]', $arithmetic];
+    yield 'variable name in a test' => ['[ -v "{{ value }}" ]', 'a[$(echo injected >&2)]', $arithmetic];
+    yield 'variable name to print to' => ['printf -v "{{ value }}" a', 'a[$(echo injected >&2)]', $arithmetic];
     yield 'variable test' => ['[[ -v {{ value }} ]]', 'a[$(echo injected >&2)]', $arithmetic];
     yield 'array subscript' => ['list[{{ value }}]=1', 'a[$(echo injected >&2)]', $arithmetic];
 

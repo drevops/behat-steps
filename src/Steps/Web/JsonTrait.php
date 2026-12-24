@@ -1292,45 +1292,26 @@ trait JsonTrait {
   }
 
   /**
-   * Collect the '$ref' values of a schema.
+   * Collect the references of a schema and the absolute IDs that can be a base.
    *
-   * The value of 'enum' and 'const' is data, unless the member is a schema
-   * that a map, such as 'properties', holds under that name.
+   * A local reference can name any part of the schema, so the values of
+   * 'enum', 'const' and 'default' count too.
    *
    * @param mixed $schema
-   *   The decoded schema, or a part of it.
-   * @param bool $is_map
-   *   Whether the part maps names to schemas.
+   *   The decoded schema.
    *
    * @return array<int, string>
-   *   The references.
+   *   The references and the IDs.
    */
-  protected function jsonCollectReferences(mixed $schema, bool $is_map = FALSE): array {
-    if (!is_array($schema)) {
-      return [];
-    }
-
+  protected function jsonCollectReferences(mixed $schema): array {
+    $schema = is_array($schema) ? $schema : [];
     $references = [];
 
-    foreach ($schema as $name => $value) {
-      if (!$is_map && in_array($name, ['enum', 'const'], TRUE)) {
-        continue;
-      }
-
-      if ($name === '$ref' && is_string($value)) {
+    array_walk_recursive($schema, static function (mixed $value, int|string $key) use (&$references): void {
+      if (is_string($value) && ($key === '$ref' || (in_array($key, ['$id', 'id'], TRUE) && preg_match('~^\s*(?:[a-z][a-z0-9+.-]*:|[/\\\\])~i', $value) === 1))) {
         $references[] = $value;
       }
-
-      $is_value_map = in_array($name, [
-        'properties',
-        'patternProperties',
-        'definitions',
-        '$defs',
-        'dependencies',
-        'dependentSchemas',
-      ], TRUE);
-      $references = [...$references, ...$this->jsonCollectReferences($value, $is_value_map)];
-    }
+    });
 
     return $references;
   }

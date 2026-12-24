@@ -295,7 +295,10 @@ class JsonTraitTest extends UnitTestCase {
   public static function dataProviderSchemaReference(): \Iterator {
     yield 'value of a constraint' => ['{"properties": {"id": {"enum": [{{ value }}]}}}', '42', NULL];
     yield 'reference inside the schema' => ['{"definitions": {"id": {"enum": [{{ value }}]}}, "properties": {"id": {"$ref": "#/definitions/id"}}}', '42', NULL];
-    yield 'member of an enum value' => ['{"properties": {"id": {"enum": [{"$ref": "{{ value }}"}, 42]}}}', 'abc', NULL];
+    yield 'member of an enum value' => ['{"properties": {"id": {"enum": [{"$ref": "{{ value }}"}, 42]}}}', 'abc', 'abc'];
+    yield 'member of a default value' => ['{"default": {"$ref": "{{ value }}"}}', 'abc', 'abc'];
+    yield 'absolute ID of the schema' => ['{"$id": "{{ value }}"}', 'file:///etc/passwd', 'file:///etc/passwd'];
+    yield 'ID that is a word' => ['{"default": {"id": "{{ value }}"}}', 'abc', NULL];
     yield 'property named as a keyword' => ['{"properties": {"enum": {"$ref": "{{ value }}"}}}', 'file:///etc/passwd', 'file:///etc/passwd'];
     yield 'escaped written reference' => ['{"definitions": {"other": {"$ref": "file:///app/a\u002ejson"}}, "title": "{{ value }}"}', 'abc', NULL];
     yield 'reference to a URL' => ['{"$ref": "{{ value }}"}', 'http://169.254.169.254/latest', 'http://169.254.169.254/latest'];

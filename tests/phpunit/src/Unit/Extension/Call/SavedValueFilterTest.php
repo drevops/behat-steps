@@ -98,6 +98,17 @@ class SavedValueFilterTest extends UnitTestCase {
     $this->assertSame('42', $registry->substitute('{{ order_id }}'));
   }
 
+  public function testWrittenArgumentSharesTheRecordOfAnEqualSavedValueInTheSameStep(): void {
+    $registry = new SavedValueRegistry();
+    $registry->set('order_id', '42');
+
+    $filtered = (new SavedValueFilter($registry))->filterCall($this->createCall(['{{ order_id }}', '42']));
+
+    $this->assertInstanceOf(DefinitionCall::class, $filtered);
+    $this->assertSame(['42', '42'], $filtered->getArguments());
+    $this->assertNotNull($registry->getPieces('42'));
+  }
+
   public function testCallWithoutTokensIsReturnedAsIs(): void {
     $call = $this->createCall(['/orders/{{ other }}', new TableNode([['id']]), new PyStringNode(['text'], 7)]);
 
