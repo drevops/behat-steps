@@ -444,7 +444,8 @@ class Commands implements CommandsInterface {
    */
   protected function blockCreatedUser(EntityStubInterface $stub): void {
     try {
-      $this->drush('user:block', [(string) $stub->getValue('name')]);
+      [$arguments, $lookup] = $this->buildUserLookup($stub);
+      $this->drush('user:block', $arguments, $lookup);
     }
     catch (\RuntimeException $exception) {
       try {
@@ -462,17 +463,42 @@ class Commands implements CommandsInterface {
    * {@inheritdoc}
    */
   public function deleteUser(EntityStubInterface $stub): void {
-    $name = (string) $stub->getValue('name');
-    $uid = (string) $stub->getValue('uid');
-
-    if ($name === '' && $uid === '') {
+    if ((string) $stub->getValue('name') === '' && (string) $stub->getValue('uid') === '') {
       throw new \RuntimeException('Cannot delete a user from a stub without a "name" or "uid" value.');
     }
 
-    $arguments = $name !== '' ? [$name] : [];
-    $lookup = $name !== '' ? [] : ['uid' => $uid];
+    [$arguments, $lookup] = $this->buildUserLookup($stub);
 
     $this->cancelUser($stub, $arguments, $lookup);
+  }
+
+  /**
+   * Builds what a Drush user command selects 1 account by.
+   *
+   * @param \DrevOps\BehatSteps\Backend\Entity\EntityStubInterface $stub
+   *   The user stub, carrying a 'name' or a 'uid' value.
+   *
+   * @return array{0: array<int, string>, 1: array<string, string>}
+   *   The name as the command's argument and no options, or no argument and
+   *   the 'uid' option.
+   *
+   * @throws \RuntimeException
+   *   When only a name is known and it holds a comma, which Drush reads as a
+   *   list of names.
+   */
+  protected function buildUserLookup(EntityStubInterface $stub): array {
+    $name = (string) $stub->getValue('name');
+    $uid = (string) $stub->getValue('uid');
+
+    if ($uid !== '') {
+      return [[], ['uid' => $uid]];
+    }
+
+    if (str_contains($name, ',')) {
+      throw new \RuntimeException(sprintf('Drush cannot select the user "%s" by name, because it reads a comma as a separator. Set the "uid" value.', $name));
+    }
+
+    return [[$name], []];
   }
 
   /**
@@ -483,7 +509,7 @@ class Commands implements CommandsInterface {
    * @param array<int, string> $arguments
    *   The name 'user:cancel' takes as its argument, or none.
    * @param array<string, string> $lookup
-   *   The 'uid' option 'user:cancel' takes when no name is given, or none.
+   *   The 'uid' option 'user:cancel' takes, or none.
    *
    * @throws \RuntimeException
    *   When the command fails and the user still exists.
@@ -527,11 +553,9 @@ class Commands implements CommandsInterface {
    * {@inheritdoc}
    */
   public function addUserRole(EntityStubInterface $stub, string $role): void {
-    $arguments = [
-      $this->resolveRoleId($role),
-      (string) $stub->getValue('name'),
-    ];
-    $this->drush('user:role:add', $arguments);
+    [$arguments, $lookup] = $this->buildUserLookup($stub);
+
+    $this->drush('user:role:add', [$this->resolveRoleId($role), ...$arguments], $lookup);
   }
 
   /**
