@@ -11,6 +11,7 @@ use Behat\Mink\Mink;
 use Behat\Mink\Session;
 use Behat\Testwork\Environment\Environment;
 use DMore\ChromeDriver\ChromeDriver;
+use DMore\ChromeDriver\ChromePage;
 use DrevOps\BehatSteps\Backend\BackendInterface;
 use DrevOps\BehatSteps\Backend\Capability\ContentCapabilityInterface;
 use DrevOps\BehatSteps\Backend\Drupal\Capability\ModuleCapabilityInterface;
@@ -19,6 +20,7 @@ use DrevOps\BehatSteps\Backend\Drupal\DrushBackendInterface;
 use DrevOps\BehatSteps\Backend\Exception\UnsupportedBackendActionException;
 use DrevOps\BehatSteps\Backend\Random\RandomGenerator;
 use DrevOps\BehatSteps\Extension\Auth\BasicAuthenticatorInterface;
+use DrevOps\BehatSteps\Extension\Browser\Adapter\ChromeAdapter;
 use DrevOps\BehatSteps\Extension\Context\BackendAwareInterface;
 use DrevOps\BehatSteps\Extension\Http\HttpClientFactory;
 use DrevOps\BehatSteps\Extension\Http\HttpClientFactoryInterface;
@@ -169,15 +171,19 @@ class WebRawContextTest extends UnitTestCase {
   }
 
   public function testHttpDetachedClientCarriesOnlyTheCookiesOfThePageHost(): void {
+    $page = $this->createStub(ChromePage::class);
+    $page->method('send')->willReturn([
+      'cookies' => [
+        ['name' => 'host', 'value' => '1', 'domain' => 'www.example.com', 'secure' => TRUE],
+        ['name' => 'parent', 'value' => '2', 'domain' => '.Example.com'],
+        ['name' => 'iframe', 'value' => '3', 'domain' => 'widget.example.org'],
+        ['name' => 'suffix', 'value' => '4', 'domain' => 'ample.com'],
+        ['name' => 'unknown', 'value' => '5'],
+      ],
+    ]);
     $driver = $this->createStub(ChromeDriver::class);
     $driver->method('getCurrentUrl')->willReturn('http://www.example.com/page');
-    $driver->method('getCookies')->willReturn([
-      ['name' => 'host', 'value' => '1', 'domain' => 'www.example.com', 'secure' => TRUE],
-      ['name' => 'parent', 'value' => '2', 'domain' => '.Example.com'],
-      ['name' => 'iframe', 'value' => '3', 'domain' => 'widget.example.org'],
-      ['name' => 'suffix', 'value' => '4', 'domain' => 'ample.com'],
-      ['name' => 'unknown', 'value' => '5'],
-    ]);
+    (new \ReflectionProperty(ChromeDriver::class, ChromeAdapter::PAGE_PROPERTY))->setValue($driver, $page);
 
     $mink = new Mink(['default' => new Session($driver)]);
     $mink->setDefaultSessionName('default');

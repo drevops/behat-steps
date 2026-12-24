@@ -71,11 +71,10 @@ class ChromeAdapter extends BrowserAdapterBase implements ClockCapabilityInterfa
    * {@inheritdoc}
    */
   public function cookieGetAll(): array {
-    /** @var \DMore\ChromeDriver\ChromeDriver $driver */
-    $driver = $this->driver;
     $cookies = [];
 
-    foreach ($driver->getCookies() as $cookie) {
+    // The oldest browser drivers have no method that returns every cookie.
+    foreach ($this->devToolsSend('Network.getCookies', [])['cookies'] ?? [] as $cookie) {
       $cookies[] = [
         'name' => (string) $cookie['name'],
         'value' => (string) $cookie['value'],
