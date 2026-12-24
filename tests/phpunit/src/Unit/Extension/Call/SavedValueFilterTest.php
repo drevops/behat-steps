@@ -85,6 +85,19 @@ class SavedValueFilterTest extends UnitTestCase {
     $this->assertSame($call->getEnvironment(), $filtered->getEnvironment());
   }
 
+  public function testWrittenArgumentIsNotTakenForSavedValueOfAnEarlierStep(): void {
+    $registry = new SavedValueRegistry();
+    $registry->set('order_id', '42');
+    $filter = new SavedValueFilter($registry);
+
+    $filter->filterCall($this->createCall(['/orders/{{ order_id }}']));
+    $this->assertNotNull($registry->getPieces('/orders/42'));
+
+    $filter->filterCall($this->createCall(['/orders/42']));
+    $this->assertNull($registry->getPieces('/orders/42'));
+    $this->assertSame('42', $registry->substitute('{{ order_id }}'));
+  }
+
   public function testCallWithoutTokensIsReturnedAsIs(): void {
     $call = $this->createCall(['/orders/{{ other }}', new TableNode([['id']]), new PyStringNode(['text'], 7)]);
 

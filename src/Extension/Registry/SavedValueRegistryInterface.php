@@ -63,6 +63,14 @@ interface SavedValueRegistryInterface {
   public function getPieces(string $text): ?array;
 
   /**
+   * Drops the record of every substitution and keeps the saved values.
+   *
+   * The record is keyed by the resulting string, so it must not outlive the
+   * step whose arguments it describes.
+   */
+  public function clearSubstitutions(): void;
+
+  /**
    * Splits a string at its tokens.
    *
    * @param string $text

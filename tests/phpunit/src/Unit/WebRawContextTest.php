@@ -179,6 +179,8 @@ class WebRawContextTest extends UnitTestCase {
         ['name' => 'iframe', 'value' => '3', 'domain' => 'widget.example.org'],
         ['name' => 'suffix', 'value' => '4', 'domain' => 'ample.com'],
         ['name' => 'unknown', 'value' => '5'],
+        ['name' => 'twice', 'value' => '6', 'domain' => '.example.com', 'secure' => TRUE],
+        ['name' => 'twice', 'value' => '7', 'domain' => 'www.example.com'],
       ],
     ]);
     $driver = $this->createStub(ChromeDriver::class);
@@ -192,7 +194,7 @@ class WebRawContextTest extends UnitTestCase {
 
     $identity = $this->captureDetachedIdentity($context);
 
-    $this->assertSame(['host' => '1', 'parent' => '2', 'unknown' => '5'], $identity->cookies);
+    $this->assertSame(['host' => '1', 'parent' => '2', 'unknown' => '5', 'twice' => '7'], $identity->cookies);
     $this->assertSame(['host'], $identity->secureCookies);
   }
 

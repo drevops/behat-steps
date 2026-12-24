@@ -361,8 +361,9 @@ trait CommandTrait {
       $rest = substr($command, strlen($written));
 
       // A numeric operator of '[[ ]]' and an array subscript evaluate the
-      // value they receive, as arithmetic does.
-      if ((preg_match('/\[\[(?:(?!\]\]).)*\z/s', $written, $matches) === 1 && preg_match('/\s-(?:eq|ne|lt|le|gt|ge|v)\s/', $matches[0] . explode(']]', $rest)[0]) === 1) || (preg_match('/\w\[[^\]]*\z/', $written) === 1 && preg_match('/^[^\]]*\]\+?=/', $rest) === 1)) {
+      // value they receive, as arithmetic does. A quoted '[[' is text, but
+      // 'declare' and 'unset' evaluate a subscript in a quoted argument.
+      if ((preg_match('/\[\[(?:(?!\]\]).)*\z/s', $this->commandRemoveQuoted($written), $matches) === 1 && preg_match('/\s-(?:eq|ne|lt|le|gt|ge|v)\s/', $matches[0] . explode(']]', $rest)[0]) === 1) || (preg_match('/\w\[[^\]]*\z/', $written) === 1 && preg_match('/^[^\]]*\]\+?=/', $rest) === 1)) {
         throw new \RuntimeException(sprintf('The shell would evaluate the saved value of the token "%s" as arithmetic. Use "[ ]" to compare numbers, and keep the token out of an array subscript.', $piece['text']));
       }
 
@@ -425,9 +426,22 @@ trait CommandTrait {
    *   token, does not count.
    */
   protected function commandHasOpenBrace(string $command): bool {
-    $unquoted = preg_replace(['/\{\{[^{}\r\n]+\}\}/', '/\'[^\']*(?:\'|\z)|"(?:\\\\.|[^"\\\\])*(?:"|\z)|\\\\./s'], '', $command);
+    return preg_match('/\{[^\s;|&()<>]*\z/', $this->commandRemoveQuoted($command)) === 1;
+  }
 
-    return preg_match('/\{[^\s;|&()<>]*\z/', (string) $unquoted) === 1;
+  /**
+   * Remove the quoted text, escaped characters and comments from a command.
+   *
+   * @param string $command
+   *   The command up to and including a token. A quote can still be open.
+   *
+   * @return string
+   *   The command, with an underscore in place of each token.
+   */
+  protected function commandRemoveQuoted(string $command): string {
+    $command = (string) preg_replace('/\{\{[^{}\r\n]+\}\}/', '_', $command);
+
+    return (string) preg_replace('/(?<![^\s;|&()])#[^\n]*|\'[^\']*(?:\'|\z)|"(?:\\\\.|[^"\\\\])*(?:"|\z)|\\\\[^\n]#?|\\\\\n/s', '', $command);
   }
 
   /**

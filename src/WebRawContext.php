@@ -304,6 +304,7 @@ class WebRawContext extends RawMinkContext implements BackendAwareInterface, Exp
         }
 
         $cookies[$cookie['name']] = $cookie['value'];
+        $secure_cookies = array_values(array_diff($secure_cookies, [$cookie['name']]));
 
         if ($cookie['secure'] ?? FALSE) {
           $secure_cookies[] = $cookie['name'];

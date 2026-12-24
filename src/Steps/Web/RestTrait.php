@@ -23,6 +23,7 @@ use DrevOps\BehatSteps\Steps\Helper\Web\RestResponseTrait;
 use DrevOps\BehatSteps\Steps\Helper\Web\SavedValueTrait;
 use DrevOps\BehatSteps\Steps\Helper\Web\StringTrait;
 use Symfony\Component\BrowserKit\AbstractBrowser;
+use Symfony\Component\BrowserKit\Request;
 use Symfony\Component\Mime\Part\DataPart;
 use Symfony\Component\Mime\Part\Multipart\FormDataPart;
 
@@ -709,14 +710,14 @@ trait RestTrait {
       $current = $browser->getInternalRequest()->getUri();
       $target = preg_match('~^[/\\\\]{2}~', $location) === 1 ? parse_url($current, PHP_URL_SCHEME) . ':' . $location : $location;
 
-      if (preg_match('/^[a-z][a-z0-9+.-]*:/i', $target) !== 1 || $this->restIsSameSite($current, $target)) {
-        $browser->followRedirect();
-
-        continue;
+      if (preg_match('/^[a-z][a-z0-9+.-]*:/i', $target) === 1 && !$this->restIsSameSite($current, $target)) {
+        // The browser holds back the session's own credentials only on a
+        // redirect that it follows itself, repeating the last request.
+        $request = new Request($current, $browser->getInternalRequest()->getMethod(), [], [], [], $negotiation);
+        (new \ReflectionProperty(AbstractBrowser::class, 'internalRequest'))->setValue($browser, $request);
       }
 
-      $method = in_array($status, [301, 302, 303], TRUE) ? 'GET' : $browser->getInternalRequest()->getMethod();
-      $browser->request($method, $target, [], [], $negotiation);
+      $browser->followRedirect();
     }
   }
 
@@ -746,7 +747,7 @@ trait RestTrait {
    * change from HTTPS to HTTP leaves the site.
    */
   protected function restIsSameSite(string $current, string $target): bool {
-    if (parse_url($current, PHP_URL_SCHEME) === 'https' && parse_url($target, PHP_URL_SCHEME) !== 'https') {
+    if (strtolower((string) parse_url($current, PHP_URL_SCHEME)) === 'https' && strtolower((string) parse_url($target, PHP_URL_SCHEME)) !== 'https') {
       return FALSE;
     }
 

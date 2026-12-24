@@ -86,15 +86,20 @@ trait ModuleTrait {
     foreach ($this->moduleOriginalStates as $module_name => $original_state) {
       $current_state = $this->moduleIsEnabled($module_name);
 
-      if ($original_state !== $current_state) {
-        if ($original_state) {
-          $this->moduleEnable($module_name);
-          $this->moduleRestoreSettings($module_name);
-        }
-        else {
+      if (!$original_state) {
+        if ($current_state) {
           $this->moduleDisable($module_name);
         }
+
+        continue;
       }
+
+      if (!$current_state) {
+        $this->moduleEnable($module_name);
+      }
+
+      // A scenario that enables the module again installs its defaults.
+      $this->moduleRestoreSettings($module_name);
     }
 
     $this->moduleOriginalStates = [];

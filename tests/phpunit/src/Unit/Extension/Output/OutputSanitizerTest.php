@@ -27,7 +27,10 @@ class OutputSanitizerTest extends UnitTestCase {
     yield 'Windows line break' => ["a\r\nb", "a\nb"];
     yield 'carriage return alone' => ["real\rfake", 'real fake'];
     yield 'invalid UTF-8' => ["a\xFFb", 'a?b'];
-    yield 'CI command' => ["::error::fake\n  ::set-output::a\n##[error]b", "\\::error::fake\n  \\::set-output::a\n\\##[error]b"];
+    yield 'CI command' => ["::error::fake\n  ::set-output::a\n##[error]b", "\\::error::fake\n  \\::set-output::a\n# #[error]b"];
+    yield 'CI command inside a line' => ['prefix ##[add-mask]failure ###[a]', 'prefix # #[add-mask]failure ## #[a]'];
+    yield 'CI command after a Unicode space' => ["\u{A0}::error::a", "\u{A0}\\::error::a"];
+    yield 'hashes without a bracket' => ['## Heading [a]', '## Heading [a]'];
     yield 'CI command after a carriage return' => ["a\r\n::error::b", "a\n\\::error::b"];
     yield 'colons inside a line' => ['Class::method()', 'Class::method()'];
     yield 'credentials are kept' => ['http://bob:pw@example.com', 'http://bob:pw@example.com'];

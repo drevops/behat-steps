@@ -221,14 +221,14 @@ class EntityLifecycleTraitTest extends UnitTestCase {
     $context = $this->createContext($backend);
     $context->savedValueSet('tag', 'one, two; "three"');
     $stub = new EntityStub('node', 'page', [
-      'title' => 'Written',
+      'title' => 'Written «0»',
       'field_tags' => $context->savedValueSubstitute('first, {{ tag }}, a {{ tag }}'),
       'field_empty' => '',
     ]);
 
     $context->entityLifecycleParseFields($stub);
 
-    $this->assertSame(['title' => 'Written', 'field_tags' => ['first', 'one, two; "three"', 'a one, two; "three"'], 'field_empty' => ''], $stub->getValues());
+    $this->assertSame(['title' => 'Written «0»', 'field_tags' => ['first', 'one, two; "three"', 'a one, two; "three"'], 'field_empty' => ''], $stub->getValues());
   }
 
   /**

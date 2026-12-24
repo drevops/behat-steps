@@ -14,6 +14,7 @@ use DrevOps\BehatSteps\Tests\UnitTestCase;
 use DrevOps\BehatSteps\WebRawContext;
 use PHPUnit\Framework\Attributes\CoversTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\BrowserKit\AbstractBrowser;
 use Symfony\Component\BrowserKit\HttpBrowser;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
@@ -569,6 +570,7 @@ class RestTraitTest extends UnitTestCase {
     return [
       'path' => [307, '/v2', 'https://www.example.com/v2', 'POST', 't1', 'secret body'],
       'same host' => [308, 'https://www.example.com/v2', 'https://www.example.com/v2', 'POST', 't1', 'secret body'],
+      'same host with an uppercase scheme' => [307, 'HTTPS://www.example.com/v2', 'https://www.example.com/v2', 'POST', 't1', 'secret body'],
       'host without www' => [307, 'https://example.com/v2', 'https://example.com/v2', 'POST', 't1', 'secret body'],
       'subdomain' => [307, 'https://api.example.com/v2', 'https://api.example.com/v2', 'POST', 't1', 'secret body'],
       'same host with GET' => [302, 'https://www.example.com/v2', 'https://www.example.com/v2', 'GET', 't1', ''],
@@ -579,6 +581,21 @@ class RestTraitTest extends UnitTestCase {
       'site as a subdomain of another host' => [307, 'https://example.com.evil.test/', 'https://example.com.evil.test/', 'POST', NULL, ''],
       'no encryption' => [307, 'http://www.example.com/v2', 'http://www.example.com/v2', 'POST', NULL, ''],
     ];
+  }
+
+  public function testRedirectToAnotherSiteDropsTheCredentialsOfTheSession(): void {
+    if (!method_exists(AbstractBrowser::class, 'isCrossOriginRedirect')) {
+      $this->markTestSkipped('This BrowserKit version sends the credentials of a session on every redirect.');
+    }
+
+    $object = new RestTraitTestImplementation();
+    $object->clientOptions = ['auth_basic' => 'bob:pw'];
+    $object->redirects = [[307, '/v2'], [307, 'https://evil.test/v3']];
+
+    $object->restSend('POST', 'https://www.example.com/api', 'secret body');
+
+    $basic = 'Basic ' . base64_encode('bob:pw');
+    $this->assertSame([$basic, $basic, NULL], array_map(static fn(array $request): ?string => $request['headers']['authorization'] ?? NULL, $object->requests));
   }
 
   /**
@@ -721,6 +738,13 @@ class RestTraitTestImplementation extends WebRawContext {
   public array $redirects = [];
 
   /**
+   * The default options of the REST session's HTTP client.
+   *
+   * @var array<string, mixed>
+   */
+  public array $clientOptions = [];
+
+  /**
    * The requests the REST session's browser received.
    *
    * @var array<int, array{method: string, url: string, body: string, headers: array<string, string>}>
@@ -731,10 +755,10 @@ class RestTraitTestImplementation extends WebRawContext {
    * {@inheritdoc}
    */
   public function httpRestSession(): Session {
-    $this->session ??= new Session(new BrowserKitDriver(new HttpBrowser(new MockHttpClient(function (string $method, string $url, array $options): MockResponse {
+    $this->session ??= new Session(new BrowserKitDriver(new HttpBrowser((new MockHttpClient(function (string $method, string $url, array $options): MockResponse {
       $headers = [];
 
-      foreach ($options['normalized_headers'] as $name => $lines) {
+      foreach (array_filter($options['normalized_headers']) as $name => $lines) {
         $headers[$name] = substr((string) $lines[0], strlen($name) + 2);
       }
 
@@ -752,7 +776,7 @@ class RestTraitTestImplementation extends WebRawContext {
       }
 
       return new MockResponse($this->responseBody, ['http_code' => $this->responseCode, 'response_headers' => ['Content-Type: application/json']]);
-    }))));
+    }))->withOptions($this->clientOptions))));
 
     return $this->session;
   }

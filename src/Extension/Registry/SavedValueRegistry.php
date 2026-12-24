@@ -101,6 +101,13 @@ final class SavedValueRegistry implements SavedValueRegistryInterface {
   /**
    * {@inheritdoc}
    */
+  public function clearSubstitutions(): void {
+    $this->substitutions = [];
+  }
+
+  /**
+   * {@inheritdoc}
+   */
   public function split(string $text): array {
     $pieces = [];
 

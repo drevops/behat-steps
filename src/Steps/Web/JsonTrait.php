@@ -1275,21 +1275,57 @@ trait JsonTrait {
    *   When a saved value is part of a reference to another document.
    */
   protected function jsonRequireWrittenReferences(PyStringNode $schema): void {
-    $written = array_map(fn(string $line): string => $this->savedValueReplace($line, static fn(): string => "\0") ?? $line, $schema->getStrings());
+    // Digits keep the schema valid both inside a string and as a number.
+    $written = array_map(fn(string $line): string => $this->savedValueReplace($line, static fn(): string => '7305918246') ?? $line, $schema->getStrings());
 
     if ($written === $schema->getStrings()) {
       return;
     }
 
-    $written = str_replace('\/', '/', implode("\n", $written));
-    $data = json_decode($schema->getRaw(), TRUE);
-    $data = is_array($data) ? $data : [];
+    $written_references = $this->jsonCollectReferences(json_decode(implode("\n", $written), TRUE));
 
-    array_walk_recursive($data, static function (mixed $value, int|string $key) use ($written): void {
-      if ($key === '$ref' && is_string($value) && !str_starts_with($value, '#') && !str_contains($written, '"' . $value . '"')) {
-        throw new \RuntimeException(sprintf('The JSON schema refers to "%s" through a saved value. Write a reference to another document in the step.', $value));
+    foreach ($this->jsonCollectReferences(json_decode($schema->getRaw(), TRUE)) as $reference) {
+      if (!str_starts_with($reference, '#') && !in_array($reference, $written_references, TRUE)) {
+        throw new \RuntimeException(sprintf('The JSON schema refers to "%s" through a saved value. Write a reference to another document in the step.', $reference));
       }
-    });
+    }
+  }
+
+  /**
+   * Collect the '$ref' values of a schema.
+   *
+   * The value of 'enum' and 'const' is data, unless the member is a schema
+   * that a map, such as 'properties', holds under that name.
+   *
+   * @param mixed $schema
+   *   The decoded schema, or a part of it.
+   * @param bool $is_map
+   *   Whether the part maps names to schemas.
+   *
+   * @return array<int, string>
+   *   The references.
+   */
+  protected function jsonCollectReferences(mixed $schema, bool $is_map = FALSE): array {
+    if (!is_array($schema)) {
+      return [];
+    }
+
+    $references = [];
+
+    foreach ($schema as $name => $value) {
+      if (!$is_map && in_array($name, ['enum', 'const'], TRUE)) {
+        continue;
+      }
+
+      if ($name === '$ref' && is_string($value)) {
+        $references[] = $value;
+      }
+
+      $is_value_map = in_array($name, ['properties', 'patternProperties', 'definitions', '$defs', 'dependencies', 'dependentSchemas'], TRUE);
+      $references = [...$references, ...$this->jsonCollectReferences($value, $is_value_map)];
+    }
+
+    return $references;
   }
 
   /**

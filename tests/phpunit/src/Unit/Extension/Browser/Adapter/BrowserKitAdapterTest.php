@@ -29,6 +29,8 @@ class BrowserKitAdapterTest extends UnitTestCase {
 
   public function testCookieGetAllReturnsOneCookiePerNameForTheCurrentUrl(): void {
     $jar = new CookieJar();
+    // Another site can set the same name and value.
+    $jar->set(new Cookie('session', 'page', NULL, '/', 'other.example.org'));
     $jar->set(new Cookie('session', 'root', NULL, '/', 'example.com'));
     $jar->set(new Cookie('theme', 'dark', NULL, '/', '.example.com'));
     // A longer path is more specific, so it wins for a URL below it.

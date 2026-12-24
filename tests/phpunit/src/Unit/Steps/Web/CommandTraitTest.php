@@ -94,6 +94,8 @@ class CommandTraitTest extends UnitTestCase {
       yield $name . ', in single quotes' => ["printf '<%s>' 'a {{ value }} b'", $value, '<a ' . $value . ' b>'];
       yield $name . ', after an escaped quote' => ["printf '<%s>' \\'{{ value }}", $value, "<'" . $value . '>'];
     }
+
+    yield 'comparison as quoted text' => ["printf '%s' '[[ x -eq {{ value }} ]]'", 'abc', '[[ x -eq abc ]]'];
   }
 
   /**
@@ -160,6 +162,12 @@ class CommandTraitTest extends UnitTestCase {
     $arithmetic = 'The shell would evaluate the saved value of the token "{{ value }}" as arithmetic.';
     yield 'numeric comparison, value first' => ['[[ {{ value }} -eq 1 ]]', 'a[$(echo injected >&2)]', $arithmetic];
     yield 'numeric comparison, value last' => ['[[ 1 -lt "{{ value }}" ]]', 'a[$(echo injected >&2)]', $arithmetic];
+    yield 'numeric comparison after quoted text' => ['[[ "a" -eq "{{ value }}" ]]', 'a[$(echo injected >&2)]', $arithmetic];
+    yield 'numeric comparison after a comment with a quote' => ["# don't\n[[ {{ value }} -eq 1 ]]", 'a[$(echo injected >&2)]', $arithmetic];
+    yield 'numeric comparison after an escaped space and a hash' => ['echo a\\ #b; [[ {{ value }} -eq 1 ]]', 'a[$(echo injected >&2)]', $arithmetic];
+    yield 'numeric comparison after a comment on a continued line' => ["echo \\\n# don't\n[[ {{ value }} -eq 1 ]]", 'a[$(echo injected >&2)]', $arithmetic];
+
+    yield 'array subscript in a quoted argument' => ['declare "list[{{ value }}]=1"', 'a[$(echo injected >&2)]', $arithmetic];
     yield 'variable test' => ['[[ -v {{ value }} ]]', 'a[$(echo injected >&2)]', $arithmetic];
     yield 'array subscript' => ['list[{{ value }}]=1', 'a[$(echo injected >&2)]', $arithmetic];
 

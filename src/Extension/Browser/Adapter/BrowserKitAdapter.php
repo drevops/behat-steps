@@ -41,8 +41,9 @@ class BrowserKitAdapter extends BrowserAdapterBase implements CookieCapabilityIn
     // 'allValues()' returns 1 value per name, already resolved for the
     // current URL by domain, path and secure flag. 'all()' flattens every
     // domain and path, so of several objects sharing a name, the one with
-    // that raw value belongs to this URL.
-    $resolved = $jar->allValues($driver->getCurrentUrl(), TRUE);
+    // that raw value that applies to this URL is the resolved one.
+    $url = $driver->getCurrentUrl();
+    $resolved = $jar->allValues($url, TRUE);
     $cookies = [];
 
     foreach ($jar->all() as $cookie) {
@@ -55,6 +56,13 @@ class BrowserKitAdapter extends BrowserAdapterBase implements CookieCapabilityIn
       $name = $cookie->getName();
 
       if (isset($cookies[$name]) || ($resolved[$name] ?? NULL) !== $cookie->getRawValue()) {
+        continue;
+      }
+
+      $own_jar = new CookieJar();
+      $own_jar->set($cookie);
+
+      if ($own_jar->allValues($url) === []) {
         continue;
       }
 

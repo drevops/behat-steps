@@ -535,8 +535,14 @@ trait EntityLifecycleTrait {
     $saved_values = [];
     $types = NULL;
     $field = '';
+    $index = 0;
+    $written = '';
+    $values = $stub->getValues();
+    array_walk_recursive($values, static function (mixed $value) use (&$written): void {
+      $written .= is_string($value) ? $value . "\n" : '';
+    });
 
-    foreach ($stub->getValues() as $name => $value) {
+    foreach ($values as $name => $value) {
       // A ':column' name is a further column of the field before it.
       $field = str_starts_with($name, ':') ? $field : explode(':', $name)[0];
 
@@ -544,8 +550,12 @@ trait EntityLifecycleTrait {
         continue;
       }
 
-      $cell = $this->savedValueReplace($value, static function (string $saved_value) use (&$saved_values): string {
-        $placeholder = sprintf('«%d»', count($saved_values));
+      $cell = $this->savedValueReplace($value, static function (string $saved_value) use (&$saved_values, &$index, $written): string {
+        // A cell can hold the same text as a placeholder.
+        do {
+          $placeholder = sprintf('«%d»', $index++);
+        } while (str_contains($written, $placeholder));
+
         $saved_values[$placeholder] = $saved_value;
 
         return $placeholder;

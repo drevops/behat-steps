@@ -59,7 +59,12 @@ class EnvironmentConfigTest extends UnitTestCase {
     $this->assertCount(1, $installs[0]);
     $this->assertStringContainsString('--no-scripts --no-plugins', $installs[0][0], 'No plugin runs while the token is set.');
     $this->assertMatchesRegularExpression('/checksum=[0-9a-f]{64} /', $script);
-    $this->assertLessThan(strpos($script, 'chmod +x /usr/local/bin/ahoy'), strpos($script, 'sha256sum -c -'));
+
+    $check_position = strpos($script, 'sha256sum -c -');
+    $chmod_position = strpos($script, 'chmod +x /usr/local/bin/ahoy');
+    $this->assertIsInt($check_position);
+    $this->assertIsInt($chmod_position);
+    $this->assertLessThan($chmod_position, $check_position);
   }
 
   public static function dataProviderJobSetup(): \Iterator {

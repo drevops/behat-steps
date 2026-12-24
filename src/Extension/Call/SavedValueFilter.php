@@ -45,6 +45,8 @@ final readonly class SavedValueFilter implements CallFilter {
       return $call;
     }
 
+    $this->savedValueRegistry->clearSubstitutions();
+
     if ($this->keepsTokens($call->getCallee()->getReflection())) {
       return $call;
     }

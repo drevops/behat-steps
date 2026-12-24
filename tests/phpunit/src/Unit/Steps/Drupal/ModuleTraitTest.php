@@ -63,11 +63,13 @@ class ModuleTraitTest extends UnitTestCase {
    *
    * @param array<string, mixed> $settings
    *   The settings of the module before the scenario.
+   * @param bool $is_enabled_again
+   *   Whether the scenario enables the module again.
    * @param bool $is_restored
    *   Whether the settings are written back.
    */
   #[DataProvider('dataProviderAfterScenarioRestoresSettings')]
-  public function testAfterScenarioRestoresSettings(array $settings, bool $is_restored): void {
+  public function testAfterScenarioRestoresSettings(array $settings, bool $is_enabled_again, bool $is_restored): void {
     /** @var \DrevOps\BehatSteps\Backend\BackendInterface&\DrevOps\BehatSteps\Backend\Drupal\Capability\ModuleCapabilityInterface&\DrevOps\BehatSteps\Backend\Drupal\Capability\ConfigCapabilityInterface&\PHPUnit\Framework\MockObject\MockObject $backend */
     $backend = $this->createMockForIntersectionOfInterfaces([BackendInterface::class, ModuleCapabilityInterface::class, ConfigCapabilityInterface::class]);
     $is_enabled = TRUE;
@@ -86,14 +88,20 @@ class ModuleTraitTest extends UnitTestCase {
 
     $context = $this->createContext($backend);
     $context->moduleEnsureDisabled('shield');
+
+    if ($is_enabled_again) {
+      $context->moduleEnsureEnabled('shield');
+    }
+
     $context->moduleAfterScenario($this->createAfterScenarioScope());
 
     $this->assertTrue($context->moduleIsEnabled('shield'));
   }
 
   public static function dataProviderAfterScenarioRestoresSettings(): \Iterator {
-    yield 'stored settings' => [['credentials' => ['user' => 'admin']], TRUE];
-    yield 'no settings' => [[], FALSE];
+    yield 'stored settings' => [['credentials' => ['user' => 'admin']], FALSE, TRUE];
+    yield 'module enabled again by the scenario' => [['credentials' => ['user' => 'admin']], TRUE, TRUE];
+    yield 'no settings' => [[], FALSE, FALSE];
   }
 
   /**

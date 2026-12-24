@@ -38,6 +38,7 @@ final class OutputSanitizer {
    *
    * - A control character other than a line feed or a tab becomes a space.
    * - A line that a CI runner reads as a command starts with a backslash.
+   * - '##[' gets a space, because a CI runner finds it anywhere in a line.
    *
    * @param string $text
    *   The text to print.
@@ -49,7 +50,9 @@ final class OutputSanitizer {
     $text = str_replace("\r\n", "\n", mb_scrub($text, 'UTF-8'));
     $text = (string) preg_replace('/[^\P{Cc}\n\t]+/u', ' ', $text);
 
-    return (string) preg_replace('/^([ \t]*)(?=::|##\[)/m', '$1\\', $text);
+    $text = str_replace('##[', '# #[', $text);
+
+    return (string) preg_replace('/^([^\S\n]*)(?=::)/mu', '$1\\', $text);
   }
 
 }

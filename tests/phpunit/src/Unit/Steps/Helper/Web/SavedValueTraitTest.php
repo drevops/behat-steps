@@ -89,6 +89,10 @@ class SavedValueTraitTest extends UnitTestCase {
     yield 'parent in the middle' => ['public://{{ value }}', 'a/../../b', FALSE];
     yield 'half of a parent' => ['public://.{{ value }}', './private/a', FALSE];
     yield 'parent with backslashes' => ['public://{{ value }}', '..\\a', FALSE];
+    yield 'parent alone' => ['{{ value }}', '..', FALSE];
+    yield 'parent in a list' => ['a.pdf, {{ value }}', '../b.pdf', FALSE];
+    yield 'parent after a column name' => ['target_id:{{ value }}', '../b.pdf', FALSE];
+    yield 'dots between spaces in a name' => ['public://{{ value }}', 'release .. notes.txt', TRUE];
   }
 
   /**
