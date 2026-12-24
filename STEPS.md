@@ -7274,6 +7274,7 @@ When I visit the ECK "contact" "contact_type" entity edit page with the title "T
 >  Test Drupal email functionality with content verification.
 >  - Capture and examine outgoing emails with header and body validation.
 >  - Follow links and test attachments within email content.
+>  - Limit the hosts a followed link can lead to with the `allowed_hosts` extension option.
 >  - Configure mail handler systems for proper test isolation.
 >  
 >  Skip processing with tag: `@behat-steps-skip:EmailTrait`.

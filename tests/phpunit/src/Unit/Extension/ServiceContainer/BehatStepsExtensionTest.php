@@ -330,6 +330,7 @@ class BehatStepsExtensionTest extends UnitTestCase {
   public static function dataProviderSchemaDefaults(): \Iterator {
     yield 'login_field' => ['login_field', 'name'];
     yield 'login_wait' => ['login_wait', 0];
+    yield 'allowed_hosts' => ['allowed_hosts', NULL];
     yield 'steps' => ['steps', []];
     yield 'text' => [
       'text',
@@ -350,6 +351,52 @@ class BehatStepsExtensionTest extends UnitTestCase {
         'logged_in_selector' => 'body.logged-in,body.user-logged-in',
       ],
     ];
+  }
+
+  /**
+   * Tests that the allowed hosts reach the parameters as a list.
+   *
+   * @param array<array-key, string>|null $hosts
+   *   The option's value.
+   * @param array<int, string>|null $expected
+   *   The value the parameters are expected to hold.
+   */
+  #[DataProvider('dataProviderAllowedHostsReachTheParameters')]
+  public function testAllowedHostsReachTheParameters(?array $hosts, ?array $expected): void {
+    $parameters = $this->load(['allowed_hosts' => $hosts])->getParameter('behat_steps.parameters');
+
+    $this->assertIsArray($parameters);
+    $this->assertSame($expected, $parameters['allowed_hosts']);
+  }
+
+  public static function dataProviderAllowedHostsReachTheParameters(): \Iterator {
+    yield 'no value' => [NULL, NULL];
+    yield 'an empty list' => [[], []];
+    yield 'host names' => [['sso.example.com', 'localhost', 'my_service'], ['sso.example.com', 'localhost', 'my_service']];
+    yield 'IP addresses' => [['127.0.0.1', '[::1]'], ['127.0.0.1', '[::1]']];
+    yield 'a keyed list' => [['sso' => 'sso.example.com'], ['sso.example.com']];
+  }
+
+  #[DataProvider('dataProviderMalformedAllowedHostsAreRejected')]
+  public function testMalformedAllowedHostsAreRejected(mixed $hosts, string $expected_message): void {
+    $this->expectException(InvalidConfigurationException::class);
+    $this->expectExceptionMessage($expected_message);
+
+    $this->load(['allowed_hosts' => $hosts]);
+  }
+
+  public static function dataProviderMalformedAllowedHostsAreRejected(): \Iterator {
+    $message = 'The "allowed_hosts" list under "behat_steps" holds %s, which is not a host name.';
+
+    yield 'a string' => ['sso.example.com', 'The "allowed_hosts" setting under "behat_steps" is not a list. Write each host as an entry of a list.'];
+    yield 'a boolean' => [FALSE, 'The "allowed_hosts" setting under "behat_steps" is not a list.'];
+    yield 'a scheme' => [['https://sso.example.com'], sprintf($message, '"https://sso.example.com"')];
+    yield 'a port' => [['sso.example.com:8080'], sprintf($message, '"sso.example.com:8080"')];
+    yield 'a path' => [['sso.example.com/login'], sprintf($message, '"sso.example.com/login"')];
+    yield 'a wildcard' => [['*.example.com'], sprintf($message, '"*.example.com"')];
+    yield 'a trailing line break' => [["sso.example.com\n"], sprintf($message, "\"sso.example.com\n\"")];
+    yield 'an empty name' => [[''], sprintf($message, '""')];
+    yield 'a malformed entry after a valid one' => [['sso.example.com', 8080], sprintf($message, 'a value of the type "int"')];
   }
 
   public function testMessageSelectorsAtTheirFormerPathAreRejected(): void {

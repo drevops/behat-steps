@@ -207,6 +207,15 @@ final class BehatStepsExtension implements ExtensionInterface {
         ->defaultValue(0)
         ->info(sprintf('The longest time, in seconds, the login steps wait for each sign that a login took effect: the browser leaving the login form, the page rendering and the logged-in selector matching. At "0", the lowest value, they don\'t wait. In a JavaScript session, 2 waits last up to %d seconds each even at "0", or this value when it\'s larger: the one for the browser to leave the login form, and the one for the logged-in selector or the logout link to show on the homepage, the last place the login steps check. Each wait ends as soon as its sign appears.', Authenticator::JAVASCRIPT_LOGIN_WAIT))
       ->end()
+      ->variableNode('allowed_hosts')
+        ->defaultNull()
+        ->info('The hosts, besides the one of Mink\'s "base_url", that the login steps can fill in the login form on and the email link steps can follow a link to. Without a list, the default, both work on any host. With one, a step fails before it opens a URL on another host, and fails when a URL redirects to one, so the login steps never type a password there. An empty list allows only the host of "base_url". An entry is a whole host name, without a scheme, a port, a path or a wildcard, and it matches every port of that host. The one-time login link step isn\'t checked.' . PHP_EOL
+          . '  - sso.example.com' . PHP_EOL
+          . '  - accounts.example.com' . PHP_EOL)
+        ->validate()
+          ->always(static fn(mixed $hosts): ?array => self::validateAllowedHosts($hosts))
+        ->end()
+      ->end()
       ->arrayNode('steps')
         ->info('The profile-wide defaults of the options the step traits declare, keyed by group and then by option name. A group takes the name of the trait that declares it, in snake case, so "JavascriptTrait" reads "javascript" and "BigPipeTrait" reads "big_pipe". A group or an option that no registered context declares is ignored, so 1 profile can carry the defaults of every suite. A value of the wrong type fails the context that declares the option.' . PHP_EOL
           . '  javascript:' . PHP_EOL
@@ -390,6 +399,37 @@ final class BehatStepsExtension implements ExtensionInterface {
     }
 
     return $config;
+  }
+
+  /**
+   * Validates the 'allowed_hosts' option.
+   *
+   * @param mixed $hosts
+   *   The option's value, as written.
+   *
+   * @return array<int, string>|null
+   *   The hosts, or NULL when the option is not set.
+   *
+   * @throws \Symfony\Component\Config\Definition\Exception\InvalidConfigurationException
+   *   When the value is not a list, or an entry is not a host name.
+   */
+  protected static function validateAllowedHosts(mixed $hosts): ?array {
+    if ($hosts === NULL) {
+      return NULL;
+    }
+
+    if (!is_array($hosts)) {
+      throw new InvalidConfigurationException(sprintf('The "allowed_hosts" setting under "%s" is not a list. Write each host as an entry of a list.', self::CONFIG_KEY));
+    }
+
+    foreach ($hosts as $host) {
+      // An IPv6 address is written in brackets, as in a URL.
+      if (!is_string($host) || preg_match('/^(?:\[[0-9a-f:.]+\]|[^\s:\/\\\\?#@*\[\]]+)\z/i', $host) !== 1) {
+        throw new InvalidConfigurationException(sprintf('The "allowed_hosts" list under "%s" holds %s, which is not a host name. Write each entry as a host such as "sso.example.com", without a scheme, a port, a path or a wildcard.', self::CONFIG_KEY, is_string($host) ? '"' . $host . '"' : 'a value of the type "' . get_debug_type($host) . '"'));
+      }
+    }
+
+    return array_values($hosts);
   }
 
   /**

@@ -4528,6 +4528,7 @@ EOD);
     $this->assertStringContainsString("| `login_field` | string | `'name'` |", $actual);
     $this->assertStringContainsString('| `login_wait` | integer | `0` |', $actual);
     $this->assertStringContainsString('| `steps` | map | `[]` |', $actual);
+    $this->assertStringContainsString('| `allowed_hosts` | list |', $actual);
     $this->assertStringContainsString('| `regions` | map | `[]` |', $actual);
     $this->assertStringContainsString('| `text` | section | - |', $actual);
 
@@ -4580,6 +4581,7 @@ EOD);
     return [
       'scalar' => ['login_field', 'string'],
       'integer' => ['login_wait', 'integer'],
+      'variable' => ['allowed_hosts', 'list'],
       'prototyped array' => ['regions', 'map'],
       'array' => ['text', 'section'],
     ];

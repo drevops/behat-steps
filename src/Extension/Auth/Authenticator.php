@@ -12,6 +12,7 @@ use Behat\Mink\Exception\ExpectationException;
 use Behat\Mink\Mink;
 use DrevOps\BehatSteps\Backend\Capability\AuthenticationCapabilityInterface;
 use DrevOps\BehatSteps\Backend\Entity\EntityStubInterface;
+use DrevOps\BehatSteps\Extension\Browser\AllowedHostsTrait;
 use DrevOps\BehatSteps\Extension\Browser\BrowserCapabilityResolver;
 use DrevOps\BehatSteps\Extension\Browser\Capability\JavascriptCapabilityInterface;
 use DrevOps\BehatSteps\Extension\Browser\MinkAwareTrait;
@@ -24,6 +25,7 @@ use DrevOps\BehatSteps\Extension\Registry\UserRegistryInterface;
  */
 final class Authenticator implements AuthenticatorInterface, FastLogoutInterface, UrlLoginInterface {
 
+  use AllowedHostsTrait;
   use MinkAwareTrait;
   use ParametersTrait;
 
@@ -75,7 +77,7 @@ final class Authenticator implements AuthenticatorInterface, FastLogoutInterface
 
     $session = $this->getSession();
 
-    $session->visit($this->locatePath($this->getText('login_url')));
+    $this->visitAllowedHost($this->locatePath($this->getText('login_url')));
 
     $name = (string) $user->getValue('name');
     $pass = (string) $user->getValue('pass');

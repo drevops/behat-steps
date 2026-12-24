@@ -1277,3 +1277,51 @@ Feature: Check that EmailTrait works
       | field "body"          | Test       |
       | field "subject"       | Test       |
       | header "Content-Type" | text/plain |
+
+  @test-trait:Drupal\EmailTrait
+  Scenario Outline: Assert that following a link in an email works on an allowed host
+    Given a configuration with the extension options:
+      """
+      'allowed_hosts' => [<allowed_hosts>],
+      """
+    And some behat configuration
+    And scenario steps tagged with "@email":
+      """
+      When I send test email to "test@example.com" with:
+        '''
+        Sign in at <link>
+        '''
+      Then I follow the link with a URL containing "<link>" in the email
+      """
+    When I run "behat --no-colors"
+    Then it should pass
+    Examples:
+      | allowed_hosts | link                         |
+      |               | http://nginx:8080/user/login |
+      | 'example.com' | http://example.com           |
+
+  @test-trait:Drupal\EmailTrait
+  Scenario Outline: Assert that following a link in an email fails on a host that is not allowed
+    Given a configuration with the extension options:
+      """
+      'allowed_hosts' => ['sso.example.com'],
+      """
+    And some behat configuration
+    And scenario steps tagged with "@email":
+      """
+      When I send test email to "test@example.com" with:
+        '''
+        Sign in at http://example.com/login
+        '''
+      Then I follow the link with <step>
+      """
+    When I run "behat --no-colors"
+    Then it should fail with an error:
+      """
+      The host "example.com" is not allowed. Add it to the "allowed_hosts" option to visit it.
+      """
+    Examples:
+      | step                                                         |
+      | the index "1" in the email with the subject "Test Email"     |
+      | the index "1" in the email with a subject containing "Email" |
+      | a URL containing "login" in the email                        |

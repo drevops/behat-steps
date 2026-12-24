@@ -45,6 +45,9 @@ $profile = (new Profile('default', ['autoload' => ['%paths.base%/tests/behat/boo
     'backends' => ['drupal', 'drush', 'blackbox'],
     'login_field' => 'name',
     'login_wait' => 0,
+    // A list such as ['sso.example.com'] limits the login and the email link
+    // steps to those hosts and the host of 'base_url'.
+    'allowed_hosts' => NULL,
     'blackbox' => NULL,
     'drupal' => [
       'drupal_root' => 'web',

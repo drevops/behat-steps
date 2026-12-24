@@ -151,6 +151,7 @@ Settings under this key configure how the package reaches the site. They apply t
 - Which backends a scenario can resolve, and in what order
 - How each backend connects
 - What the login form looks like
+- Which hosts the login and the email link steps can use
 - Which CSS selector each named region resolves to
 - What each trait option defaults to
 

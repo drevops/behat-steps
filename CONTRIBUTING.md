@@ -452,7 +452,7 @@ The package ships 3 layers, and the dependency only runs one way: `Steps` on `Ex
   - `Auth/`: the authenticator and the basic authenticator.
   - `Context/`: the contracts the context initializer injects through, the initializer itself and the hook attribute reader.
   - `Config/`: option resolution and `ParametersTrait`, which reads the extension parameters.
-  - `Browser/`: the browser capabilities with their adapters and resolver, the `DocumentElement` installed in place of Mink's own and `MinkAwareTrait`.
+  - `Browser/`: the browser capabilities with their adapters and resolver, the `DocumentElement` installed in place of Mink's own, `MinkAwareTrait`, and `AllowedHostsTrait`, which holds a visit to the hosts the `allowed_hosts` option names.
   - `Http/`: the factory behind the detached and bare HTTP clients and the default REST session.
   - `Output/`: the sanitizer for text that quotes the site under test. A failure message passes through it on its own, so call it only where a step prints or writes to the output itself.
   - `Prerequisite/`: the prerequisite declarations and their reader.

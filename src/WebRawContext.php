@@ -17,6 +17,7 @@ use DrevOps\BehatSteps\Backend\Experimental\ExperimentalAwareInterface;
 use DrevOps\BehatSteps\Backend\Experimental\ExperimentalAwareTrait;
 use DrevOps\BehatSteps\Backend\Random\RandomGeneratorInterface;
 use DrevOps\BehatSteps\Extension\Auth\BasicAuthenticatorInterface;
+use DrevOps\BehatSteps\Extension\Browser\AllowedHostsTrait;
 use DrevOps\BehatSteps\Extension\Browser\BrowserCapabilityResolver;
 use DrevOps\BehatSteps\Extension\Browser\Capability\CookieCapabilityInterface;
 use DrevOps\BehatSteps\Extension\Browser\Capability\HttpClientCapabilityInterface;
@@ -64,6 +65,7 @@ use Symfony\Component\HttpClient\HttpClient;
  */
 class WebRawContext extends RawMinkContext implements BackendAwareInterface, ExperimentalAwareInterface, SavedValueAwareInterface {
 
+  use AllowedHostsTrait;
   use ExperimentalAwareTrait;
   use LastStepTrait;
   use ParametersTrait {
