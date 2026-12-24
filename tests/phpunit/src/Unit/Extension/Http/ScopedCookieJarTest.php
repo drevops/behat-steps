@@ -55,6 +55,9 @@ class ScopedCookieJarTest extends UnitTestCase {
     yield 'single-label host, same host' => ['id=1; Domain=localhost', 'http://localhost/', 'http://localhost/', TRUE];
     yield 'single-label host, subdomain' => ['id=1; Domain=localhost', 'http://localhost/', 'http://sub.localhost/', FALSE];
     yield 'IP address, same host' => ['id=1; Domain=10.0.0.1', 'http://10.0.0.1/', 'http://10.0.0.1/', TRUE];
+    yield 'IPv6 address, another spelling' => ['id=1', 'http://[0:0:0:0:0:0:0:1]/', 'http://[::1]:8080/', TRUE];
+    yield 'IPv6 address in the domain, another spelling' => ['id=1; Domain=[::1]', 'http://[0:0:0:0:0:0:0:1]/', 'http://[::1]/', TRUE];
+    yield 'another IPv6 address' => ['id=1', 'http://[::1]/', 'http://[::2]/', FALSE];
     yield 'ending of an IP address' => ['id=1; Domain=0.0.1', 'http://10.0.0.1/', 'http://10.0.0.1/', FALSE];
     yield 'secure over HTTP' => ['id=1; Secure', 'https://example.com/', 'http://example.com/', FALSE];
     yield 'path, page above it' => ['id=1; Path=/admin', 'http://example.com/', 'http://example.com/page', FALSE];
