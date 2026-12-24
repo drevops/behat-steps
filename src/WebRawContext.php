@@ -32,6 +32,7 @@ use DrevOps\BehatSteps\Extension\Context\SavedValueAwareInterface;
 use DrevOps\BehatSteps\Extension\Http\HttpClientFactory;
 use DrevOps\BehatSteps\Extension\Http\HttpClientFactoryInterface;
 use DrevOps\BehatSteps\Extension\Http\HttpIdentity;
+use DrevOps\BehatSteps\Extension\Http\ScopedCookieJar;
 use DrevOps\BehatSteps\Extension\Prerequisite\Prerequisite;
 use DrevOps\BehatSteps\Extension\Prerequisite\PrerequisiteReader;
 use DrevOps\BehatSteps\Extension\Registry\BackendRegistryInterface;
@@ -295,10 +296,10 @@ class WebRawContext extends RawMinkContext implements BackendAwareInterface, Exp
     try {
       $cookie_url = $this->getSession()->getCurrentUrl();
 
-      $host = strtolower((string) parse_url($cookie_url, PHP_URL_HOST));
+      $host = ScopedCookieJar::normalizeHost((string) parse_url($cookie_url, PHP_URL_HOST));
 
       foreach ($this->browserDriverFor(CookieCapabilityInterface::class)->cookieGetAll() as $cookie) {
-        $domain = strtolower(ltrim($cookie['domain'] ?? '', '.'));
+        $domain = ScopedCookieJar::normalizeHost(ltrim($cookie['domain'] ?? '', '.'));
 
         // A selected iframe of another site has cookies of its own, while the
         // current URL stays the page's.

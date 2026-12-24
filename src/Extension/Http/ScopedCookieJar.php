@@ -27,7 +27,7 @@ final class ScopedCookieJar extends CookieJar {
    * A cookie replaces the one with its name, path and domain in either scope.
    */
   public function set(Cookie $cookie): void {
-    $domain = $this->normalizeHost($cookie->getDomain());
+    $domain = self::normalizeHost($cookie->getDomain());
 
     if ($domain !== '') {
       $this->expire($cookie->getName(), $cookie->getPath(), str_starts_with($domain, '.') ? substr($domain, 1) : '.' . $domain);
@@ -44,7 +44,7 @@ final class ScopedCookieJar extends CookieJar {
       return parent::get($name, $path, $domain);
     }
 
-    $domain = $this->normalizeHost($domain);
+    $domain = self::normalizeHost($domain);
 
     return $this->filterByHost(ltrim($domain, '.'))->get($name, $path, $domain);
   }
@@ -57,7 +57,7 @@ final class ScopedCookieJar extends CookieJar {
    */
   public function allValues(string $uri, bool $returns_raw_value = FALSE): array {
     // The scheme and the host ignore letter case, unlike the path.
-    $uri = (string) preg_replace_callback('~^[^/?#]+//[^/?#]*~', fn(array $matches): string => $this->normalizeHost($matches[0]), $uri);
+    $uri = (string) preg_replace_callback('~^[^/?#]+//[^/?#]*~', static fn(array $matches): string => self::normalizeHost($matches[0]), $uri);
 
     return $this->filterByHost((string) parse_url($uri, PHP_URL_HOST))->allValues($uri, $returns_raw_value);
   }
@@ -97,6 +97,23 @@ final class ScopedCookieJar extends CookieJar {
         $this->set($this->withDomain($cookie, $domain));
       }
     }
+  }
+
+  /**
+   * Normalizes the letter case and the IPv6 address of a host.
+   *
+   * @param string $host
+   *   The host, or a part of a URL that holds it.
+   *
+   * @return string
+   *   The text in lowercase, with a bracketed IPv6 address in its short form.
+   */
+  public static function normalizeHost(string $host): string {
+    return (string) preg_replace_callback('/\[([^\[\]]+)\]/', static function (array $matches): string {
+      $is_ipv6 = filter_var($matches[1], FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== FALSE;
+
+      return $is_ipv6 ? '[' . inet_ntop((string) inet_pton($matches[1])) . ']' : $matches[0];
+    }, strtolower($host));
   }
 
   /**
@@ -142,8 +159,8 @@ final class ScopedCookieJar extends CookieJar {
    *   set a cookie for the domain.
    */
   protected function resolveDomain(string $attribute, string $host): ?string {
-    $host = $this->normalizeHost($host);
-    $domain = $this->normalizeHost(ltrim($attribute, '.'));
+    $host = self::normalizeHost($host);
+    $domain = self::normalizeHost(ltrim($attribute, '.'));
     $is_ip = filter_var(trim($host, '[]'), FILTER_VALIDATE_IP) !== FALSE;
     // A top-level domain or an IP address has no subdomains to cover.
     $has_subdomains = !$is_ip && str_contains(rtrim($domain, '.'), '.');
@@ -153,23 +170,6 @@ final class ScopedCookieJar extends CookieJar {
     }
 
     return $has_subdomains && str_ends_with('.' . $host, '.' . $domain) ? '.' . $domain : NULL;
-  }
-
-  /**
-   * Normalizes the letter case and the IPv6 address of a host.
-   *
-   * @param string $host
-   *   The host, or a part of a URL that holds it.
-   *
-   * @return string
-   *   The text in lowercase, with a bracketed IPv6 address in its short form.
-   */
-  protected function normalizeHost(string $host): string {
-    return (string) preg_replace_callback('/\[([^\[\]]+)\]/', static function (array $matches): string {
-      $is_ipv6 = filter_var($matches[1], FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== FALSE;
-
-      return $is_ipv6 ? '[' . inet_ntop((string) inet_pton($matches[1])) . ']' : $matches[0];
-    }, strtolower($host));
   }
 
   /**
