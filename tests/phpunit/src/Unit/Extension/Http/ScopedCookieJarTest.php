@@ -92,6 +92,46 @@ class ScopedCookieJarTest extends UnitTestCase {
     $this->assertSame(['id' => '1'], $jar->allValues('http://example.com/'));
   }
 
+  /**
+   * Tests that a cookie replaces the one of the other scope.
+   *
+   * @param array<int, string> $headers
+   *   The 'Set-Cookie' headers, in the order received.
+   * @param array<string, string> $expected_host
+   *   The cookies expected on the host itself.
+   * @param array<string, string> $expected_subdomain
+   *   The cookies expected on a subdomain.
+   */
+  #[DataProvider('dataProviderCookieReplacesTheOtherScope')]
+  public function testCookieReplacesTheOtherScope(array $headers, array $expected_host, array $expected_subdomain): void {
+    $jar = new ScopedCookieJar();
+
+    foreach ($headers as $header) {
+      $jar->updateFromSetCookie([$header], 'http://example.com/');
+    }
+
+    $this->assertSame($expected_host, $jar->allValues('http://example.com/'));
+    $this->assertSame($expected_subdomain, $jar->allValues('http://files.example.com/'));
+  }
+
+  public static function dataProviderCookieReplacesTheOtherScope(): \Iterator {
+    yield 'host, then domain' => [['id=old; Path=/', 'id=new; Path=/; Domain=example.com'], ['id' => 'new'], ['id' => 'new']];
+    yield 'domain, then host' => [['id=old; Path=/; Domain=example.com', 'id=new; Path=/'], ['id' => 'new'], []];
+    yield 'host, then an expired domain' => [['id=old; Path=/', 'id=; Path=/; Domain=example.com; Expires=Thu, 01 Jan 2015 00:00:00 GMT'], [], []];
+    yield 'another name' => [['id=old; Path=/', 'other=new; Path=/; Domain=example.com'], ['id' => 'old', 'other' => 'new'], ['other' => 'new']];
+  }
+
+  public function testLetterCaseOfHostIsIgnored(): void {
+    $jar = new ScopedCookieJar();
+    $jar->set(new Cookie('host', 'a%20b', NULL, '/Page', 'Example.com', TRUE, TRUE, TRUE));
+    $jar->set(new Cookie('domain', '2', NULL, '/', '.Example.com'));
+
+    $this->assertEquals(['host' => 'a%20b', 'domain' => '2'], $jar->allValues('HTTPS://EXAMPLE.com/Page', TRUE));
+    $this->assertSame(['domain' => '2'], $jar->allValues('https://example.com/page'));
+    $this->assertSame(['domain' => '2'], $jar->allValues('https://Files.Example.com/Page'));
+    $this->assertSame('a%20b', $jar->get('host', '/Page', 'EXAMPLE.com')?->getRawValue());
+  }
+
   public function testGetAppliesTheScope(): void {
     $jar = new ScopedCookieJar();
     $jar->set(new Cookie('host', '1', NULL, '/', 'example.com'));

@@ -71,11 +71,11 @@ class BrowserKitAdapterTest extends UnitTestCase {
 
   public function testCookieDeleteLeavesTheHostCookieOfTheParentDomain(): void {
     $jar = new ScopedCookieJar();
-    $jar->updateFromSetCookie(['id=host; Path=/', 'id=shared; Path=/; Domain=example.com'], 'http://example.com/');
+    $jar->updateFromSetCookie(['id=host; Path=/page', 'id=shared; Path=/; Domain=example.com'], 'http://example.com/');
 
-    (new BrowserKitAdapter($this->createBrowserKitDriver($jar, 'http://www.example.com/')))->cookieDelete('id');
+    (new BrowserKitAdapter($this->createBrowserKitDriver($jar, 'http://www.example.com/page')))->cookieDelete('id');
 
-    $this->assertSame(['id' => 'host'], $jar->allValues('http://example.com/'));
+    $this->assertSame(['id' => 'host'], $jar->allValues('http://example.com/page'));
   }
 
   public function testCookieFindAttributesReadsTheResponseOfDomainCookie(): void {

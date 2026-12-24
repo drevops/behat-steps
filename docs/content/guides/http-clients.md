@@ -153,13 +153,13 @@ Headers and credentials go to the site's own host only. Each cookie goes [where 
 
 ## Where a cookie goes
 
-A cookie goes to the same hosts as in a browser, whether it's sent by the detached client, the REST session or a `browserkit_http` session:
+Behat Steps scopes a cookie by the rules a browser follows, whether it's sent by the detached client, the REST session or a `browserkit_http` session:
 
 - A cookie without a `Domain` attribute goes to the exact host that set it. A cookie from `example.com` doesn't reach `files.example.com`. A cookie that `the cookie :name has the value :value` sets has this scope too.
 - A cookie with a `Domain` attribute goes to that domain and its subdomains. With `Domain=example.com`, a cookie from `www.example.com` reaches `example.com` and `files.example.com`.
 - A cookie with the `Secure` flag goes over HTTPS only.
 
-A cookie whose `Domain` attribute doesn't cover the host that sent it is ignored, and so is one for a top-level domain such as `com`.
+A cookie whose `Domain` attribute doesn't cover the host that sent it is ignored, and so is one for a top-level domain such as `com`. A browser also rejects a public suffix of several labels, such as `co.uk`, which Behat Steps doesn't recognize, so it accepts such a cookie.
 
 When a download from a subdomain returns 401 or 403 although the visitor is logged in, check the `Domain` attribute of the site's session cookie: a browser wouldn't send the cookie there either.
 

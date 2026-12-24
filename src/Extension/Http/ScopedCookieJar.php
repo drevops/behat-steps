@@ -15,10 +15,26 @@ use Symfony\Component\BrowserKit\Exception\InvalidArgumentException;
  * domain and its subdomains. Without one, it covers that exact host. An empty
  * domain covers every host, as in the parent class.
  *
- * BrowserKit versions differ in whether they tell the 2 scopes apart, so this
- * class does not rely on the parent for it.
+ * BrowserKit versions differ in whether they tell the 2 scopes apart and in
+ * whether they ignore the letter case of a host, so this class does not rely
+ * on the parent for either.
  */
 final class ScopedCookieJar extends CookieJar {
+
+  /**
+   * {@inheritdoc}
+   *
+   * A cookie replaces the one with its name, path and domain in either scope.
+   */
+  public function set(Cookie $cookie): void {
+    $domain = strtolower($cookie->getDomain());
+
+    if ($domain !== '') {
+      $this->expire($cookie->getName(), $cookie->getPath(), str_starts_with($domain, '.') ? substr($domain, 1) : '.' . $domain);
+    }
+
+    parent::set($domain === $cookie->getDomain() ? $cookie : $this->withDomain($cookie, $domain));
+  }
 
   /**
    * {@inheritdoc}
@@ -27,6 +43,8 @@ final class ScopedCookieJar extends CookieJar {
     if ($domain === NULL || $domain === '') {
       return parent::get($name, $path, $domain);
     }
+
+    $domain = strtolower($domain);
 
     return $this->filterByHost(ltrim($domain, '.'))->get($name, $path, $domain);
   }
@@ -38,6 +56,9 @@ final class ScopedCookieJar extends CookieJar {
    *   Cookie values keyed by name.
    */
   public function allValues(string $uri, bool $returns_raw_value = FALSE): array {
+    // The scheme and the host ignore letter case, unlike the path.
+    $uri = (string) preg_replace_callback('~^[^/?#]+//[^/?#]*~', static fn(array $matches): string => strtolower($matches[0]), $uri);
+
     return $this->filterByHost((string) parse_url($uri, PHP_URL_HOST))->allValues($uri, $returns_raw_value);
   }
 
@@ -73,9 +94,16 @@ final class ScopedCookieJar extends CookieJar {
       }
 
       if ($domain !== NULL) {
-        $this->set(new Cookie($cookie->getName(), $cookie->getRawValue(), $cookie->getExpiresTime(), $cookie->getPath(), $domain, $cookie->isSecure(), $cookie->isHttpOnly(), TRUE, $cookie->getSameSite()));
+        $this->set($this->withDomain($cookie, $domain));
       }
     }
+  }
+
+  /**
+   * Returns a copy of a cookie with another domain.
+   */
+  protected function withDomain(Cookie $cookie, string $domain): Cookie {
+    return new Cookie($cookie->getName(), $cookie->getRawValue(), $cookie->getExpiresTime(), $cookie->getPath(), $domain, $cookie->isSecure(), $cookie->isHttpOnly(), TRUE, $cookie->getSameSite());
   }
 
   /**
@@ -84,7 +112,7 @@ final class ScopedCookieJar extends CookieJar {
    * The parent class applies the subdomain, path and secure rules to the rest.
    *
    * @param string $host
-   *   The host a request goes to.
+   *   The host a request goes to, in lowercase.
    */
   protected function filterByHost(string $host): CookieJar {
     $jar = new CookieJar();
@@ -92,7 +120,7 @@ final class ScopedCookieJar extends CookieJar {
     foreach ($this->all() as $cookie) {
       $domain = $cookie->getDomain();
 
-      if ($domain === '' || str_starts_with($domain, '.') || strcasecmp($domain, $host) === 0) {
+      if ($domain === '' || str_starts_with($domain, '.') || $domain === $host) {
         $jar->set($cookie);
       }
     }
