@@ -7,6 +7,7 @@ namespace DrevOps\BehatSteps\Tests\Unit\Extension\Browser\Adapter;
 use Behat\Mink\Driver\BrowserKitDriver;
 use Behat\Mink\Driver\DriverInterface;
 use DrevOps\BehatSteps\Extension\Browser\Adapter\BrowserKitAdapter;
+use DrevOps\BehatSteps\Extension\Http\ScopedCookieJar;
 use DrevOps\BehatSteps\Tests\UnitTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -58,13 +59,43 @@ class BrowserKitAdapterTest extends UnitTestCase {
     (new BrowserKitAdapter($driver))->requestHeaderSet('Accept', 'application/json');
   }
 
+  public function testCookieGetAllLeavesOutTheHostCookiesOfTheParentDomain(): void {
+    $jar = new ScopedCookieJar();
+    $jar->updateFromSetCookie(['host=1; Path=/', 'shared=2; Path=/; Domain=example.com'], 'http://example.com/');
+
+    $adapter = new BrowserKitAdapter($this->createBrowserKitDriver($jar, 'http://www.example.com/'));
+
+    $this->assertSame([['name' => 'shared', 'value' => '2', 'domain' => '.example.com', 'secure' => FALSE]], $adapter->cookieGetAll());
+    $this->assertNull($adapter->cookieFindAttributes('host'));
+  }
+
+  public function testCookieDeleteLeavesTheHostCookieOfTheParentDomain(): void {
+    $jar = new ScopedCookieJar();
+    $jar->updateFromSetCookie(['id=host; Path=/', 'id=shared; Path=/; Domain=example.com'], 'http://example.com/');
+
+    (new BrowserKitAdapter($this->createBrowserKitDriver($jar, 'http://www.example.com/')))->cookieDelete('id');
+
+    $this->assertSame(['id' => 'host'], $jar->allValues('http://example.com/'));
+  }
+
+  public function testCookieFindAttributesReadsTheResponseOfDomainCookie(): void {
+    $header = 'id=1; Path=/; Domain=example.com; Secure';
+    $jar = new ScopedCookieJar();
+    $jar->updateFromSetCookie([$header], 'http://www.example.com/');
+
+    $attributes = (new BrowserKitAdapter($this->createBrowserKitDriver($jar, 'http://www.example.com/', [$header])))->cookieFindAttributes('id');
+
+    $this->assertSame(['Secure' => TRUE, 'HttpOnly' => FALSE, 'SameSite' => ''], $attributes);
+  }
+
   public function testCookieSetReachesOnlyTheHostOfTheOpenPage(): void {
-    $jar = new CookieJar();
+    $jar = new ScopedCookieJar();
 
     (new BrowserKitAdapter($this->createBrowserKitDriver($jar, 'http://example.com:8080/page/edit')))->cookieSet('region', 'a%20b');
 
     $this->assertSame(['region' => 'a%20b'], $jar->allValues('http://example.com/other', TRUE));
     $this->assertSame([], $jar->allValues('http://other.example.org/'));
+    $this->assertSame([], $jar->allValues('http://sub.example.com/'));
     $this->assertFalse($jar->all()[0]->isHttpOnly(), 'The page can read the cookie.');
   }
 

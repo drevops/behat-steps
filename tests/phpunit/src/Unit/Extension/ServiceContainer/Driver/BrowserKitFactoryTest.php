@@ -6,6 +6,7 @@ namespace DrevOps\BehatSteps\Tests\Unit\Extension\ServiceContainer\Driver;
 
 use Behat\Mink\Driver\BrowserKitDriver;
 use Behat\MinkExtension\ServiceContainer\Driver\BrowserKitFactory as UpstreamBrowserKitFactory;
+use DrevOps\BehatSteps\Extension\Http\ScopedCookieJar;
 use DrevOps\BehatSteps\Extension\ServiceContainer\Driver\BrowserKitFactory;
 use DrevOps\BehatSteps\Tests\UnitTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -38,14 +39,19 @@ class BrowserKitFactoryTest extends UnitTestCase {
   }
 
   /**
-   * Tests that the session is built exactly as Mink builds it.
+   * Tests that only the cookie jar differs from the session Mink builds.
    *
    * @param array<string, mixed> $config
    *   The driver configuration of the session.
    */
   #[DataProvider('dataProviderTheDriverIsTheOneMinkBuilds')]
   public function testTheDriverIsTheOneMinkBuilds(array $config): void {
-    $this->assertEquals((new UpstreamBrowserKitFactory())->buildDriver($config), (new BrowserKitFactory())->buildDriver($config));
+    $expected = (new UpstreamBrowserKitFactory())->buildDriver($config);
+    $browser = $expected->getArgument(0);
+    $this->assertInstanceOf(Definition::class, $browser);
+    $browser->setArguments([...$browser->getArguments(), NULL, new Definition(ScopedCookieJar::class)]);
+
+    $this->assertEquals($expected, (new BrowserKitFactory())->buildDriver($config));
   }
 
   public static function dataProviderTheDriverIsTheOneMinkBuilds(): \Iterator {

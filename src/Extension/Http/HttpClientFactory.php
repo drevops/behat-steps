@@ -73,7 +73,7 @@ class HttpClientFactory implements HttpClientFactoryInterface {
    * {@inheritdoc}
    */
   public function createBare(array $options = []): AbstractBrowser {
-    $browser = new HttpBrowser($this->withOptions($this->transport, $options));
+    $browser = new HttpBrowser($this->withOptions($this->transport, $options), NULL, new ScopedCookieJar());
     $browser->setMaxRedirects(self::MAX_REDIRECTS);
 
     return $browser;
@@ -181,13 +181,13 @@ class HttpClientFactory implements HttpClientFactoryInterface {
   }
 
   /**
-   * Returns a cookie jar holding an identity's cookies for their own host.
+   * Returns a cookie jar holding an identity's cookies in their own scope.
    *
    * @param \DrevOps\BehatSteps\Extension\Http\HttpIdentity $identity
    *   The identity whose cookies to hold.
    */
   protected function cookieJar(HttpIdentity $identity): CookieJar {
-    $jar = new CookieJar();
+    $jar = new ScopedCookieJar();
     $host = $identity->cookieUrl === NULL ? NULL : parse_url($identity->cookieUrl, PHP_URL_HOST);
 
     // Without a host the cookies would match every request, so none are held.
@@ -196,7 +196,7 @@ class HttpClientFactory implements HttpClientFactoryInterface {
     }
 
     foreach ($identity->cookies as $name => $value) {
-      $jar->set(new Cookie($name, $value, NULL, '/', $host, in_array((string) $name, $identity->secureCookies, TRUE), TRUE, TRUE));
+      $jar->set(new Cookie($name, $value, NULL, '/', $identity->cookieDomains[$name] ?? $host, in_array((string) $name, $identity->secureCookies, TRUE), TRUE, TRUE));
     }
 
     return $jar;

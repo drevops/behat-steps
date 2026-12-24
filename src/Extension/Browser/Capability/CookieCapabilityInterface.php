@@ -19,7 +19,8 @@ interface CookieCapabilityInterface {
    * reports the ones a browser driver cannot tell.
    *
    * The domain is the cookie's own, which differs from the host of the open
-   * page when an iframe of another site is selected.
+   * page when an iframe of another site is selected. It starts with a dot when
+   * the cookie also covers subdomains.
    *
    * @return array<int, array{name: string, value: string, domain?: string, secure?: bool}>
    *   1 entry per cookie name.
@@ -27,7 +28,7 @@ interface CookieCapabilityInterface {
   public function cookieGetAll(): array;
 
   /**
-   * Sets a cookie for the host of the open page, on every path.
+   * Sets a cookie for the exact host of the open page, on every path.
    *
    * @param string $name
    *   The cookie name.

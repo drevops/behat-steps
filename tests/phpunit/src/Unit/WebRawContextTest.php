@@ -181,6 +181,8 @@ class WebRawContextTest extends UnitTestCase {
         ['name' => 'unknown', 'value' => '5'],
         ['name' => 'twice', 'value' => '6', 'domain' => '.example.com', 'secure' => TRUE],
         ['name' => 'twice', 'value' => '7', 'domain' => 'www.example.com'],
+        ['name' => 'widened', 'value' => '8', 'domain' => 'www.example.com'],
+        ['name' => 'widened', 'value' => '9', 'domain' => '.www.example.com'],
       ],
     ]);
     $driver = $this->createStub(ChromeDriver::class);
@@ -194,8 +196,9 @@ class WebRawContextTest extends UnitTestCase {
 
     $identity = $this->captureDetachedIdentity($context);
 
-    $this->assertSame(['host' => '1', 'parent' => '2', 'unknown' => '5', 'twice' => '7'], $identity->cookies);
+    $this->assertSame(['host' => '1', 'parent' => '2', 'unknown' => '5', 'twice' => '7', 'widened' => '9'], $identity->cookies);
     $this->assertSame(['host'], $identity->secureCookies);
+    $this->assertSame(['parent' => '.example.com', 'widened' => '.www.example.com'], $identity->cookieDomains);
   }
 
   public function testHttpDetachedClientBeforeAnyPageCarriesNoCookies(): void {

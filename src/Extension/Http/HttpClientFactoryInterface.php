@@ -31,8 +31,9 @@ interface HttpClientFactoryInterface {
   /**
    * Creates a browser carrying the site's connection options and an identity.
    *
-   * The identity's cookies go to the host they were read for and its
-   * subdomains. Its headers and credentials go to the site's own host only.
+   * Each of the identity's cookies goes to the exact host it was read for, or
+   * to every host its own domain covers. The headers and credentials go to the
+   * site's own host only.
    *
    * @param \DrevOps\BehatSteps\Extension\Http\HttpIdentity $identity
    *   The scenario state to send.

@@ -5,15 +5,17 @@ declare(strict_types=1);
 namespace DrevOps\BehatSteps\Extension\ServiceContainer\Driver;
 
 use Behat\MinkExtension\ServiceContainer\Driver\BrowserKitFactory as UpstreamBrowserKitFactory;
+use DrevOps\BehatSteps\Extension\Http\ScopedCookieJar;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\DependencyInjection\Definition;
 
 /**
  * Builds the 'browserkit_http' browser driver and records its connection options.
  *
- * Each session is built exactly as Mink builds it, on a client of its own that
- * applies the session's 'http_client_parameters' to every host. The options
- * are also recorded, because the detached and bare browsers send with them.
+ * Each session is built as Mink builds it, on a client of its own that applies
+ * the session's 'http_client_parameters' to every host. Its cookie jar scopes
+ * cookies as a browser does. The options are also recorded, because the
+ * detached and bare browsers send with them.
  *
  * @see \DrevOps\BehatSteps\Extension\Http\HttpClientFactory
  */
@@ -35,6 +37,11 @@ final class BrowserKitFactory extends UpstreamBrowserKitFactory {
   public function buildDriver(array $config): Definition {
     $options = $config['http_client_parameters'] ?? [];
     $driver = parent::buildDriver($config);
+
+    /** @var \Symfony\Component\DependencyInjection\Definition $browser */
+    $browser = $driver->getArgument(0);
+    $browser->setArgument(1, NULL);
+    $browser->setArgument(2, new Definition(ScopedCookieJar::class));
 
     $this->sessionOptions[] = ['driver' => $driver, 'options' => is_array($options) ? $options : []];
 

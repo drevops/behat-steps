@@ -149,7 +149,19 @@ The detached client sends what makes the site recognize the scenario's visitor:
 - The headers the steps set: the `X-Config-No-Override` header `ConfigOverrideTrait` sets, and the header the credentials step records.
 - Basic-auth credentials, from the `base_url` userinfo (`https://user:pass@staging.example.com`) or from `I am using basic authentication with the username :username and the password :password`. That step hands the credentials to the browser driver, which can't return them. So the step also records them as an `Authorization` header for the detached client. An `Authorization` header a step set takes precedence over the credentials.
 
-Headers and credentials go to the site's own host only. Cookies go to the host they were read from and its subdomains, and a cookie with the `Secure` flag goes over HTTPS only. While an iframe of another site is selected, the browser reports the iframe's cookies, and the client leaves them out. A download link or an hreflang alternate on another domain gets a request with none of the scenario's identity. So a multi-domain site whose other domains sit behind the same basic auth returns 401 on those domains.
+Headers and credentials go to the site's own host only. Each cookie goes [where a browser would send it](#where-a-cookie-goes). While an iframe of another site is selected, the browser reports the iframe's cookies, and the client leaves them out. A download link or an hreflang alternate on another domain gets a request with none of the scenario's identity. So a multi-domain site whose other domains sit behind the same basic auth returns 401 on those domains.
+
+## Where a cookie goes
+
+A cookie goes to the same hosts as in a browser, whether it's sent by the detached client, the REST session or a `browserkit_http` session:
+
+- A cookie without a `Domain` attribute goes to the exact host that set it. A cookie from `example.com` doesn't reach `files.example.com`. A cookie that `the cookie :name has the value :value` sets has this scope too.
+- A cookie with a `Domain` attribute goes to that domain and its subdomains. With `Domain=example.com`, a cookie from `www.example.com` reaches `example.com` and `files.example.com`.
+- A cookie with the `Secure` flag goes over HTTPS only.
+
+A cookie whose `Domain` attribute doesn't cover the host that sent it is ignored, and so is one for a top-level domain such as `com`.
+
+When a download from a subdomain returns 401 or 403 although the visitor is logged in, check the `Domain` attribute of the site's session cookie: a browser wouldn't send the cookie there either.
 
 ## What the REST session carries
 
@@ -227,7 +239,7 @@ The page client is a browser capability, the REST session is a Mink session, and
 
 - Whether a page client exists depends on the browser driver, so `httpPageClient()` resolves `HttpClientCapabilityInterface` through `browserDriverFor()`, like any other capability. The BrowserKit adapter provides it; the Selenium2 and Chrome adapters don't.
 - `httpRestSession()` returns the Mink session named `rest`. When the configuration declares none, the first call builds a session on a `createDetached()` browser with no cookies, from the context's `getHttpClientFactory()`, and registers it with Mink. Mink resets it before each scenario.
-- The detached and bare clients exist under every browser driver, so no capability has to resolve them. `HttpClientFactoryInterface` builds them. The context initializer injects the `behat_steps.http_client_factory` service into `WebRawContext`, as it injects the option resolver factory. The scenario's identity reaches the factory as an `HttpIdentity` value object: the cookies, the URL they were read from, the headers and the credentials.
+- The detached and bare clients exist under every browser driver, so no capability has to resolve them. `HttpClientFactoryInterface` builds them. The context initializer injects the `behat_steps.http_client_factory` service into `WebRawContext`, as it injects the option resolver factory. The scenario's identity reaches the factory as an `HttpIdentity` value object: the cookies with their domains, the URL they were read from, the headers and the credentials.
 
 `HttpClientFactoryInterface` declares 3 methods:
 

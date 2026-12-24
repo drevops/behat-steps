@@ -289,6 +289,7 @@ class WebRawContext extends RawMinkContext implements BackendAwareInterface, Exp
   protected function httpIdentity(): HttpIdentity {
     $cookies = [];
     $secure_cookies = [];
+    $cookie_domains = [];
     $cookie_url = NULL;
 
     try {
@@ -307,6 +308,11 @@ class WebRawContext extends RawMinkContext implements BackendAwareInterface, Exp
 
         $cookies[$cookie['name']] = $cookie['value'];
         $secure_cookies = array_values(array_diff($secure_cookies, [$cookie['name']]));
+        unset($cookie_domains[$cookie['name']]);
+
+        if (str_starts_with($cookie['domain'] ?? '', '.')) {
+          $cookie_domains[$cookie['name']] = '.' . $domain;
+        }
 
         if ($cookie['secure'] ?? FALSE) {
           $secure_cookies[] = $cookie['name'];
@@ -317,7 +323,7 @@ class WebRawContext extends RawMinkContext implements BackendAwareInterface, Exp
       // A session that has not opened a page yet holds no cookies.
     }
 
-    return new HttpIdentity($cookies, $cookie_url, $this->requestHeadersAll(), $this->basicAuthenticator?->findCredentials(), $secure_cookies);
+    return new HttpIdentity($cookies, $cookie_url, $this->requestHeadersAll(), $this->basicAuthenticator?->findCredentials(), $secure_cookies, $cookie_domains);
   }
 
   /**
