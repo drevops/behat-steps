@@ -51,6 +51,9 @@ use DrevOps\BehatSteps\Steps\Helper\Web\RequestHeadersTrait;
  *   @code
  *   public function getConfigValue(string $name, string $key): mixed {
  *     $config = $this->configFactory->get($name);
+ *     if (!Settings::get('config_no_override_allowed', FALSE)) {
+ *       return $config->get($key);
+ *     }
  *     $header = $_SERVER['HTTP_X_CONFIG_NO_OVERRIDE'] ?? getenv('HTTP_X_CONFIG_NO_OVERRIDE') ?: '';
  *     if (in_array($name, array_map('trim', explode(',', $header)), TRUE)) {
  *       return $config->getOriginal($key, FALSE);
@@ -58,6 +61,9 @@ use DrevOps\BehatSteps\Steps\Helper\Web\RequestHeadersTrait;
  *     return $config->get($key);
  *   }
  *   @endcode
+ * - Any visitor can send the header. Honor the signal only behind a setting
+ *   such as `config_no_override_allowed`, and set it in `settings.php` for test
+ *   environments only.
  *
  * The signal is also written to the request-header bag, so a trait that
  * issues its own HTTP requests - `RestTrait` - carries it too. The bag is a

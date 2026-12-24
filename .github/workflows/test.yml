@@ -60,7 +60,9 @@ jobs:
           if [ -n "${PACKAGE_TOKEN}" ]; then
             export COMPOSER_AUTH="{\"github-oauth\": {\"github.com\": \"${PACKAGE_TOKEN}\"}}"
           fi
-          docker compose exec -e COMPOSER_AUTH -e COMPOSER_MEMORY_LIMIT=-1 -T cli composer --ansi install --prefer-dist --no-scripts
+          # Composer plugins run in the second install, which has no token.
+          docker compose exec -e COMPOSER_AUTH -e COMPOSER_MEMORY_LIMIT=-1 -T cli composer --ansi install --prefer-dist --no-scripts --no-plugins
+          docker compose exec -e COMPOSER_MEMORY_LIMIT=-1 -T cli composer --ansi install --prefer-dist --no-scripts
         env:
           PACKAGE_TOKEN: ${{ secrets.PACKAGE_TOKEN }}
 
@@ -73,9 +75,12 @@ jobs:
 
       - name: Install Ahoy CLI
         run: |
+          # The checksum belongs to this version, so update both together.
           # renovate: datasource=github-releases depName=ahoy-cli/ahoy
           version=3.1.0 && \
-          set -x && curl -L -o "/usr/local/bin/ahoy" "https://github.com/ahoy-cli/ahoy/releases/download/v${version}/ahoy-bin-$(uname -s)-amd64" && \
+          checksum=f7547a67c1a34f47af33cf6dba2dc550ffc24b16a8d0275bb326f52923af5913 && \
+          set -x && curl -fL -o "/usr/local/bin/ahoy" "https://github.com/ahoy-cli/ahoy/releases/download/v${version}/ahoy-bin-linux-amd64" && \
+          echo "${checksum}  /usr/local/bin/ahoy" | sha256sum -c - && \
           chmod +x /usr/local/bin/ahoy && \
           ahoy --version
 
@@ -215,7 +220,9 @@ jobs:
           if [ -n "${PACKAGE_TOKEN}" ]; then
             export COMPOSER_AUTH="{\"github-oauth\": {\"github.com\": \"${PACKAGE_TOKEN}\"}}"
           fi
-          docker compose exec -e COMPOSER_AUTH -e COMPOSER_MEMORY_LIMIT=-1 -T cli composer --ansi install --prefer-dist --no-scripts
+          # Composer plugins run in the second install, which has no token.
+          docker compose exec -e COMPOSER_AUTH -e COMPOSER_MEMORY_LIMIT=-1 -T cli composer --ansi install --prefer-dist --no-scripts --no-plugins
+          docker compose exec -e COMPOSER_MEMORY_LIMIT=-1 -T cli composer --ansi install --prefer-dist --no-scripts
         env:
           PACKAGE_TOKEN: ${{ secrets.PACKAGE_TOKEN }}
 
@@ -224,9 +231,12 @@ jobs:
 
       - name: Install Ahoy CLI
         run: |
+          # The checksum belongs to this version, so update both together.
           # renovate: datasource=github-releases depName=ahoy-cli/ahoy
           version=3.1.0 && \
-          set -x && curl -L -o "/usr/local/bin/ahoy" "https://github.com/ahoy-cli/ahoy/releases/download/v${version}/ahoy-bin-$(uname -s)-amd64" && \
+          checksum=f7547a67c1a34f47af33cf6dba2dc550ffc24b16a8d0275bb326f52923af5913 && \
+          set -x && curl -fL -o "/usr/local/bin/ahoy" "https://github.com/ahoy-cli/ahoy/releases/download/v${version}/ahoy-bin-linux-amd64" && \
+          echo "${checksum}  /usr/local/bin/ahoy" | sha256sum -c - && \
           chmod +x /usr/local/bin/ahoy && \
           ahoy --version
 

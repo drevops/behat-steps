@@ -192,10 +192,10 @@ When Behat runs in a container, `localhost` is the container itself, and a Chrom
        image: selenium/standalone-chromium:latest
        shm_size: 1gb
        ports:
-         - "7900"
+         - "127.0.0.1::7900"
    ```
 
-   With `ports`, Docker publishes the page that shows the browser, on port 7900, to a free port of your machine. `docker compose port selenium 7900` prints that port. Leave `ports` out when you don't watch the browser. This repository runs the same image as its `chrome` service in [docker-compose.yml](../../docker-compose.yml), and its own tests reach that Selenium server at `http://chrome:4444/wd/hub`.
+   With `ports`, Docker publishes the page that shows the browser, on port 7900, to a free port of your machine. `127.0.0.1` keeps other machines on your network out, because the browser's password is a public default. `docker compose port selenium 7900` prints that port. Leave `ports` out when you don't watch the browser. This repository runs the same image as its `chrome` service in [docker-compose.yml](../../docker-compose.yml), and its own tests reach that Selenium server at `http://chrome:4444/wd/hub`.
 
 Confirm that your project has the fork: `composer show lullabot/mink-selenium2-driver` prints the fork's details when your project has it, and `Package "lullabot/mink-selenium2-driver" not found` when it doesn't.
 
