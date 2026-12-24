@@ -18,7 +18,10 @@ interface CookieCapabilityInterface {
    * The security attributes come from 'cookieFindAttributes()', which also
    * reports the ones a browser driver cannot tell.
    *
-   * @return array<int, array{name: string, value: string}>
+   * The domain is the cookie's own, which differs from the host of the open
+   * page when an iframe of another site is selected.
+   *
+   * @return array<int, array{name: string, value: string, domain?: string, secure?: bool}>
    *   1 entry per cookie name.
    */
   public function cookieGetAll(): array;

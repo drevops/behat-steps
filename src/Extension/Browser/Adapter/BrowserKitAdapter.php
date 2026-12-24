@@ -61,6 +61,8 @@ class BrowserKitAdapter extends BrowserAdapterBase implements CookieCapabilityIn
       $cookies[$name] = [
         'name' => $name,
         'value' => $cookie->getRawValue(),
+        'domain' => $cookie->getDomain(),
+        'secure' => $cookie->isSecure(),
       ];
     }
 

@@ -6,6 +6,7 @@ namespace DrevOps\BehatSteps\Tests\Unit\Steps\Helper\Web;
 
 use Behat\Mink\Driver\BrowserKitDriver;
 use Behat\Mink\Exception\DriverException;
+use Behat\Mink\Exception\UnsupportedDriverActionException;
 use Behat\Mink\Mink;
 use Behat\Mink\Session;
 use DrevOps\BehatSteps\Steps\Helper\Web\OriginTrait;
@@ -39,6 +40,11 @@ class OriginTraitTest extends UnitTestCase {
    * @var array<int, string>
    */
   protected array $redirected = [];
+
+  /**
+   * Whether the browser driver takes credentials.
+   */
+  protected bool $isBasicAuthSupported = TRUE;
 
   /**
    * Tests the origin found for a URL.
@@ -95,7 +101,36 @@ class OriginTraitTest extends UnitTestCase {
 
     $context->callCleanEach(['http://b.example' => ['one']], static function (): void {});
 
-    $this->assertSame([['switchToWindow', NULL], ['switchToIFrame', NULL], ['visit', 'http://b.example/robots.txt']], $this->calls);
+    $this->assertSame([['switchToWindow', NULL], ['switchToIFrame', NULL], ['setBasicAuth', NULL], ['visit', 'http://b.example/robots.txt']], $this->calls);
+  }
+
+  /**
+   * Tests that the visit to another host carries no identity.
+   *
+   * @param string $origin
+   *   The origin to return to.
+   * @param bool $is_supported
+   *   Whether the browser driver takes credentials.
+   * @param array<int, string> $expected
+   *   The methods the session receives.
+   */
+  #[DataProvider('dataProviderCleanEachDropsIdentity')]
+  public function testCleanEachDropsIdentity(string $origin, bool $is_supported, array $expected): void {
+    $this->url = 'https://example.com/page';
+    $this->isBasicAuthSupported = $is_supported;
+    $context = $this->createContext();
+    $context->setMinkParameters(['base_url' => 'https://user:pass@Example.com']);
+    $context->requestHeadersSet('X-Token', 't1');
+
+    $context->callCleanEach([$origin => ['one']], static function (): void {});
+
+    $this->assertSame($expected, array_column($this->calls, 0));
+  }
+
+  public static function dataProviderCleanEachDropsIdentity(): \Iterator {
+    yield 'another host' => ['https://evil.test', TRUE, ['setBasicAuth', 'setRequestHeader', 'visit']];
+    yield 'another host without credentials support' => ['https://evil.test', FALSE, ['setRequestHeader', 'visit']];
+    yield 'another port of the site' => ['https://example.com:8443', TRUE, ['visit']];
   }
 
   public function testCleanEachContinuesPastFailure(): void {
@@ -140,6 +175,17 @@ class OriginTraitTest extends UnitTestCase {
     $session->method('visit')->willReturnCallback(function (string $url): void {
       $this->calls[] = ['visit', $url];
       $this->url = in_array(dirname($url), $this->redirected, TRUE) ? 'http://login.example/' : $url;
+    });
+
+    $driver->method('setRequestHeader')->willReturnCallback(function (string $name): void {
+      $this->calls[] = ['setRequestHeader', $name];
+    });
+    $session->method('setBasicAuth')->willReturnCallback(function () use ($driver): void {
+      if (!$this->isBasicAuthSupported) {
+        throw new UnsupportedDriverActionException('Basic auth is not supported by %s', $driver);
+      }
+
+      $this->calls[] = ['setBasicAuth', NULL];
     });
 
     foreach (['switchToWindow', 'switchToIFrame'] as $method) {

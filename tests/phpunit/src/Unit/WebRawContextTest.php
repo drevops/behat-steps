@@ -10,6 +10,7 @@ use Behat\Mink\Exception\UnsupportedDriverActionException;
 use Behat\Mink\Mink;
 use Behat\Mink\Session;
 use Behat\Testwork\Environment\Environment;
+use DMore\ChromeDriver\ChromeDriver;
 use DrevOps\BehatSteps\Backend\BackendInterface;
 use DrevOps\BehatSteps\Backend\Capability\ContentCapabilityInterface;
 use DrevOps\BehatSteps\Backend\Drupal\Capability\ModuleCapabilityInterface;
@@ -165,6 +166,28 @@ class WebRawContextTest extends UnitTestCase {
     $this->assertSame('http://example.com/page', $identity->cookieUrl);
     $this->assertSame(['X-Token' => 't1'], $identity->headers);
     $this->assertSame(['username' => 'bob', 'password' => 'pw'], $identity->credentials);
+  }
+
+  public function testHttpDetachedClientCarriesOnlyTheCookiesOfThePageHost(): void {
+    $driver = $this->createStub(ChromeDriver::class);
+    $driver->method('getCurrentUrl')->willReturn('http://www.example.com/page');
+    $driver->method('getCookies')->willReturn([
+      ['name' => 'host', 'value' => '1', 'domain' => 'www.example.com', 'secure' => TRUE],
+      ['name' => 'parent', 'value' => '2', 'domain' => '.Example.com'],
+      ['name' => 'iframe', 'value' => '3', 'domain' => 'widget.example.org'],
+      ['name' => 'suffix', 'value' => '4', 'domain' => 'ample.com'],
+      ['name' => 'unknown', 'value' => '5'],
+    ]);
+
+    $mink = new Mink(['default' => new Session($driver)]);
+    $mink->setDefaultSessionName('default');
+    $context = new WebRawContext();
+    $context->setMink($mink);
+
+    $identity = $this->captureDetachedIdentity($context);
+
+    $this->assertSame(['host' => '1', 'parent' => '2', 'unknown' => '5'], $identity->cookies);
+    $this->assertSame(['host'], $identity->secureCookies);
   }
 
   public function testHttpDetachedClientBeforeAnyPageCarriesNoCookies(): void {

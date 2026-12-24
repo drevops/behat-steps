@@ -30,14 +30,17 @@ class BrowserKitAdapterTest extends UnitTestCase {
   public function testCookieGetAllReturnsOneCookiePerNameForTheCurrentUrl(): void {
     $jar = new CookieJar();
     $jar->set(new Cookie('session', 'root', NULL, '/', 'example.com'));
-    $jar->set(new Cookie('theme', 'dark', NULL, '/', 'example.com'));
+    $jar->set(new Cookie('theme', 'dark', NULL, '/', '.example.com'));
     // A longer path is more specific, so it wins for a URL below it.
     $jar->set(new Cookie('session', 'page', NULL, '/page', 'example.com'));
     $jar->set(new Cookie('other', 'elsewhere', NULL, '/', 'other.example.org'));
 
     $adapter = new BrowserKitAdapter($this->createBrowserKitDriver($jar, 'http://example.com/page/edit'));
 
-    $this->assertSame([['name' => 'theme', 'value' => 'dark'], ['name' => 'session', 'value' => 'page']], $adapter->cookieGetAll());
+    $this->assertSame([
+      ['name' => 'session', 'value' => 'page', 'domain' => 'example.com', 'secure' => FALSE],
+      ['name' => 'theme', 'value' => 'dark', 'domain' => '.example.com', 'secure' => FALSE],
+    ], $adapter->cookieGetAll());
   }
 
   public function testHttpClientIsTheDriverClient(): void {

@@ -79,6 +79,8 @@ class ChromeAdapter extends BrowserAdapterBase implements ClockCapabilityInterfa
       $cookies[] = [
         'name' => (string) $cookie['name'],
         'value' => (string) $cookie['value'],
+        'domain' => (string) ($cookie['domain'] ?? ''),
+        'secure' => (bool) ($cookie['secure'] ?? FALSE),
       ];
     }
 

@@ -23,6 +23,11 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
 class HttpClientFactory implements HttpClientFactoryInterface {
 
   /**
+   * The number of redirects a browser follows unless its caller changes it.
+   */
+  protected const int MAX_REDIRECTS = 20;
+
+  /**
    * Constructs an HttpClientFactory object.
    *
    * @param \Symfony\Contracts\HttpClient\HttpClientInterface $transport
@@ -68,7 +73,10 @@ class HttpClientFactory implements HttpClientFactoryInterface {
    * {@inheritdoc}
    */
   public function createBare(array $options = []): AbstractBrowser {
-    return new HttpBrowser($this->withOptions($this->transport, $options));
+    $browser = new HttpBrowser($this->withOptions($this->transport, $options));
+    $browser->setMaxRedirects(self::MAX_REDIRECTS);
+
+    return $browser;
   }
 
   /**
@@ -83,7 +91,10 @@ class HttpClientFactory implements HttpClientFactoryInterface {
       $transport = new ScopingHttpClient($transport, [$pattern => $site_options]);
     }
 
-    return new HttpBrowser($transport, NULL, $this->cookieJar($identity));
+    $browser = new HttpBrowser($transport, NULL, $this->cookieJar($identity));
+    $browser->setMaxRedirects(self::MAX_REDIRECTS);
+
+    return $browser;
   }
 
   /**
@@ -185,7 +196,7 @@ class HttpClientFactory implements HttpClientFactoryInterface {
     }
 
     foreach ($identity->cookies as $name => $value) {
-      $jar->set(new Cookie($name, $value, NULL, '/', $host, FALSE, TRUE, TRUE));
+      $jar->set(new Cookie($name, $value, NULL, '/', $host, in_array((string) $name, $identity->secureCookies, TRUE), TRUE, TRUE));
     }
 
     return $jar;
