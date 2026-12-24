@@ -570,7 +570,6 @@ class RestTraitTest extends UnitTestCase {
     return [
       'path' => [307, '/v2', 'https://www.example.com/v2', 'POST', 't1', 'secret body'],
       'same host' => [308, 'https://www.example.com/v2', 'https://www.example.com/v2', 'POST', 't1', 'secret body'],
-      'same host with an uppercase scheme' => [307, 'HTTPS://www.example.com/v2', 'https://www.example.com/v2', 'POST', 't1', 'secret body'],
       'host without www' => [307, 'https://example.com/v2', 'https://example.com/v2', 'POST', 't1', 'secret body'],
       'subdomain' => [307, 'https://api.example.com/v2', 'https://api.example.com/v2', 'POST', 't1', 'secret body'],
       'same host with GET' => [302, 'https://www.example.com/v2', 'https://www.example.com/v2', 'GET', 't1', ''],
@@ -581,6 +580,17 @@ class RestTraitTest extends UnitTestCase {
       'site as a subdomain of another host' => [307, 'https://example.com.evil.test/', 'https://example.com.evil.test/', 'POST', NULL, ''],
       'no encryption' => [307, 'http://www.example.com/v2', 'http://www.example.com/v2', 'POST', NULL, ''],
     ];
+  }
+
+  #[DataProvider('dataProviderIsSameSiteComparesSchemes')]
+  public function testIsSameSiteComparesSchemes(string $current, string $target, bool $expected): void {
+    $this->assertSame($expected, (new RestTraitTestImplementation())->callIsSameSite($current, $target));
+  }
+
+  public static function dataProviderIsSameSiteComparesSchemes(): \Iterator {
+    yield 'uppercase target' => ['https://example.com/', 'HTTPS://example.com/', TRUE];
+    yield 'uppercase current URL' => ['HTTPS://example.com/', 'https://example.com/', TRUE];
+    yield 'uppercase current URL and no encryption' => ['HTTPS://example.com/', 'http://example.com/', FALSE];
   }
 
   public function testRedirectToAnotherSiteDropsTheCredentialsOfTheSession(): void {
@@ -750,6 +760,13 @@ class RestTraitTestImplementation extends WebRawContext {
    * @var array<int, array{method: string, url: string, body: string, headers: array<string, string>}>
    */
   public array $requests = [];
+
+  /**
+   * Calls the protected restIsSameSite().
+   */
+  public function callIsSameSite(string $current, string $target): bool {
+    return $this->restIsSameSite($current, $target);
+  }
 
   /**
    * {@inheritdoc}
