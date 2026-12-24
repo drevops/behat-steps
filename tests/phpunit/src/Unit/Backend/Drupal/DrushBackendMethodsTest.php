@@ -180,8 +180,8 @@ class DrushBackendMethodsTest extends UnitTestCase {
 
     foreach ($backend->invocations as $invocation) {
       if ($invocation['command'] === 'user:block') {
-        $this->assertSame(['bob'], $invocation['arguments']);
-        $this->assertSame([], $invocation['options']);
+        $this->assertSame([], $invocation['arguments']);
+        $this->assertSame(['uid' => '7'], $invocation['options']);
       }
     }
   }
@@ -199,6 +199,46 @@ class DrushBackendMethodsTest extends UnitTestCase {
     yield 'status 0 as an integer' => [$base + ['status' => 0], ['user:create', 'user:block']];
     yield 'status FALSE' => [$base + ['status' => FALSE], ['user:create', 'user:block']];
     yield 'status 0 and a role' => [$base + ['status' => '0', 'roles' => ['editor']], ['user:create', 'user:block', 'role:list', 'user:role:add']];
+  }
+
+  /**
+   * Tests what a user command selects the account by.
+   *
+   * @param array<string, string> $values
+   *   The values of the user stub.
+   * @param array<int, string> $expected_arguments
+   *   The arguments expected on 'user:role:add'.
+   * @param array<string, string> $expected_options
+   *   The options expected on 'user:role:add'.
+   */
+  #[DataProvider('dataProviderUserIsSelected')]
+  public function testUserIsSelected(array $values, array $expected_arguments, array $expected_options): void {
+    $backend = $this->createBackend();
+    $backend->drushResponses = ['role:list' => static::buildRoleListOutput(['editor' => 'Editor'])];
+
+    $backend->addUserRole(new EntityStub('user', NULL, $values), 'editor');
+
+    $this->assertSame([['command' => 'user:role:add', 'arguments' => $expected_arguments, 'options' => $expected_options]], array_slice($backend->invocations, -1));
+  }
+
+  public static function dataProviderUserIsSelected(): \Iterator {
+    yield 'name alone' => [['name' => 'bob'], ['editor', 'bob'], []];
+    yield 'name and uid' => [['name' => 'bob', 'uid' => '7'], ['editor'], ['uid' => '7']];
+    yield 'name with a comma and uid' => [['name' => 'bob,admin', 'uid' => '7'], ['editor'], ['uid' => '7']];
+  }
+
+  public function testUserNameWithCommaIsRejectedWithoutUid(): void {
+    $backend = $this->createBackend();
+
+    try {
+      $backend->deleteUser(new EntityStub('user', NULL, ['name' => 'bob,admin']));
+      $this->fail('A name Drush reads as 2 users was accepted.');
+    }
+    catch (\RuntimeException $exception) {
+      $this->assertSame('Drush cannot select the user "bob,admin" by name, because it reads a comma as a separator. Set the "uid" value.', $exception->getMessage());
+    }
+
+    $this->assertSame([], $backend->invocations);
   }
 
   /**
@@ -226,7 +266,8 @@ class DrushBackendMethodsTest extends UnitTestCase {
     }
 
     $this->assertSame($expected_commands, array_column($backend->invocations, 'command'));
-    $this->assertSame(['bob'], $backend->invocations[2]['arguments']);
+    $this->assertSame([], $backend->invocations[2]['arguments']);
+    $this->assertSame('7', $backend->invocations[2]['options']['uid'] ?? NULL);
   }
 
   public static function dataProviderCreateUserDeletesTheUserWhenBlockingFails(): \Iterator {

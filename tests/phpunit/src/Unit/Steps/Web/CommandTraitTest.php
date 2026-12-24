@@ -94,6 +94,12 @@ class CommandTraitTest extends UnitTestCase {
       yield $name . ', in single quotes' => ["printf '<%s>' 'a {{ value }} b'", $value, '<a ' . $value . ' b>'];
       yield $name . ', after an escaped quote' => ["printf '<%s>' \\'{{ value }}", $value, "<'" . $value . '>'];
     }
+
+    yield 'builtin name as an argument' => ["printf '%s-%s' let {{ value }}", 'abc', 'let-abc'];
+    yield 'variable that is no integer' => ['if false; then declare x={{ value }}; fi; printf done', 'abc', 'done'];
+    yield 'value printed to a variable' => ['if false; then printf -v out %s {{ value }}; fi; printf done', 'abc', 'done'];
+    yield 'value after an integer variable' => ['if false; then declare -i n=1; fi; printf %s {{ value }}', 'abc', 'abc'];
+    yield 'comparison as quoted text' => ["printf '%s' '[[ x -eq {{ value }} ]]'", 'abc', '[[ x -eq abc ]]'];
   }
 
   /**
@@ -151,6 +157,34 @@ class CommandTraitTest extends UnitTestCase {
     yield 'NUL byte' => ['echo {{ value }}', "a\0b", 'The value of the token "{{ value }}" holds a NUL byte, which a command cannot receive.'];
     yield 'arithmetic split by an escaped line break' => ["echo \$\\\n[ {{ value }} ]", 'a b', $nested];
 
+    yield 'after a nested parameter expansion' => ['echo ${a:-${b}}{{ value }}', '--output=/evil', $option];
+    yield 'inside a nested parameter expansion' => ['echo ${a:-${b}{{ value }}}', 'a b', $nested];
+    yield 'after a parameter expansion with a quoted brace' => ['echo "${a:-"}"}"{{ value }}', 'a b', $nested];
+    yield 'option, in a brace expansion' => ['echo {{{ value }},b}', '--output=/evil', $option];
+    yield 'option, later in a brace expansion' => ['echo {a,{{ value }}}', '--output=/evil', $option];
+
+    $arithmetic = 'The shell would evaluate the saved value of the token "{{ value }}" as arithmetic.';
+    yield 'numeric comparison, value first' => ['[[ {{ value }} -eq 1 ]]', 'a[$(echo injected >&2)]', $arithmetic];
+    yield 'numeric comparison, value last' => ['[[ 1 -lt "{{ value }}" ]]', 'a[$(echo injected >&2)]', $arithmetic];
+    yield 'numeric comparison after quoted text' => ['[[ "a" -eq "{{ value }}" ]]', 'a[$(echo injected >&2)]', $arithmetic];
+    yield 'numeric comparison after a comment with a quote' => ["# don't\n[[ {{ value }} -eq 1 ]]", 'a[$(echo injected >&2)]', $arithmetic];
+    yield 'numeric comparison after an escaped space and a hash' => ['echo a\\ #b; [[ {{ value }} -eq 1 ]]', 'a[$(echo injected >&2)]', $arithmetic];
+    yield 'numeric comparison after a comment on a continued line' => ["echo \\\n# don't\n[[ {{ value }} -eq 1 ]]", 'a[$(echo injected >&2)]', $arithmetic];
+
+    yield 'array subscript in a quoted argument' => ['declare "list[{{ value }}]=1"', 'a[$(echo injected >&2)]', $arithmetic];
+    yield 'let' => ['let x={{ value }}', 'a[$(echo injected >&2)]', $arithmetic];
+    yield 'let, quoted and after an operator' => ['true && let "x={{ value }}"', 'a[$(echo injected >&2)]', $arithmetic];
+    yield 'let, after a keyword' => ['if let x={{ value }}; then true; fi', 'a[$(echo injected >&2)]', $arithmetic];
+    yield 'integer variable with declare' => ['declare -i x={{ value }}', 'a[$(echo injected >&2)]', $arithmetic];
+    yield 'integer variable with typeset and 2 options' => ['typeset -r -gi "x={{ value }}"', 'a[$(echo injected >&2)]', $arithmetic];
+    yield 'integer variable with local' => ['f() { local -i x={{ value }}; }; f', 'a[$(echo injected >&2)]', $arithmetic];
+    yield 'integer variable assigned later' => ['declare -i x; x={{ value }}', 'a[$(echo injected >&2)]', $arithmetic];
+    yield 'variable name to unset' => ['unset {{ value }}', 'a[$(echo injected >&2)]', $arithmetic];
+    yield 'variable name in a test' => ['[ -v "{{ value }}" ]', 'a[$(echo injected >&2)]', $arithmetic];
+    yield 'variable name to print to' => ['printf -v "{{ value }}" a', 'a[$(echo injected >&2)]', $arithmetic];
+    yield 'variable test' => ['[[ -v {{ value }} ]]', 'a[$(echo injected >&2)]', $arithmetic];
+    yield 'array subscript' => ['list[{{ value }}]=1', 'a[$(echo injected >&2)]', $arithmetic];
+
     yield 'backslash before the token' => ['echo \\{{ value }}', 'a b', 'A backslash comes right before a "{{ name }}" token'];
   }
 
@@ -181,6 +215,11 @@ class CommandTraitTest extends UnitTestCase {
     yield 'after a literal backslash in quotes' => ["printf '%s' \"\\-{{ value }}\"", '-x', '\\--x'];
     yield 'empty value after a dash' => ["printf '%s' x -{{ value }}", '', 'x-'];
     yield 'in a comment' => ["printf a # {{ value }}", '--x', 'a'];
+    yield 'in JSON inside quotes' => ["printf '%s' '{\"id\":{{ value }}}'", '-5', '{"id":-5}'];
+    yield 'in a JSON list inside quotes' => ["printf '%s' '{\"id\":[1,{{ value }}]}'", '-5', '{"id":[1,-5]}'];
+    yield 'after a parameter expansion and text' => ["printf '%s' \"\${missing:-\${other}}a{{ value }}\"", '-x', 'a-x'];
+    yield 'in a numeric test' => ["[ '-lt' = {{ value }} ] || printf no", 'a', 'no'];
+    yield 'before a string comparison' => ["test a{{ value }} = a-x && printf yes", '-x', 'yes'];
   }
 
   /**

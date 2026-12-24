@@ -940,7 +940,7 @@ class Core implements CoreInterface, AuthenticationCapabilityInterface, Creation
       $drupal_base_url = parse_url($this->uri);
 
       if ($drupal_base_url === FALSE) {
-        throw new BootstrapException(sprintf('Cannot parse the site URI %s.', $this->uri));
+        throw new BootstrapException('Cannot parse the site URI. Check the Mink "base_url" parameter.');
       }
 
       $drupal_base_url += [

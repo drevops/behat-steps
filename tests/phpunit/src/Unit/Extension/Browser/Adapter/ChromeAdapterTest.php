@@ -76,6 +76,15 @@ class ChromeAdapterTest extends UnitTestCase {
     ], $sent);
   }
 
+  public function testCookieGetAllReportsTheDomainAndTheSecureFlag(): void {
+    $cookies = [['name' => 'plain', 'value' => 'a'], ['name' => 'guarded', 'value' => 'b', 'domain' => '.example.com', 'secure' => TRUE]];
+    $page = $this->createMock(ChromePage::class);
+    $page->expects($this->once())->method('send')->with('Network.getCookies', [])->willReturn(['cookies' => $cookies]);
+    $expected = [['name' => 'plain', 'value' => 'a', 'domain' => '', 'secure' => FALSE], ['name' => 'guarded', 'value' => 'b', 'domain' => '.example.com', 'secure' => TRUE]];
+
+    $this->assertSame($expected, (new ChromeAdapter($this->createChromeDriver($page)))->cookieGetAll());
+  }
+
   public function testCookieFindAttributes(): void {
     $page = $this->createStub(ChromePage::class);
     $page->method('send')->willReturn([

@@ -176,6 +176,23 @@ trait StringTrait {
   }
 
   /**
+   * Cut a text down to what a failure message quotes of it.
+   *
+   * @param string $text
+   *   The text.
+   * @param int $length
+   *   The most characters to keep.
+   *
+   * @return string
+   *   The start of the text, ending in '...' when characters are left out.
+   */
+  protected function stringFormatExcerpt(string $text, int $length = 200): string {
+    $text = mb_scrub($text, 'UTF-8');
+
+    return mb_strlen($text, 'UTF-8') > $length ? mb_substr($text, 0, $length, 'UTF-8') . '...' : $text;
+  }
+
+  /**
    * Split comma-separated string and trim values.
    *
    * @param string $text

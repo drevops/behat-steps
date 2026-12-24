@@ -10,6 +10,8 @@ use Behat\Mink\Exception\UnsupportedDriverActionException;
 use Behat\Mink\Mink;
 use Behat\Mink\Session;
 use Behat\Testwork\Environment\Environment;
+use DMore\ChromeDriver\ChromeDriver;
+use DMore\ChromeDriver\ChromePage;
 use DrevOps\BehatSteps\Backend\BackendInterface;
 use DrevOps\BehatSteps\Backend\Capability\ContentCapabilityInterface;
 use DrevOps\BehatSteps\Backend\Drupal\Capability\ModuleCapabilityInterface;
@@ -18,6 +20,7 @@ use DrevOps\BehatSteps\Backend\Drupal\DrushBackendInterface;
 use DrevOps\BehatSteps\Backend\Exception\UnsupportedBackendActionException;
 use DrevOps\BehatSteps\Backend\Random\RandomGenerator;
 use DrevOps\BehatSteps\Extension\Auth\BasicAuthenticatorInterface;
+use DrevOps\BehatSteps\Extension\Browser\Adapter\ChromeAdapter;
 use DrevOps\BehatSteps\Extension\Context\BackendAwareInterface;
 use DrevOps\BehatSteps\Extension\Http\HttpClientFactory;
 use DrevOps\BehatSteps\Extension\Http\HttpClientFactoryInterface;
@@ -165,6 +168,34 @@ class WebRawContextTest extends UnitTestCase {
     $this->assertSame('http://example.com/page', $identity->cookieUrl);
     $this->assertSame(['X-Token' => 't1'], $identity->headers);
     $this->assertSame(['username' => 'bob', 'password' => 'pw'], $identity->credentials);
+  }
+
+  public function testHttpDetachedClientCarriesOnlyTheCookiesOfThePageHost(): void {
+    $page = $this->createStub(ChromePage::class);
+    $page->method('send')->willReturn([
+      'cookies' => [
+        ['name' => 'host', 'value' => '1', 'domain' => 'www.example.com', 'secure' => TRUE],
+        ['name' => 'parent', 'value' => '2', 'domain' => '.Example.com'],
+        ['name' => 'iframe', 'value' => '3', 'domain' => 'widget.example.org'],
+        ['name' => 'suffix', 'value' => '4', 'domain' => 'ample.com'],
+        ['name' => 'unknown', 'value' => '5'],
+        ['name' => 'twice', 'value' => '6', 'domain' => '.example.com', 'secure' => TRUE],
+        ['name' => 'twice', 'value' => '7', 'domain' => 'www.example.com'],
+      ],
+    ]);
+    $driver = $this->createStub(ChromeDriver::class);
+    $driver->method('getCurrentUrl')->willReturn('http://www.example.com/page');
+    (new \ReflectionProperty(ChromeDriver::class, ChromeAdapter::PAGE_PROPERTY))->setValue($driver, $page);
+
+    $mink = new Mink(['default' => new Session($driver)]);
+    $mink->setDefaultSessionName('default');
+    $context = new WebRawContext();
+    $context->setMink($mink);
+
+    $identity = $this->captureDetachedIdentity($context);
+
+    $this->assertSame(['host' => '1', 'parent' => '2', 'unknown' => '5', 'twice' => '7'], $identity->cookies);
+    $this->assertSame(['host'], $identity->secureCookies);
   }
 
   public function testHttpDetachedClientBeforeAnyPageCarriesNoCookies(): void {

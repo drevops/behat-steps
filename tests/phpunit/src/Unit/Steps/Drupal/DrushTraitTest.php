@@ -289,6 +289,17 @@ class DrushTraitTest extends UnitTestCase {
     $context->drushRunWithArguments('  ', 'system.site');
   }
 
+  public function testPrintOutputEscapesControlCharacters(): void {
+    $drush = $this->createStub(DrushBackendInterface::class);
+    $drush->method('drushResult')->willReturn(new DrushResult(0, "a\x1B[31mb", ''));
+    $context = $this->createContextWithBackend($drush);
+    $context->drushRun('status');
+
+    $this->expectOutputString('a [31mb');
+
+    $context->drushPrintOutput();
+  }
+
   /**
    * Create a context over the Drush backend given and an optional second one.
    *

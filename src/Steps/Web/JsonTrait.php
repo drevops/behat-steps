@@ -13,6 +13,7 @@ use Behat\Mink\Exception\ExpectationException;
 use Behat\Step\Given;
 use Behat\Step\Then;
 use Behat\Step\When;
+use DrevOps\BehatSteps\Extension\Output\OutputSanitizer;
 use DrevOps\BehatSteps\Steps\Helper\Web\FixtureDirectoryTrait;
 use DrevOps\BehatSteps\Steps\Helper\Web\JsonPathTrait;
 use DrevOps\BehatSteps\Steps\Helper\Web\RestResponseTrait;
@@ -166,7 +167,7 @@ trait JsonTrait {
   public function jsonPrintLastResponse(): void {
     $data = $this->jsonDecodeLoose($this->jsonGetContent());
 
-    print (string) json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    print OutputSanitizer::escape((string) json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
   }
 
   /**
@@ -668,6 +669,8 @@ trait JsonTrait {
    */
   #[Then('the response should match the following JSON schema:')]
   public function jsonAssertMatchesSchema(PyStringNode $schema): void {
+    $this->jsonRequireWrittenReferences($schema);
+
     $this->jsonAssertResponseMatchesSchema($schema->getRaw());
   }
 
@@ -1261,6 +1264,56 @@ trait JsonTrait {
    */
   protected function jsonFormatDifferences(array $differences): string {
     return PHP_EOL . '- ' . implode(PHP_EOL . '- ', $differences);
+  }
+
+  /**
+   * Require every document a schema refers to to be named in the step.
+   *
+   * The validator loads the document a '$ref' names from any URL or path.
+   *
+   * @throws \RuntimeException
+   *   When a saved value is part of a reference to another document.
+   */
+  protected function jsonRequireWrittenReferences(PyStringNode $schema): void {
+    // Digits keep the schema valid both inside a string and as a number.
+    $written = array_map(fn(string $line): string => $this->savedValueReplace($line, static fn(): string => '7305918246') ?? $line, $schema->getStrings());
+
+    if ($written === $schema->getStrings()) {
+      return;
+    }
+
+    $written_references = $this->jsonCollectReferences(json_decode(implode("\n", $written), TRUE));
+
+    foreach ($this->jsonCollectReferences(json_decode($schema->getRaw(), TRUE)) as $reference) {
+      if (!str_starts_with($reference, '#') && !in_array($reference, $written_references, TRUE)) {
+        throw new \RuntimeException(sprintf('The JSON schema refers to "%s" through a saved value. Write a reference to another document in the step.', $reference));
+      }
+    }
+  }
+
+  /**
+   * Collect the references of a schema and the absolute IDs that can be a base.
+   *
+   * A local reference can name any part of the schema, so the values of
+   * 'enum', 'const' and 'default' count too.
+   *
+   * @param mixed $schema
+   *   The decoded schema.
+   *
+   * @return array<int, string>
+   *   The references and the IDs.
+   */
+  protected function jsonCollectReferences(mixed $schema): array {
+    $schema = is_array($schema) ? $schema : [];
+    $references = [];
+
+    array_walk_recursive($schema, static function (mixed $value, int|string $key) use (&$references): void {
+      if (is_string($value) && ($key === '$ref' || (in_array($key, ['$id', 'id'], TRUE) && preg_match('~^\s*(?:[a-z][a-z0-9+.-]*:|[/\\\\])~i', $value) === 1))) {
+        $references[] = $value;
+      }
+    });
+
+    return $references;
   }
 
   /**

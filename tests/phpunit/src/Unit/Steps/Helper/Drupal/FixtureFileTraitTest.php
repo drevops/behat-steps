@@ -312,6 +312,46 @@ class FixtureFileTraitTest extends UnitTestCase {
     ];
   }
 
+  /**
+   * Tests a file field cell that holds a saved value.
+   *
+   * @param string $cell
+   *   The cell, with a token naming the value.
+   * @param string $value
+   *   The saved value.
+   * @param string|null $expected
+   *   The cell expected, or NULL when it is rejected.
+   */
+  #[DataProvider('dataProviderSavedValueInFileField')]
+  public function testSavedValueInFileField(string $cell, string $value, ?string $expected): void {
+    $this->createFixtureFiles(['document.pdf', 'private.pdf']);
+    $backend = $this->createStub(DrupalBackendInterface::class);
+    $backend->method('getEntityFieldTypes')->willReturn(['field_file' => 'file']);
+    $this->testObject->backend = $backend;
+    $this->testObject->minkFilesPath = rtrim($this->fixturesPath, DIRECTORY_SEPARATOR);
+    $this->testObject->savedValueSet('value', $value);
+    $stub = new EntityStub('node', 'article', ['field_file' => $this->testObject->savedValueSubstitute($cell)]);
+
+    if ($expected === NULL) {
+      $this->expectException(\RuntimeException::class);
+      $this->expectExceptionMessage('A saved value in the field "field_file" must not hold a URL scheme, an absolute path or a ".." segment');
+    }
+
+    $this->testObject->fixtureFileExpandEntityFields('node', $stub);
+
+    $this->assertSame(str_replace('{FIXTURES}', $this->fixturesPath, (string) $expected), $stub->getValue('field_file'));
+  }
+
+  public static function dataProviderSavedValueInFileField(): \Iterator {
+    yield 'file name' => ['{{ value }}', 'document.pdf', '{FIXTURES}document.pdf'];
+    yield 'name in a compound cell' => ['target_id:"{{ value }}", description:"A"', 'document.pdf', 'target_id:"{FIXTURES}document.pdf", description:"A"'];
+    yield 'quote in a compound cell' => ['target_id:"document.pdf", description:"{{ value }}"', 'a", target_id:"private.pdf', 'target_id:"{FIXTURES}document.pdf", description:"a\", target_id:\"private.pdf"'];
+    yield 'compound cell' => ['{{ value }}', 'target_id:"private.pdf"', 'target_id:"private.pdf"'];
+    yield 'absolute path' => ['{{ value }}', '/etc/passwd', NULL];
+    yield 'stream wrapper' => ['target_id:"{{ value }}"', 'private://a.pdf', NULL];
+    yield 'parent' => ['{{ value }}', '../a.pdf', NULL];
+  }
+
   public function testNoFilesPathLeavesTheStubAlone(): void {
     $stub = new EntityStub('node', 'article', ['field_file' => 'document.pdf']);
 

@@ -66,6 +66,8 @@ class Selenium2Adapter extends BrowserAdapterBase implements ClockCapabilityInte
       $cookies[] = [
         'name' => (string) $cookie['name'],
         'value' => (string) $cookie['value'],
+        'domain' => (string) ($cookie['domain'] ?? ''),
+        'secure' => (bool) ($cookie['secure'] ?? FALSE),
       ];
     }
 
@@ -78,6 +80,7 @@ class Selenium2Adapter extends BrowserAdapterBase implements ClockCapabilityInte
   public function cookieSet(string $name, string $value): void {
     /** @var \Behat\Mink\Driver\Selenium2Driver $driver */
     $driver = $this->driver;
+    $this->cookieRequireOpenPage();
     $driver->getWebDriverSession()->setCookie(['name' => $name, 'value' => $value, 'path' => '/', 'secure' => FALSE]);
   }
 
@@ -87,6 +90,7 @@ class Selenium2Adapter extends BrowserAdapterBase implements ClockCapabilityInte
   public function cookieDelete(string $name): void {
     /** @var \Behat\Mink\Driver\Selenium2Driver $driver */
     $driver = $this->driver;
+    $this->cookieRequireOpenPage();
     // The name becomes a segment of the endpoint's URL.
     $driver->getWebDriverSession()->deleteCookie(rawurlencode($name));
   }
@@ -111,6 +115,23 @@ class Selenium2Adapter extends BrowserAdapterBase implements ClockCapabilityInte
     }
 
     return NULL;
+  }
+
+  /**
+   * Require the selected document to be on the host of the open page.
+   *
+   * WebDriver writes a cookie for the selected document, which is an iframe's
+   * after a switch to it, while the current URL stays the page's.
+   *
+   * @throws \RuntimeException
+   *   When an iframe of another host is selected.
+   */
+  protected function cookieRequireOpenPage(): void {
+    $host = (string) parse_url($this->driver->getCurrentUrl(), PHP_URL_HOST);
+
+    if ((string) $this->driver->evaluateScript('window.location.hostname') !== $host) {
+      throw new \RuntimeException(sprintf('The cookie was not changed, because the selected iframe does not belong to "%s". Leave the iframe first.', $host));
+    }
   }
 
   /**

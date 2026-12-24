@@ -48,6 +48,36 @@ class CsvTraitTest extends UnitTestCase {
   }
 
   /**
+   * Tests that a saved value cannot lead the path outside the directory.
+   *
+   * @param string $path
+   *   The path, with a token naming the value.
+   * @param string $value
+   *   The saved value.
+   * @param bool $is_accepted
+   *   Whether the file is read.
+   */
+  #[DataProvider('dataProviderSavedPath')]
+  public function testSavedPath(string $path, string $value, bool $is_accepted): void {
+    $this->writeFixture('report.csv', static::REPORT);
+    $this->testObject->savedValueSet('value', $value);
+
+    if (!$is_accepted) {
+      $this->expectException(\RuntimeException::class);
+      $this->expectExceptionMessage('A saved value in the CSV file path must not hold a URL scheme, an absolute path or a ".." segment');
+    }
+
+    $this->assertSame(static::REPORT, $this->testObject->csvReadFile($this->testObject->savedValueSubstitute($path)));
+  }
+
+  public static function dataProviderSavedPath(): \Iterator {
+    yield 'name' => ['{{ value }}.csv', 'report', TRUE];
+    yield 'absolute path' => ['{{ value }}', '/etc/passwd', FALSE];
+    yield 'URI' => ['{{ value }}', 'file:///etc/passwd', FALSE];
+    yield 'parent directory' => ['reports/{{ value }}', '../../secret.csv', FALSE];
+  }
+
+  /**
    * Tests parsing CSV content into records.
    *
    * @param string $content

@@ -45,7 +45,9 @@ final readonly class SavedValueFilter implements CallFilter {
       return $call;
     }
 
-    if ($call->getCallee()->getReflection()->getAttributes(KeepSavedValueTokens::class) !== []) {
+    $this->savedValueRegistry->clearSubstitutions();
+
+    if ($this->keepsTokens($call->getCallee()->getReflection())) {
       return $call;
     }
 
@@ -57,6 +59,33 @@ final readonly class SavedValueFilter implements CallFilter {
     }
 
     return new DefinitionCall($call->getEnvironment(), $call->getFeature(), $call->getStep(), $call->getCallee(), $arguments, $call->getErrorReportingLevel());
+  }
+
+  /**
+   * Whether a step receives its tokens as written.
+   *
+   * PHP does not inherit the attributes of a method, so an override of a step
+   * takes the attribute from the method it replaces.
+   */
+  protected function keepsTokens(\ReflectionFunctionAbstract $callee): bool {
+    if ($callee->getAttributes(KeepSavedValueTokens::class) !== []) {
+      return TRUE;
+    }
+
+    if (!$callee instanceof \ReflectionMethod) {
+      return FALSE;
+    }
+
+    $class = $callee->getDeclaringClass();
+    $sources = array_filter([...array_values($class->getTraits()), $class->getParentClass()]);
+
+    foreach ($sources as $source) {
+      if ($source->hasMethod($callee->getName()) && $this->keepsTokens($source->getMethod($callee->getName()))) {
+        return TRUE;
+      }
+    }
+
+    return FALSE;
   }
 
   /**

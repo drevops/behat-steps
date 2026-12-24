@@ -230,7 +230,7 @@ trait StorageTrait {
 
     // The check and the write share 1 script, so a navigation cannot come
     // between them.
-    $script = sprintf('return window.origin === %s && (%s.setItem(%s, %s), true);', json_encode($origin, JSON_THROW_ON_ERROR), $storage, json_encode($name, JSON_THROW_ON_ERROR), json_encode($value, JSON_THROW_ON_ERROR));
+    $script = sprintf('return window.location.origin === %s && (%s.setItem(%s, %s), true);', json_encode($origin, JSON_THROW_ON_ERROR), $storage, json_encode($name, JSON_THROW_ON_ERROR), json_encode($value, JSON_THROW_ON_ERROR));
 
     if ($this->getSession()->evaluateScript($script) !== TRUE) {
       throw new \RuntimeException(sprintf('The %s storage item "%s" was not set, because the current document does not belong to "%s".', $area, $name, $origin));

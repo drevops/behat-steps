@@ -228,6 +228,7 @@ JS;
   public function fieldFillWysiwyg(string $field, string $value): void {
     $element = $this->fieldGetWysiwyg($this->stringFixStepArgument($field));
 
+    $this->savedValueRequireTextInput($element, $value);
     $this->fieldSetWysiwygValue($element, $this->stringFixStepArgument($value));
   }
 
@@ -247,6 +248,7 @@ JS;
   public function fieldAppendWysiwyg(string $value, string $field): void {
     $element = $this->fieldGetWysiwyg($this->stringFixStepArgument($field));
 
+    $this->savedValueRequireTextInput($element, $value);
     $this->fieldSetWysiwygValue($element, $this->fieldGetWysiwygValue($element) . $this->stringFixStepArgument($value));
   }
 
@@ -380,6 +382,7 @@ JS;
       throw new ElementNotFoundException($this->getSession()->getDriver(), 'field', 'css', $selector);
     }
 
+    $this->savedValueRequireTextInput($field, $value);
     $field->setValue($value);
   }
 
@@ -904,6 +907,7 @@ JS;
         throw new ElementNotFoundException($this->getSession()->getDriver(), sprintf('input row of the multi-value field "%s"', $field), 'index', (string) $index);
       }
 
+      $this->savedValueRequireTextInput($inputs[$index], $value);
       $inputs[$index]->setValue($value);
     }
   }
@@ -1439,6 +1443,7 @@ JS;
       throw new ElementNotFoundException($this->getSession()->getDriver(), 'datetime field', 'label', $label . ' (' . $part . '/' . $field . ')');
     }
 
+    $this->savedValueRequireTextInput($element, $value);
     $element->setValue($value);
   }
 

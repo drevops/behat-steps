@@ -78,6 +78,53 @@ class Selenium2AdapterTest extends UnitTestCase {
     ], $session->requests);
   }
 
+  /**
+   * Tests that a cookie is written for the host of the open page only.
+   *
+   * @param string $method
+   *   The adapter method.
+   * @param array<int, string> $arguments
+   *   Its arguments.
+   * @param string $host
+   *   The host of the selected document.
+   * @param bool $is_accepted
+   *   Whether the cookie is written.
+   */
+  #[DataProvider('dataProviderCookieWriteNeedsTheOpenPage')]
+  public function testCookieWriteNeedsTheOpenPage(string $method, array $arguments, string $host, bool $is_accepted): void {
+    $session = new RecordingWebDriverSession(['value' => NULL]);
+    $driver = $this->createStub(Selenium2Driver::class);
+    $driver->method('getWebDriverSession')->willReturn($session);
+    $driver->method('getCurrentUrl')->willReturn('https://example.com:8443/page');
+    $driver->method('evaluateScript')->willReturn($host);
+
+    try {
+      (new Selenium2Adapter($driver))->{$method}(...$arguments);
+      $this->assertTrue($is_accepted);
+    }
+    catch (\RuntimeException $exception) {
+      $this->assertFalse($is_accepted, $exception->getMessage());
+      $this->assertStringContainsString('the selected iframe does not belong to "example.com"', $exception->getMessage());
+    }
+
+    $this->assertCount($is_accepted ? 1 : 0, $session->requests);
+  }
+
+  public static function dataProviderCookieWriteNeedsTheOpenPage(): \Iterator {
+    yield 'set on the page' => ['cookieSet', ['region', 'vic'], 'example.com', TRUE];
+    yield 'set in an iframe of another host' => ['cookieSet', ['region', 'vic'], 'evil.test', FALSE];
+    yield 'set in a blank iframe' => ['cookieSet', ['region', 'vic'], '', FALSE];
+    yield 'delete on the page' => ['cookieDelete', ['region'], 'example.com', TRUE];
+    yield 'delete in an iframe of another host' => ['cookieDelete', ['region'], 'evil.test', FALSE];
+  }
+
+  public function testCookieGetAllReportsTheDomainAndTheSecureFlag(): void {
+    $session = new RecordingWebDriverSession(['value' => [['name' => 'plain', 'value' => 'a'], ['name' => 'guarded', 'value' => 'b', 'domain' => '.example.com', 'secure' => TRUE]]]);
+    $expected = [['name' => 'plain', 'value' => 'a', 'domain' => '', 'secure' => FALSE], ['name' => 'guarded', 'value' => 'b', 'domain' => '.example.com', 'secure' => TRUE]];
+
+    $this->assertSame($expected, (new Selenium2Adapter($this->createSeleniumDriver($session)))->cookieGetAll());
+  }
+
   public function testCookieFindAttributes(): void {
     $session = new RecordingWebDriverSession([
       'value' => [
@@ -106,6 +153,8 @@ class Selenium2AdapterTest extends UnitTestCase {
   protected function createSeleniumDriver(Session $session): Selenium2Driver {
     $driver = $this->createStub(Selenium2Driver::class);
     $driver->method('getWebDriverSession')->willReturn($session);
+    $driver->method('getCurrentUrl')->willReturn('http://example.com/');
+    $driver->method('evaluateScript')->willReturn('example.com');
 
     return $driver;
   }

@@ -54,6 +54,20 @@ class WebformTraitKernelTest extends StepTraitKernelTestBase {
     $this->assertSame([], $this->context->webformLoadMultiple('[TEST] Shared'));
   }
 
+  public function testDeleteRejectsAnEmptyTitle(): void {
+    $this->createWebform('other_form', '[TEST] Other form');
+
+    try {
+      $this->context->webformDelete(' ');
+      $this->fail('An empty title was accepted.');
+    }
+    catch (\RuntimeException $exception) {
+      $this->assertSame('The webform title must not be empty, because every title contains an empty string.', $exception->getMessage());
+    }
+
+    $this->assertInstanceOf(WebformInterface::class, Webform::load('other_form'));
+  }
+
   public function testLoadTemplateMultipleLoadsOnlyTheMatchingTemplates(): void {
     $this->createWebform('shared_form', '[TEST] Shared form');
     $template = $this->createWebform('shared_template', '[TEST] Shared template', TRUE);

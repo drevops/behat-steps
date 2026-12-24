@@ -14,6 +14,7 @@ use DrevOps\BehatSteps\Tests\UnitTestCase;
 use DrevOps\BehatSteps\WebRawContext;
 use PHPUnit\Framework\Attributes\CoversTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\BrowserKit\AbstractBrowser;
 use Symfony\Component\BrowserKit\HttpBrowser;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
@@ -531,6 +532,179 @@ class RestTraitTest extends UnitTestCase {
     ];
   }
 
+  /**
+   * Tests what a redirected REST request sends to the redirect's target.
+   *
+   * @param int $code
+   *   The status code of the redirect.
+   * @param string $location
+   *   The redirect's target.
+   * @param string $expected_url
+   *   The URL expected on the second request.
+   * @param string $expected_method
+   *   The method expected on the second request.
+   * @param string|null $expected_token
+   *   The X-Token header expected on it, or NULL for none.
+   * @param string $expected_body
+   *   The body expected on it.
+   */
+  #[DataProvider('dataProviderRedirect')]
+  public function testRedirect(int $code, string $location, string $expected_url, string $expected_method, ?string $expected_token, string $expected_body): void {
+    $object = new RestTraitTestImplementation();
+    $object->redirects = [[$code, $location]];
+    $object->restSetHeader('X-Token', 't1');
+    $object->restSetHeader('Accept', 'application/json');
+
+    $object->restSend('POST', 'https://www.example.com/api', 'secret body');
+
+    $this->assertCount(2, $object->requests);
+    $this->assertSame($expected_url, $object->requests[1]['url']);
+    $this->assertSame($expected_method, $object->requests[1]['method']);
+    $this->assertSame($expected_token, $object->requests[1]['headers']['x-token'] ?? NULL);
+    $this->assertSame('application/json', $object->requests[1]['headers']['accept']);
+    $this->assertSame($expected_body, $object->requests[1]['body']);
+    $this->assertSame(200, $object->restResponseGetStatusCode());
+  }
+
+  public static function dataProviderRedirect(): array {
+    return [
+      'path' => [307, '/v2', 'https://www.example.com/v2', 'POST', 't1', 'secret body'],
+      'same host' => [308, 'https://www.example.com/v2', 'https://www.example.com/v2', 'POST', 't1', 'secret body'],
+      'host without www' => [307, 'https://example.com/v2', 'https://example.com/v2', 'POST', 't1', 'secret body'],
+      'subdomain' => [307, 'https://api.example.com/v2', 'https://api.example.com/v2', 'POST', 't1', 'secret body'],
+      'same host with GET' => [302, 'https://www.example.com/v2', 'https://www.example.com/v2', 'GET', 't1', ''],
+      'another host' => [307, 'https://evil.test/v2', 'https://evil.test/v2', 'POST', NULL, ''],
+      'another host with GET' => [303, 'https://evil.test/v2', 'https://evil.test/v2', 'GET', NULL, ''],
+      'another host without a scheme' => [307, '//evil.test/v2', 'https://evil.test/v2', 'POST', NULL, ''],
+      'host with the site as its suffix' => [307, 'https://evilexample.com/v2', 'https://evilexample.com/v2', 'POST', NULL, ''],
+      'site as a subdomain of another host' => [307, 'https://example.com.evil.test/', 'https://example.com.evil.test/', 'POST', NULL, ''],
+      'no encryption' => [307, 'http://www.example.com/v2', 'http://www.example.com/v2', 'POST', NULL, ''],
+    ];
+  }
+
+  #[DataProvider('dataProviderIsSameSiteComparesSchemes')]
+  public function testIsSameSiteComparesSchemes(string $current, string $target, bool $expected): void {
+    $this->assertSame($expected, (new RestTraitTestImplementation())->callIsSameSite($current, $target));
+  }
+
+  public static function dataProviderIsSameSiteComparesSchemes(): \Iterator {
+    yield 'uppercase target' => ['https://example.com/', 'HTTPS://example.com/', TRUE];
+    yield 'uppercase current URL' => ['HTTPS://example.com/', 'https://example.com/', TRUE];
+    yield 'uppercase current URL and no encryption' => ['HTTPS://example.com/', 'http://example.com/', FALSE];
+  }
+
+  public function testRedirectToAnotherSiteDropsTheCredentialsOfTheSession(): void {
+    if (!(new \ReflectionClass(AbstractBrowser::class))->hasMethod('isCrossOriginRedirect')) {
+      $this->markTestSkipped('This BrowserKit version does not track the origin of a redirect.');
+    }
+
+    $object = new RestTraitTestImplementation();
+    $object->clientOptions = ['auth_basic' => 'bob:pw'];
+    $object->redirects = [[307, '/v2'], [307, 'https://evil.test/v3']];
+
+    $object->restSend('POST', 'https://www.example.com/api', 'secret body');
+
+    $basic = 'Basic ' . base64_encode('bob:pw');
+    $this->assertSame([$basic, $basic, NULL], array_map(static fn(array $request): ?string => $request['headers']['authorization'] ?? NULL, $object->requests));
+  }
+
+  /**
+   * Tests that a saved value takes no header to another site.
+   *
+   * @param string $url
+   *   The URL of the step, with a token naming the value.
+   * @param string $value
+   *   The saved value.
+   * @param string|null $expected_token
+   *   The X-Token header expected on the request, or NULL for none.
+   */
+  #[DataProvider('dataProviderSavedUrl')]
+  public function testSavedUrl(string $url, string $value, ?string $expected_token): void {
+    $object = new RestTraitTestImplementation();
+    $object->setMinkParameters(['base_url' => 'https://example.com']);
+    $object->restSetHeader('X-Token', 't1');
+    $object->restSetHeader('Accept', 'application/json');
+    $object->restSetHeader('Content-Type', 'text/plain');
+    $object->savedValueSet('value', $value);
+
+    $object->restSend('POST', $object->savedValueSubstitute($url), 'body');
+    $object->restSendRequestWithQueryParameters('GET', $object->savedValueSubstitute($url), new TableNode([['page', '2']]));
+
+    $this->assertCount(2, $object->requests);
+
+    foreach ($object->requests as $request) {
+      $this->assertSame($expected_token, $request['headers']['x-token'] ?? NULL);
+      $this->assertSame('application/json', $request['headers']['accept']);
+      $this->assertSame('text/plain', $request['headers']['content-type']);
+    }
+  }
+
+  public static function dataProviderSavedUrl(): \Iterator {
+    yield 'path' => ['{{ value }}', '/api', 't1'];
+    yield 'URL of the site' => ['{{ value }}', 'https://example.com/api', 't1'];
+    yield 'URL of a subdomain' => ['{{ value }}', 'https://api.example.com/', 't1'];
+    yield 'URL of another site' => ['{{ value }}', 'https://evil.test/api', NULL];
+    yield 'host of another site' => ['https://{{ value }}/api', 'evil.test', NULL];
+    yield 'end of a host' => ['https://example.com{{ value }}/api', '.evil.test', NULL];
+    yield 'user of a URL' => ['https://example.com{{ value }}', '@evil.test/', NULL];
+    yield 'path on a written site' => ['https://api.test/{{ value }}', 'items', 't1'];
+  }
+
+  public function testRedirectLoopFails(): void {
+    $object = new RestTraitTestImplementation();
+    $object->redirects = array_fill(0, 30, [302, '/again']);
+
+    try {
+      $object->restSend('GET', 'http://example.com/api');
+      $this->fail('The request followed an endless redirect.');
+    }
+    catch (\RuntimeException $exception) {
+      $this->assertSame('The REST request was redirected more than 20 times.', $exception->getMessage());
+    }
+
+    $this->assertCount(21, $object->requests);
+    $this->assertTrue($object->restGetBrowser()->isFollowingRedirects());
+  }
+
+  public function testRedirectIsNotFollowedWhenTheBrowserDoesNotFollow(): void {
+    $object = new RestTraitTestImplementation();
+    $object->redirects = [[302, '/v2']];
+    $object->restGetBrowser()->followRedirects(FALSE);
+
+    $object->restSend('GET', 'http://example.com/api');
+
+    $this->assertSame(302, $object->restResponseGetStatusCode());
+    $this->assertFalse($object->restGetBrowser()->isFollowingRedirects());
+  }
+
+  public function testMultipartFieldTakesSavedValueAsText(): void {
+    $this->writeFixture('fixtures/report.txt', 'file content');
+    $this->writeFixture('fixtures/report.csv', 'file content');
+    $object = new RestTraitTestImplementation();
+    $object->setMinkParameters(['files_path' => static::$tmp . '/fixtures']);
+    $object->savedValueSet('handle', '@report.txt');
+    $object->savedValueSet('name', 'report');
+
+    $object->restSendRequestWithMultipartFields('POST', 'http://example.com/api', new TableNode([
+      ['handle', $object->savedValueSubstitute('{{ handle }}')],
+      ['file', $object->savedValueSubstitute('@{{ name }}.csv')],
+    ]));
+
+    $body = $object->requests[0]['body'];
+    $this->assertMatchesRegularExpression('#name="?handle"?\r\n\r\n@report\.txt\r\n#', $body);
+    $this->assertSame(1, substr_count($body, 'file content'));
+  }
+
+  public function testPrintLastResponseEscapesControlCharacters(): void {
+    $object = new RestTraitTestImplementation();
+    $object->responseBody = "a\x1B[31mb\n::error::c";
+    $object->restSend('GET', 'http://example.com/api');
+
+    $this->expectOutputString("a [31mb\n\\::error::c");
+
+    $object->restPrintLastResponse();
+  }
+
   public function testGetBrowserRequiresBrowserKitSession(): void {
     $driver = $this->createMock(DriverInterface::class);
     $object = new RestTraitTestImplementation();
@@ -567,6 +741,20 @@ class RestTraitTestImplementation extends WebRawContext {
   public int $responseCode = 200;
 
   /**
+   * The redirects the first responses are, as a status code and a target.
+   *
+   * @var array<int, array{int, string}>
+   */
+  public array $redirects = [];
+
+  /**
+   * The default options of the REST session's HTTP client.
+   *
+   * @var array<string, mixed>
+   */
+  public array $clientOptions = [];
+
+  /**
    * The requests the REST session's browser received.
    *
    * @var array<int, array{method: string, url: string, body: string, headers: array<string, string>}>
@@ -574,13 +762,20 @@ class RestTraitTestImplementation extends WebRawContext {
   public array $requests = [];
 
   /**
+   * Calls the protected restIsSameSite().
+   */
+  public function callIsSameSite(string $current, string $target): bool {
+    return $this->restIsSameSite($current, $target);
+  }
+
+  /**
    * {@inheritdoc}
    */
   public function httpRestSession(): Session {
-    $this->session ??= new Session(new BrowserKitDriver(new HttpBrowser(new MockHttpClient(function (string $method, string $url, array $options): MockResponse {
+    $this->session ??= new Session(new BrowserKitDriver(new HttpBrowser((new MockHttpClient(function (string $method, string $url, array $options): MockResponse {
       $headers = [];
 
-      foreach ($options['normalized_headers'] as $name => $lines) {
+      foreach (array_filter($options['normalized_headers']) as $name => $lines) {
         $headers[$name] = substr((string) $lines[0], strlen($name) + 2);
       }
 
@@ -591,8 +786,14 @@ class RestTraitTestImplementation extends WebRawContext {
         'headers' => $headers,
       ];
 
+      $redirect = array_shift($this->redirects);
+
+      if ($redirect !== NULL) {
+        return new MockResponse('', ['http_code' => $redirect[0], 'response_headers' => ['Location: ' . $redirect[1]]]);
+      }
+
       return new MockResponse($this->responseBody, ['http_code' => $this->responseCode, 'response_headers' => ['Content-Type: application/json']]);
-    }))));
+    }))->withOptions($this->clientOptions))));
 
     return $this->session;
   }

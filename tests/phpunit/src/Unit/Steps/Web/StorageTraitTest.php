@@ -66,8 +66,8 @@ class StorageTraitTest extends UnitTestCase {
     $this->testObject->storageAfterScenario($this->createAfterScenarioScope());
 
     $this->assertSame([
-      'return window.origin === "http:\/\/example.com" && (window.localStorage.setItem("theme", "\"dark\""), true);',
-      'return window.origin === "http:\/\/example.com" && (window.sessionStorage.setItem("draft", "Hello"), true);',
+      'return window.location.origin === "http:\/\/example.com" && (window.localStorage.setItem("theme", "\"dark\""), true);',
+      'return window.location.origin === "http:\/\/example.com" && (window.sessionStorage.setItem("draft", "Hello"), true);',
       'return window.localStorage.removeItem("theme");',
       'return window.sessionStorage.removeItem("draft");',
     ], $this->scripts);

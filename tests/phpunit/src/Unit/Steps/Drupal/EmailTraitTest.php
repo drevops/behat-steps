@@ -375,6 +375,18 @@ class EmailTraitTest extends UnitTestCase {
     yield 'no recipients' => [[], 'jane@example.com', FALSE];
   }
 
+  public function testNotSentNamesOnlyTheRecipientAndTheSubject(): void {
+    $context = $this->createContext([
+      ['to' => 'jane@example.com', 'subject' => 'Password reset', 'body' => 'http://example.com/user/reset/1/2/hash', 'params' => ['token' => 't1']],
+      ['to' => 'joe@example.com', 'subject' => 'Welcome', 'body' => 'Hello'],
+    ]);
+
+    $this->expectException(ExpectationException::class);
+    $this->expectExceptionMessageMatches('/^An email was sent, but it should not have been:\R- To "jane@example\.com" with the subject "Password reset"\R- To "joe@example\.com" with the subject "Welcome"$/');
+
+    $context->emailAssertMessageNotSent();
+  }
+
   public function testGetMessagesToAddressWithSubject(): void {
     $context = $this->createContext(static::RECIPIENT_MESSAGES);
 

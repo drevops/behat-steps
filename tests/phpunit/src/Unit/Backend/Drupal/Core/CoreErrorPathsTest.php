@@ -37,6 +37,18 @@ class CoreErrorPathsTest extends UnitTestCase {
     new Core('/absolutely/not/a/real/path/for/behat-steps-tests');
   }
 
+  public function testMalformedSiteUriIsNotQuoted(): void {
+    $core = new Core(__DIR__, 'https://user:pass/word@example.com');
+
+    try {
+      $core->validateDrupalSite();
+      $this->fail('A malformed URI was accepted.');
+    }
+    catch (BootstrapException $exception) {
+      $this->assertSame('Cannot parse the site URI. Check the Mink "base_url" parameter.', $exception->getMessage());
+    }
+  }
+
   /**
    * Tests that 'createEntity()' rejects an empty entity type before booting.
    *

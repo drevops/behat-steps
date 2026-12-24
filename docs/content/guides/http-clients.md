@@ -115,6 +115,7 @@ Both timeouts are idle timeouts: a slow download that keeps receiving data never
 - The detached and bare clients apply them to the site only. The options reach a request whose scheme, host and port match `base_url`. Credentials in the URL and the letter case of the host don't matter. A request to any other host gets Symfony's defaults plus the step's own options, such as its timeout. So `verify_peer: false` for a staging site leaves certificate checks on a CDN in place. A header meant for the site stays off every other host.
 - A proxy that every host needs belongs in the environment. Symfony reads `HTTPS_PROXY`, `HTTP_PROXY` and `NO_PROXY` for any request that carries no `proxy` option. When a suite reaches the internet only through a proxy, set those variables. The accessibility engine's fetch from the CDN then goes through that proxy too.
 - A step's own options win over the site's. A download from the site waits `file_download.timeout` for data even when the session declares a `timeout` of its own.
+- The detached and bare clients follow up to 20 redirects. A step can set a lower limit, as `FileDownloadTrait` does.
 - A `base_url` without a host applies the options to every request, and the detached client sends no step headers or credentials.
 - A suite without a `browserkit_http` session sends every request with Symfony's defaults and the step's own options.
 - Every `browserkit_http` session except `rest` has to declare the same options. A suite can declare several named sessions on the `browserkit_http` browser driver, but the detached and bare clients send with 1 set of options. When the sessions differ, Behat stops at startup, so no set of options wins silently. Key order doesn't count as a difference. This suite fails:
@@ -148,7 +149,7 @@ The detached client sends what makes the site recognize the scenario's visitor:
 - The headers the steps set: the `X-Config-No-Override` header `ConfigOverrideTrait` sets, and the header the credentials step records.
 - Basic-auth credentials, from the `base_url` userinfo (`https://user:pass@staging.example.com`) or from `I am using basic authentication with the username :username and the password :password`. That step hands the credentials to the browser driver, which can't return them. So the step also records them as an `Authorization` header for the detached client. An `Authorization` header a step set takes precedence over the credentials.
 
-Headers and credentials go to the site's own host only. Cookies go to the host they were read from and its subdomains. A download link or an hreflang alternate on another domain gets a request with none of the scenario's identity. So a multi-domain site whose other domains sit behind the same basic auth returns 401 on those domains.
+Headers and credentials go to the site's own host only. Cookies go to the host they were read from and its subdomains, and a cookie with the `Secure` flag goes over HTTPS only. While an iframe of another site is selected, the browser reports the iframe's cookies, and the client leaves them out. A download link or an hreflang alternate on another domain gets a request with none of the scenario's identity. So a multi-domain site whose other domains sit behind the same basic auth returns 401 on those domains.
 
 ## What the REST session carries
 
@@ -157,6 +158,10 @@ The REST session calls an API, so it carries no browser cookies. The browser kee
 1. The headers from `the REST header :name has the value :value` and its JSON path variants, sent with REST requests only.
 2. The headers the other steps set, such as the `Authorization` header the credentials step records and the `X-Config-No-Override` header.
 3. The basic-auth credentials from the `base_url` userinfo, sent to the site's own host only. In place of these credentials, a declared `rest` session sends its own `auth_basic` option.
+
+A request follows up to 20 redirects, and 1 more fails the step. A redirect to another site, or from HTTPS to HTTP, gets no request body and only the `Accept` and `Accept-Language` headers. The site's own host, with or without `www.`, and its subdomains count as the same site.
+
+A URL can hold a saved value, as in `{{ next_url }}`. When the saved value sends the request to another site, the request carries only the `Accept`, `Accept-Language` and `Content-Type` headers. To send every header, write the host in the step: `https://api.example.com/{{ path }}`.
 
 A request carries 1 `Authorization` header. A site behind basic auth whose API also requires `Authorization: Bearer ...` gets only the bearer token, so the basic-auth layer has to let the API paths through.
 

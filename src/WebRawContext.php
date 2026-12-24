@@ -286,20 +286,36 @@ class WebRawContext extends RawMinkContext implements BackendAwareInterface, Exp
    */
   protected function httpIdentity(): HttpIdentity {
     $cookies = [];
+    $secure_cookies = [];
     $cookie_url = NULL;
 
     try {
       $cookie_url = $this->getSession()->getCurrentUrl();
 
+      $host = strtolower((string) parse_url($cookie_url, PHP_URL_HOST));
+
       foreach ($this->browserDriverFor(CookieCapabilityInterface::class)->cookieGetAll() as $cookie) {
+        $domain = strtolower(ltrim($cookie['domain'] ?? '', '.'));
+
+        // A selected iframe of another site has cookies of its own, while the
+        // current URL stays the page's.
+        if ($domain !== '' && $domain !== $host && !str_ends_with($host, '.' . $domain)) {
+          continue;
+        }
+
         $cookies[$cookie['name']] = $cookie['value'];
+        $secure_cookies = array_values(array_diff($secure_cookies, [$cookie['name']]));
+
+        if ($cookie['secure'] ?? FALSE) {
+          $secure_cookies[] = $cookie['name'];
+        }
       }
     }
     catch (DriverException) {
       // A session that has not opened a page yet holds no cookies.
     }
 
-    return new HttpIdentity($cookies, $cookie_url, $this->requestHeadersAll(), $this->basicAuthenticator?->findCredentials());
+    return new HttpIdentity($cookies, $cookie_url, $this->requestHeadersAll(), $this->basicAuthenticator?->findCredentials(), $secure_cookies);
   }
 
   /**

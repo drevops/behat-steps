@@ -117,6 +117,62 @@ class HttpClientFactoryTest extends UnitTestCase {
     yield 'a third-party host' => ['https://cdn.example.org/file', NULL, NULL, NULL];
   }
 
+  /**
+   * Tests that a Secure cookie leaves over HTTPS only.
+   *
+   * @param string $url
+   *   The URL requested.
+   * @param string $expected
+   *   The Cookie header expected.
+   */
+  #[DataProvider('dataProviderSecureCookieIsSentOverHttps')]
+  public function testSecureCookieIsSentOverHttps(string $url, string $expected): void {
+    $factory = new HttpClientFactory($this->createRecordingClient(), 'https://example.com');
+    $identity = new HttpIdentity(['theme' => 'dark', 'SSESS' => 'abc'], 'https://example.com/page', secureCookies: ['SSESS']);
+
+    $factory->createDetached($identity)->request('GET', $url);
+
+    $this->assertSame($expected, $this->readRequestHeader(0, 'Cookie'));
+  }
+
+  public static function dataProviderSecureCookieIsSentOverHttps(): \Iterator {
+    yield 'https' => ['https://example.com/file', 'theme=dark; SSESS=abc'];
+    yield 'http' => ['http://example.com/file', 'theme=dark'];
+  }
+
+  /**
+   * Tests that a browser stops following a redirect loop.
+   *
+   * @param string $browser
+   *   The browser to build: 'bare' or 'detached'.
+   */
+  #[DataProvider('dataProviderRedirectLoopStops')]
+  public function testRedirectLoopStops(string $browser): void {
+    $count = 0;
+    $transport = new MockHttpClient(static function () use (&$count): MockResponse {
+      $count++;
+
+      return new MockResponse('', ['http_code' => 302, 'response_headers' => ['Location: http://example.com/' . $count]]);
+    });
+    $factory = new HttpClientFactory($transport, 'http://example.com');
+    $client = $browser === 'bare' ? $factory->createBare() : $factory->createDetached(new HttpIdentity());
+
+    try {
+      $client->request('GET', 'http://example.com/');
+      $this->fail('The browser followed an endless redirect.');
+    }
+    catch (\LogicException $exception) {
+      $this->assertStringContainsString('redirections was reached', $exception->getMessage());
+    }
+
+    $this->assertSame(22, $count);
+  }
+
+  public static function dataProviderRedirectLoopStops(): \Iterator {
+    yield 'bare' => ['bare'];
+    yield 'detached' => ['detached'];
+  }
+
   public function testDetachedAuthorizationHeaderWinsOverCredentials(): void {
     $factory = new HttpClientFactory($this->createRecordingClient(), 'http://example.com');
     $identity = new HttpIdentity([], NULL, ['Authorization' => 'Bearer t2'], ['username' => 'bob', 'password' => 'pw']);

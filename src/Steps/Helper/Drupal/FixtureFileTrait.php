@@ -54,6 +54,23 @@ trait FixtureFileTrait {
         continue;
       }
 
+      if (is_string($value)) {
+        $this->savedValueRequireRelativePath($value, sprintf('the field "%s"', $name));
+
+        // The rewritten cell is parsed as if the step wrote it, so the saved
+        // values in it are escaped. One that itself reads as a compound cell
+        // is text.
+        if ($this->fixtureFileLooksLikeCompoundCell($value)) {
+          $written = $this->savedValueReplace($value, static fn(string $saved_value): string => addcslashes($saved_value, '"\\'));
+
+          if ($written !== NULL && !$this->fixtureFileLooksLikeCompoundCell((string) $this->savedValueReplace($value, static fn(): string => ''))) {
+            continue;
+          }
+
+          $value = $written ?? $value;
+        }
+      }
+
       // A stub not yet parsed by 'entityLifecycleParseFields()' still holds
       // the raw compound cell as written in the Behat table
       // (e.g. 'target_id:"foo.jpg", alt:"A"').

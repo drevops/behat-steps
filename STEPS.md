@@ -6427,6 +6427,9 @@ Then the page should not be served from the cache
 >  ```
 >    public function getConfigValue(string $name, string $key): mixed {
 >      $config = $this->configFactory->get($name);
+>      if (!Settings::get('config_no_override_allowed', FALSE)) {
+>        return $config->get($key);
+>      }
 >      $header = $_SERVER['HTTP_X_CONFIG_NO_OVERRIDE'] ?? getenv('HTTP_X_CONFIG_NO_OVERRIDE') ?: '';
 >      if (in_array($name, array_map('trim', explode(',', $header)), TRUE)) {
 >        return $config->getOriginal($key, FALSE);
@@ -6434,6 +6437,9 @@ Then the page should not be served from the cache
 >      return $config->get($key);
 >    }
 >  ```
+>  - Any visitor can send the header. Honor the signal only behind a setting
+>  such as `config_no_override_allowed`, and set it in `settings.php` for test
+>  environments only.
 >  <br/><br/>
 >  The signal is also written to the request-header bag, so a trait that
 >  issues its own HTTP requests - `RestTrait` - carries it too. The bag is a
@@ -8285,6 +8291,11 @@ Given the following menu links exist in the menu "Main navigation":
 >  <br/><br/>
 >  Supports automatic module management via scenario and feature tags. A
 >  scenario tag overrides a feature tag naming the same module.
+>  <br/><br/>
+>  Drupal deletes a module's configuration when it uninstalls the module. A
+>  module disabled for a scenario gets its `<module>.settings` object back. Its
+>  other configuration, its content and the modules that depend on it do not
+>  come back, so keep a module that protects the site enabled when it has any.
 >  <br/><br/>
 >  Skip processing with tag: `@behat-steps-skip:ModuleTrait`.
 >  <br/><br/>

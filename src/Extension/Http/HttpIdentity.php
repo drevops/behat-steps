@@ -27,12 +27,15 @@ final readonly class HttpIdentity {
    *   Header values keyed by name.
    * @param array{username: string, password: string}|null $credentials
    *   Basic-auth credentials for the site, or NULL when it needs none.
+   * @param array<int, string> $secureCookies
+   *   The names of the cookies sent over HTTPS only.
    */
   public function __construct(
     public array $cookies = [],
     public ?string $cookieUrl = NULL,
     public array $headers = [],
     public ?array $credentials = NULL,
+    public array $secureCookies = [],
   ) {}
 
 }

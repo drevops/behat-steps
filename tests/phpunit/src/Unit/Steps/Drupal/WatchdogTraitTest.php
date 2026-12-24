@@ -194,6 +194,30 @@ class WatchdogTraitTest extends UnitTestCase {
     $this->assertStringContainsString('Warning %name', $errors[6]);
   }
 
+  public function testErrorLeavesOutRequestDetails(): void {
+    $drupal = $this->createStub(DrupalBackendInterface::class);
+    $drupal->method('moduleIsEnabled')->willReturn(TRUE);
+    $drupal->method('logRead')->willReturn([
+      [
+        'wid' => 6,
+        'message' => 'Warning %name',
+        'hostname' => '192.0.2.7',
+        'referer' => 'http://example.com/referrer',
+        'location' => 'http://example.com/page?token=t1#part',
+        'variables' => ['%name' => 'first', 'backtrace' => ['frame'], '@backtrace_string' => '#0 login(password)'],
+      ],
+    ]);
+
+    $context = $this->createContext(['drupal' => $drupal]);
+    $context->watchdogBeforeScenario($this->createBeforeScenarioScope());
+
+    $error = $context->watchdogClearErrors()[6];
+
+    $this->assertStringContainsString("[%name] => first", $error);
+    $this->assertStringContainsString("[location] => http://example.com/page\n", $error);
+    $this->assertDoesNotMatchRegularExpression('/192\.0\.2\.7|referrer|token|backtrace|password/', $error);
+  }
+
   public function testLastStepFailsWithTheErrorsLoggedSinceTheStart(): void {
     $drupal = $this->createStub(DrupalBackendInterface::class);
     $drupal->method('moduleIsEnabled')->willReturn(TRUE);

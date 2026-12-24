@@ -196,12 +196,35 @@ trait WatchdogTrait {
     $errors = [];
 
     foreach ($backend->logRead($this->watchdogMessageTypes, $this->watchdogLastId ?? 0, LogCapabilityInterface::SEVERITY_WARNING) as $entry) {
-      $errors[(int) $entry['wid']] = print_r($entry, TRUE);
+      $errors[(int) $entry['wid']] = $this->watchdogRenderEntry($entry);
     }
 
     $backend->logDelete(array_keys($errors));
 
     return $errors;
+  }
+
+  /**
+   * Render a log entry for a failure message.
+   *
+   * The visitor's address, the referrer, the query string of the location and
+   * the backtrace are left out, because they can hold personal data or tokens.
+   *
+   * @param array<string, mixed> $entry
+   *   The entry, as the backend read it.
+   */
+  protected function watchdogRenderEntry(array $entry): string {
+    unset($entry['hostname'], $entry['referer']);
+
+    if (is_string($entry['location'] ?? NULL)) {
+      $entry['location'] = preg_replace('/[?#].*/s', '', $entry['location']);
+    }
+
+    if (is_array($entry['variables'] ?? NULL)) {
+      $entry['variables'] = array_filter($entry['variables'], static fn(int|string $name): bool => !str_contains((string) $name, 'backtrace'), ARRAY_FILTER_USE_KEY);
+    }
+
+    return print_r($entry, TRUE);
   }
 
   /**

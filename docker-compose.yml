@@ -27,7 +27,6 @@ x-environment:
   DRUPAL_VERSION: ${DRUPAL_VERSION:-11}
   BEHAT: ${BEHAT:-3}
   PHP_VERSION: ${PHP_VERSION:-8.3}
-  GITHUB_TOKEN: ${GITHUB_TOKEN:-}
   PHP_MEMORY_LIMIT: 2048M
 
 services:
@@ -45,6 +44,7 @@ services:
       - "8889"
     environment:
       <<: *default-environment
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
     volumes_from: ### Local overrides to mount host SSH keys. Automatically removed in CI.
       - container:amazeeio-ssh-agent ### Local overrides to mount host SSH keys. Automatically removed in CI.
 
@@ -72,12 +72,12 @@ services:
     environment:
       <<: *default-environment
     ports:
-      - "3306"
+      - "127.0.0.1::3306"
 
   chrome:
     image: selenium/standalone-chromium:156.0@sha256:d0e779c70b1a656007100111274aebef9e40075a24bb6c138de2025de092e1b3
     ports:
-      - "7900" # Find the noVNC URL on host with 'ahoy info'.
+      - "127.0.0.1::7900" # Find the noVNC URL on host with 'ahoy info'.
     expose:
       - "8888"
     shm_size: '1gb'

@@ -9,6 +9,7 @@ use Behat\Hook\BeforeSuite;
 use Behat\Step\Then;
 use Behat\Testwork\Hook\Scope\BeforeSuiteScope;
 use DrevOps\BehatSteps\Steps\Exception\AssertionException;
+use DrevOps\BehatSteps\Steps\Helper\Web\SavedValueTrait;
 use DrevOps\BehatSteps\Steps\Helper\Web\StringTrait;
 
 /**
@@ -32,6 +33,7 @@ use DrevOps\BehatSteps\Steps\Helper\Web\StringTrait;
  */
 trait CsvTrait {
 
+  use SavedValueTrait;
   use StringTrait;
 
   /**
@@ -515,6 +517,8 @@ trait CsvTrait {
    *   path under the captured directory.
    */
   protected function csvResolvePath(string $path): string {
+    $this->savedValueRequireRelativePath($path, 'the CSV file path');
+
     if (str_starts_with($path, '/') || str_contains($path, '://')) {
       return $path;
     }

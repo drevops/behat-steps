@@ -509,11 +509,11 @@ trait CookieTrait {
     $subject = $is_partial_name ? sprintf('A cookie with a name containing "%s"', $name) : sprintf('The cookie "%s"', $name);
 
     if ($is_partial_value && !str_contains((string) $cookie['value'], $value)) {
-      throw new ExpectationException(sprintf('%s was set with the value "%s", but it should contain "%s".', $subject, $cookie['value'], $value), $this->getSession()->getDriver());
+      throw new ExpectationException(sprintf('%s was set with the value "%s", but it should contain "%s".', $subject, $this->cookieFormatValue((string) $cookie['value']), $value), $this->getSession()->getDriver());
     }
 
     if (!$is_partial_value && $cookie['value'] !== $value) {
-      throw new ExpectationException(sprintf('%s was set with the value "%s", but it should be "%s".', $subject, $cookie['value'], $value), $this->getSession()->getDriver());
+      throw new ExpectationException(sprintf('%s was set with the value "%s", but it should be "%s".', $subject, $this->cookieFormatValue((string) $cookie['value']), $value), $this->getSession()->getDriver());
     }
   }
 
@@ -534,11 +534,11 @@ trait CookieTrait {
     }
 
     if ($is_partial_value && str_contains((string) $cookie['value'], $value)) {
-      throw new ExpectationException(sprintf('%s was set with the value "%s", but it should not contain "%s".', $subject, $cookie['value'], $value), $this->getSession()->getDriver());
+      throw new ExpectationException(sprintf('%s was set with the value "%s", but it should not contain "%s".', $subject, $this->cookieFormatValue((string) $cookie['value']), $value), $this->getSession()->getDriver());
     }
 
     if (!$is_partial_value && $cookie['value'] === $value) {
-      throw new ExpectationException(sprintf('%s was set with the value "%s", but it should not be "%s".', $subject, $cookie['value'], $value), $this->getSession()->getDriver());
+      throw new ExpectationException(sprintf('%s was set with the value "%s", but it should not be "%s".', $subject, $this->cookieFormatValue((string) $cookie['value']), $value), $this->getSession()->getDriver());
     }
   }
 
@@ -568,6 +568,18 @@ trait CookieTrait {
     }
 
     return NULL;
+  }
+
+  /**
+   * Format a cookie value for a failure message.
+   *
+   * A value longer than 16 characters can be a session id, so only its start
+   * and its length are shown.
+   */
+  protected function cookieFormatValue(string $value): string {
+    $length = mb_strlen($value, 'UTF-8');
+
+    return $length > 16 ? sprintf('%s... (%d characters)', mb_substr($value, 0, 4, 'UTF-8'), $length) : $value;
   }
 
   /**

@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace DrevOps\BehatSteps\Steps\Helper\Web;
 
 use Behat\Mink\Exception\DriverException;
+use Behat\Mink\Exception\UnsupportedDriverActionException;
 use DrevOps\BehatSteps\Extension\Browser\Capability\JavascriptCapabilityInterface;
+use DrevOps\BehatSteps\Extension\Browser\Capability\RequestHeaderCapabilityInterface;
 
 /**
  * Reads the origin of the open page and returns to an origin at teardown.
@@ -77,12 +79,39 @@ trait OriginTrait {
       return;
     }
 
+    if (strcasecmp((string) parse_url($origin, PHP_URL_HOST), (string) parse_url((string) $this->getMinkParameter('base_url'), PHP_URL_HOST)) !== 0) {
+      $this->originDropIdentity();
+    }
+
     // Any response of the origin gives access to its state, a 404 included,
     // and this path runs no page logic.
     $session->visit($origin . '/robots.txt');
 
     if ($this->originFind() !== $origin) {
       throw new \RuntimeException(sprintf('The browser could not return to "%s" to remove what the scenario set there.', $origin));
+    }
+  }
+
+  /**
+   * Remove the credentials and the step headers from the browser session.
+   *
+   * The session sends them to every host, and the scenario has ended, so no
+   * later step needs them.
+   */
+  protected function originDropIdentity(): void {
+    try {
+      $this->getSession()->setBasicAuth(FALSE);
+    }
+    catch (UnsupportedDriverActionException) {
+      // Such a browser takes credentials from the URL, and an origin has none.
+    }
+
+    if (!$this->browserDriverHas(RequestHeaderCapabilityInterface::class)) {
+      return;
+    }
+
+    foreach (array_keys($this->requestHeadersAll()) as $name) {
+      $this->browserDriverFor(RequestHeaderCapabilityInterface::class)->requestHeaderSet($name, '');
     }
   }
 

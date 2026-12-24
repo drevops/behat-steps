@@ -190,7 +190,7 @@ Behat's attribute inheritance works in opposite directions for a trait that's co
 | --- | --- |
 | Registers 2 contexts composing the same trait | Fatal, `RedundantStepException` |
 | A subclass re-composes a trait its parent already has | Fatal, every step in it registers twice |
-| A subclass overrides an inherited step, no attribute | Works, the subclass body runs, the step text is inherited |
+| A subclass overrides an inherited step, no attribute | Works, the subclass body runs, the step text and `#[KeepSavedValueTokens]` are inherited |
 | A subclass overrides an inherited step and repeats the attribute | Fatal, the pattern registers twice |
 | A subclass overrides an inherited step with a different pattern | Both patterns register, both run the subclass body |
 | A composed trait's method is redeclared without the attribute | The step is silently removed |

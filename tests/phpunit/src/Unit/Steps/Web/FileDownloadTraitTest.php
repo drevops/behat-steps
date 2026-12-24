@@ -112,6 +112,11 @@ class FileDownloadTraitTest extends UnitTestCase {
     return [
       'a file name and a content type' => [['content-disposition' => ['attachment; filename="report.csv"'], 'content-type' => ['text/csv']], ['file_name' => 'report.csv', 'content_type' => 'text/csv']],
       'header names in another letter case' => [['Content-Type' => 'application/pdf'], ['content_type' => 'application/pdf']],
+      'a file name with parent directories' => [['content-disposition' => ['attachment; filename="../../etc/evil.php"']], ['file_name' => 'evil.php']],
+      'a file name with an absolute path' => [['content-disposition' => ['attachment; filename="/etc/evil.php"']], ['file_name' => 'evil.php']],
+      'a file name with backslashes' => [['content-disposition' => ['attachment; filename="..\\..\\evil.php"']], ['file_name' => 'evil.php']],
+      'a parent directory as the file name' => [['content-disposition' => ['attachment; filename=".."']], []],
+      'a file name with a NUL byte' => [['content-disposition' => ["attachment; filename=\"a\0b\""]], []],
       'an inline disposition' => [['content-disposition' => ['inline']], []],
       'no headers' => [[], []],
     ];
@@ -182,6 +187,46 @@ class FileDownloadTraitTest extends UnitTestCase {
       'on both' => [['download'], ['download'], TRUE],
       'skipped on the feature' => [['download'], ['behat-steps-skip:FileDownloadTrait'], FALSE],
     ];
+  }
+
+  public function testDirectoryIsOpenToItsOwnerOnly(): void {
+    $directory = static::$tmp . '/parent/scenario';
+    $context = new FileDownloadTraitTestImplementation(['file_download' => ['temp_dir' => $directory]]);
+
+    $context->fileDownloadBeforeScenario($this->createBeforeScenarioScope(['download']));
+
+    $this->assertSame(0700, fileperms($directory) & 0777);
+  }
+
+  public function testExistingDirectoryIsReplaced(): void {
+    $this->writeFixture('scenario/planted.php', 'planted');
+    $context = new FileDownloadTraitTestImplementation(['file_download' => ['temp_dir' => static::$tmp . '/scenario']]);
+
+    $context->fileDownloadBeforeScenario($this->createBeforeScenarioScope(['download']));
+
+    $this->assertDirectoryExists(static::$tmp . '/scenario');
+    $this->assertFileDoesNotExist(static::$tmp . '/scenario/planted.php');
+  }
+
+  public function testLinkInPlaceOfTheDirectoryIsReplaced(): void {
+    $directory = static::$tmp . '/scenario';
+    symlink(static::$tmp . '/missing', $directory);
+    $context = new FileDownloadTraitTestImplementation(['file_download' => ['temp_dir' => $directory]]);
+
+    $context->fileDownloadBeforeScenario($this->createBeforeScenarioScope(['download']));
+
+    $this->assertFalse(is_link($directory));
+    $this->assertDirectoryExists($directory);
+  }
+
+  public function testDirectoryCreatedInTheMeantimeIsRejected(): void {
+    mkdir(static::$tmp . '/scenario');
+    $context = new FileDownloadTraitTestImplementation(['file_download' => ['temp_dir' => static::$tmp . '/scenario']]);
+
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage(sprintf('The download directory "%s" already exists or cannot be created.', static::$tmp . '/scenario'));
+
+    $context->fileDownloadPrepareTempDir();
   }
 
   #[DataProvider('dataProviderFindLine')]
@@ -284,6 +329,7 @@ class FileDownloadTraitTestImplementation extends WebRawContext {
   use FileDownloadTrait {
     fileDownloadIsRegex as public;
     fileDownloadParseHeaders as public;
+    fileDownloadPrepareTempDir as public;
   }
 
   /**

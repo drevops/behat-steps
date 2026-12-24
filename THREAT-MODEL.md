@@ -43,6 +43,8 @@ GitHub Actions tests every pull request and publishes the documentation site. Pa
 - invariants:
   - I1 Validating a response against a DTD resolves no external entity: the entity loader returns NULL and `LIBXML_NONET` is set. Enforced: `src/Steps/Web/XmlTrait.php` `xmlAssertResponseMatchesDtd`.
   - I2 Every value from a page or from the accessibility baseline file is escaped before it enters the HTML or JUnit accessibility report. Enforced: `src/Steps/Web/AccessibilityTrait.php` `accessibilityRenderIssueList`, `accessibilityRenderJunit`, `accessibilityRenderAggregate`.
+  - I18 A failure message raised through this package, and the text a print step or the diagnostics write, holds no control character except a line feed and a tab, and no line that a CI runner reads as a command. A failure message also holds no credentials of a URL and no hash of a one-time login link. Enforced: `src/Extension/Output/OutputSanitizer.php`, `src/Extension/Call/FailureMessageFilter.php`.
+  - I19 A JSON schema names another document only where P3 writes the reference. An XSD or RelaxNG schema that holds a saved value loads no other document. Enforced: `src/Steps/Web/JsonTrait.php` `jsonRequireWrittenReferences`, `src/Steps/Web/XmlTrait.php` `xmlValidateSchema`.
   - I11 Reading a sitemap loads no network resource and substitutes no entity: `LIBXML_NONET` is set and `LIBXML_NOENT` isn't. Enforced: `src/Steps/Helper/Web/SitemapTrait.php` `sitemapParse`.
 - sinks: `DOMDocument::loadXML()`, `DOMDocument::loadHTML()`, report files
 
@@ -52,6 +54,9 @@ GitHub Actions tests every pull request and publishes the documentation site. Pa
 - input: fixture paths, and the headers and body of a download
 - invariants:
   - I3 A fixture path resolves only to a file inside the directory the Mink `files_path` parameter names. Enforced: `src/Steps/Helper/Web/FixtureDirectoryTrait.php` `fixtureDirectoryFindFile`.
+  - I20 The name of a downloaded file holds no directory, and the download directory is created for each scenario, open to its owner only. Enforced: `src/Steps/Web/FileDownloadTrait.php` `fileDownloadParseHeaders`, `fileDownloadPrepareTempDir`.
+  - I21 A saved value in a file path, a CSV file path, a file URI or a file field adds no URL scheme, absolute path or `..` segment, and fills no file input. Enforced: `src/Steps/Helper/Web/SavedValueTrait.php` `savedValueRequireRelativePath`, `savedValueRequireTextInput`.
+  - I22 A multipart field sends a file only when P3 writes the `@`. Enforced: `src/Steps/Web/RestTrait.php` `restCreatePartValue`.
   - I4 A ZIP assertion reads the entry names of a downloaded archive and extracts nothing. Enforced: `src/Steps/Web/FileDownloadTrait.php` `fileDownloadZipHasEntry`.
 - sinks: `file_put_contents()`, recursive removal of the `file_download.temp_dir` directory, a multipart REST request that sends a fixture file (`restSendMultipartFields` in `src/Steps/Web/RestTrait.php`), a browser upload that sends a fixture file (`mediaLibraryUploadFile` in `src/Steps/Drupal/MediaLibraryTrait.php`)
 
@@ -62,9 +67,11 @@ GitHub Actions tests every pull request and publishes the documentation site. Pa
 - invariants:
   - I5 A Drush command runs from an argument list without a shell, so an argument can't add a command. Enforced: `src/Backend/Drupal/DrushBackend.php` `runProcess`.
   - I6 The variables of a log entry are unserialized with `allowed_classes` set to `FALSE`. Enforced: `src/Backend/Drupal/Core/Core.php`, the `unserialize()` call.
-  - I12 A saved value reaches the shell only through an environment variable, as 1 word that isn't an option. A token after a command substitution, shell arithmetic, a here-document or a `$'` quote, or inside `${ }`, fails the step. Enforced: `src/Steps/Web/CommandTrait.php` `commandBindSavedValues`.
+  - I12 A saved value reaches the shell only through an environment variable, as 1 word that isn't an option. A token after a command substitution, shell arithmetic, a here-document or a `$'` quote, in a numeric comparison of `[[ ]]`, in an array subscript, in `let`, in an integer variable, as a variable name for `unset`, `test -v` or `printf -v`, or inside `${ }`, fails the step. Enforced: `src/Steps/Web/CommandTrait.php` `commandBindSavedValues`, and `src/Extension/Call/SavedValueFilter.php` `keepsTokens` for a step that a context overrides.
   - I13 A saved value can't add a word or an option to a Drush command. Enforced: `src/Steps/Drupal/DrushTrait.php` `drushQuoteSavedValues`.
   - I16 A cache tag, which can hold a saved value, can't add an option to `drush cache:tags`. Enforced: `src/Backend/Drupal/Drush/Commands.php` `cacheInvalidateTags`.
+  - I23 A saved value in a field cell adds no value, column or reference syntax. Enforced: `src/Steps/Helper/Drupal/EntityLifecycleTrait.php` `entityLifecycleParseFields`.
+  - I24 A Drush user command selects the account by its ID when the stub holds one, and rejects a name with a comma otherwise. Enforced: `src/Backend/Drupal/Drush/Commands.php` `buildUserLookup`.
   - I14 A saved value isn't scanned again for `{{ name }}` tokens. Enforced: `src/Extension/Registry/SavedValueRegistry.php` `split`.
   - I15 Saved values are cleared before each scenario. Enforced: `src/Extension/Listener/BackendListener.php` `prepareScenarioBackends`.
 - sinks:
@@ -78,7 +85,8 @@ GitHub Actions tests every pull request and publishes the documentation site. Pa
 - input: redirects and links the site returns, and a saved value used as the URL of `I send a REST :method request to :url` or `I visit :path`
 - invariants:
   - I7 When the base URL names a host, a detached client sends the scenario's headers and credentials to that host only. Enforced: `src/Extension/Http/HttpClientFactory.php` `createDetached`.
-  - I8 A detached client holds the session's cookies for the host they were read from. It holds none when that host is unknown. Enforced: `src/Extension/Http/HttpClientFactory.php` `cookieJar`.
+  - I8 A detached client holds the session's cookies for the host they were read from. It holds none when that host is unknown, leaves out the cookies of a selected iframe of another host and sends a `Secure` cookie over HTTPS only. Enforced: `src/Extension/Http/HttpClientFactory.php` `cookieJar`, `src/WebRawContext.php` `httpIdentity`.
+  - I25 A redirect of a REST request to another site, or from HTTPS to HTTP, carries no body and only the headers that negotiate content. A request that a saved value takes to another site carries only those and `Content-Type`. Enforced: `src/Steps/Web/RestTrait.php` `restFollowRedirects`, `restHasSavedSite`.
 - sinks: outgoing HTTP requests
 
 ### S5 CI and release
@@ -88,6 +96,7 @@ GitHub Actions tests every pull request and publishes the documentation site. Pa
 - invariants:
   - I9 Every workflow sets `permissions: {}` at the top, and each job lists the permissions it needs. Enforced: `.github/workflows/test.yml` `permissions`.
   - I10 No workflow runs on `pull_request_target`, so a pull request from a fork gets no repository secret. Enforced: `.github/workflows/test.yml` `on`.
+  - I26 Composer plugins run without the package token, and the Ahoy binary is checked against a pinned checksum. Enforced: `.github/workflows/test.yml` `lint`, `test`.
 - sinks: repository secrets, the Netlify and GitHub Pages deployments, the draft release
 
 ### S6 Test servers of the suite
@@ -95,7 +104,7 @@ GitHub Actions tests every pull request and publishes the documentation site. Pa
 - reached by: other containers on the networks of the `cli` container
 - input: HTTP requests to the static file server on port 8888 and the mock API server on port 8889, neither of which authenticates a client
 - invariants:
-  - I12 Docker Compose lists both ports under `expose` only, so neither is published on the host. Enforced: `docker-compose.yml` `cli`.
+  - I12 Docker Compose lists both ports under `expose` only, so neither is published on the host. Every published port binds to `127.0.0.1`. Enforced: `docker-compose.yml` `cli`.
 - sinks: the recorded requests and queued responses of the running scenario, and the fixture files
 
 ### S7 Browser state

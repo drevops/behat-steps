@@ -12,10 +12,13 @@ use Behat\Gherkin\Node\StepNode;
 use Behat\Gherkin\Node\TableNode;
 use Behat\Testwork\Call\Call;
 use Behat\Testwork\Environment\Environment;
+use DrevOps\BehatSteps\Extension\Call\Attribute\KeepSavedValueTokens;
 use DrevOps\BehatSteps\Extension\Call\SavedValueFilter;
 use DrevOps\BehatSteps\Extension\Registry\SavedValueRegistry;
 use DrevOps\BehatSteps\Steps\Web\CommandTrait;
 use DrevOps\BehatSteps\Tests\UnitTestCase;
+use DrevOps\BehatSteps\WebContext;
+use DrevOps\BehatSteps\WebRawContext;
 use PHPUnit\Framework\Attributes\CoversClass;
 
 /**
@@ -82,6 +85,30 @@ class SavedValueFilterTest extends UnitTestCase {
     $this->assertSame($call->getEnvironment(), $filtered->getEnvironment());
   }
 
+  public function testWrittenArgumentIsNotTakenForSavedValueOfAnEarlierStep(): void {
+    $registry = new SavedValueRegistry();
+    $registry->set('order_id', '42');
+    $filter = new SavedValueFilter($registry);
+
+    $filter->filterCall($this->createCall(['/orders/{{ order_id }}']));
+    $this->assertNotNull($registry->getPieces('/orders/42'));
+
+    $filter->filterCall($this->createCall(['/orders/42']));
+    $this->assertNull($registry->getPieces('/orders/42'));
+    $this->assertSame('42', $registry->substitute('{{ order_id }}'));
+  }
+
+  public function testWrittenArgumentSharesTheRecordOfAnEqualSavedValueInTheSameStep(): void {
+    $registry = new SavedValueRegistry();
+    $registry->set('order_id', '42');
+
+    $filtered = (new SavedValueFilter($registry))->filterCall($this->createCall(['{{ order_id }}', '42']));
+
+    $this->assertInstanceOf(DefinitionCall::class, $filtered);
+    $this->assertSame(['42', '42'], $filtered->getArguments());
+    $this->assertNotNull($registry->getPieces('42'));
+  }
+
   public function testCallWithoutTokensIsReturnedAsIs(): void {
     $call = $this->createCall(['/orders/{{ other }}', new TableNode([['id']]), new PyStringNode(['text'], 7)]);
 
@@ -92,6 +119,16 @@ class SavedValueFilterTest extends UnitTestCase {
     $call = $this->createCall(['echo {{ order_id }}'], new \ReflectionMethod(CommandTrait::class, 'commandRun'));
 
     $this->assertSame($call, $this->filter->filterCall($call));
+  }
+
+  public function testOverrideOfMarkedStepReceivesItsTokensAsWritten(): void {
+    $this->assertSame([], (new \ReflectionMethod(OverridingCommandContext::class, 'commandRun'))->getAttributes(KeepSavedValueTokens::class));
+
+    foreach ([OverridingCommandContext::class, OverridingTraitCommandContext::class] as $class) {
+      $call = $this->createCall(['echo {{ order_id }}'], new \ReflectionMethod($class, 'commandRun'));
+
+      $this->assertSame($call, $this->filter->filterCall($call));
+    }
   }
 
   /**
@@ -109,6 +146,36 @@ class SavedValueFilterTest extends UnitTestCase {
     $feature = new FeatureNode('Feature', NULL, [], NULL, [], 'Feature', 'en', NULL, 1);
 
     return new DefinitionCall($this->createStub(Environment::class), $feature, $step, $definition, $arguments);
+  }
+
+}
+
+/**
+ * Context overriding a marked step of its parent class.
+ */
+class OverridingCommandContext extends WebContext {
+
+  /**
+   * {@inheritdoc}
+   */
+  public function commandRun(string $command): void {
+    parent::commandRun('time ' . $command);
+  }
+
+}
+
+/**
+ * Context overriding a marked step of a trait it composes.
+ */
+class OverridingTraitCommandContext extends WebRawContext {
+
+  use CommandTrait;
+
+  /**
+   * {@inheritdoc}
+   */
+  public function commandRun(string $command): void {
+    $this->commandExecute('time ' . $command);
   }
 
 }

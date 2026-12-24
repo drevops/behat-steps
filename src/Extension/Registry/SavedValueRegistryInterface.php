@@ -51,6 +51,26 @@ interface SavedValueRegistryInterface {
   public function substitute(string $text): string;
 
   /**
+   * Returns the pieces a substituted string was built from.
+   *
+   * @param string $text
+   *   The string as substitute() returned it.
+   *
+   * @return array<int, array{text: string, value: string|null}>|null
+   *   The pieces split() returned for the string before its tokens were
+   *   replaced, or NULL when no saved value is part of the string.
+   */
+  public function getPieces(string $text): ?array;
+
+  /**
+   * Drops the record of every substitution and keeps the saved values.
+   *
+   * The record is keyed by the resulting string, so it must not outlive the
+   * step whose arguments it describes.
+   */
+  public function clearSubstitutions(): void;
+
+  /**
    * Splits a string at its tokens.
    *
    * @param string $text
@@ -63,7 +83,7 @@ interface SavedValueRegistryInterface {
   public function split(string $text): array;
 
   /**
-   * Drops every saved value and every reserved name.
+   * Drops every saved value, reserved name and record of a substitution.
    */
   public function clear(): void;
 

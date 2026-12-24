@@ -2590,7 +2590,7 @@ function tag_registry(): array {
     ],
     'module' => [
       'form' => 'parametrized',
-      'description' => "Installs the named module for the scenario, or uninstalls it when the name starts with `!`, as in `@module:!redirect`, and restores the module's original state afterwards. Uninstalling deletes the module's data, which the restore doesn't bring back. A module the codebase doesn't hold fails the scenario.",
+      'description' => "Installs the named module for the scenario, or uninstalls it when the name starts with `!`, as in `@module:!redirect`, and restores the module's original state afterwards. Uninstalling deletes the module's data, and the restore brings back only its `<module>.settings` configuration. A module the codebase doesn't hold fails the scenario.",
     ],
     'breakpoint' => [
       'form' => 'parametrized',
