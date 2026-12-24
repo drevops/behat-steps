@@ -1321,7 +1321,14 @@ trait JsonTrait {
         $references[] = $value;
       }
 
-      $is_value_map = in_array($name, ['properties', 'patternProperties', 'definitions', '$defs', 'dependencies', 'dependentSchemas'], TRUE);
+      $is_value_map = in_array($name, [
+        'properties',
+        'patternProperties',
+        'definitions',
+        '$defs',
+        'dependencies',
+        'dependentSchemas',
+      ], TRUE);
       $references = [...$references, ...$this->jsonCollectReferences($value, $is_value_map)];
     }
 
