@@ -805,8 +805,8 @@ trait JsonTrait {
    * Get the scalar value a JSONPath expression matches.
    *
    * An integer outside PHP's integer range is returned as a string, so it keeps
-   * every digit. It is returned as a rounded float when the expression filters
-   * on such an integer.
+   * every digit. When the expression has a filter and a different number in the
+   * response rounds to the same float, that float is returned.
    *
    * @param string $path
    *   The JSONPath expression.
@@ -824,12 +824,35 @@ trait JsonTrait {
       return $value;
     }
 
-    $data = json_decode($this->jsonGetContent(), TRUE, flags: JSON_BIGINT_AS_STRING);
-    $matches = is_array($data) ? $this->jsonPathQuery($data, $path) : [];
-    $digits = $matches[0] ?? NULL;
+    $content = $this->jsonGetContent();
+    $exact = (array) json_decode($content, TRUE, flags: JSON_BIGINT_AS_STRING);
 
-    // A filter compares these strings as text, so it can match another item.
-    return count($matches) === 1 && is_string($digits) && (float) $digits === $value ? $digits : $value;
+    // A '?' inside a quoted member name does not start a filter.
+    if (!str_contains((string) preg_replace('/\'(?:\\\\.|[^\'\\\\])*\'|"(?:\\\\.|[^"\\\\])*"/', '', $path), '?')) {
+      $digits = $this->jsonPathQuery($exact, $path)[0] ?? NULL;
+
+      return is_string($digits) ? $digits : $value;
+    }
+
+    // A filter compares the digits as text, so it can match another item. Take
+    // the digits only when every number equal to the value has the same ones.
+    $rounded_leaves = new \RecursiveIteratorIterator(new \RecursiveArrayIterator((array) json_decode($content, TRUE)));
+    $exact_leaves = iterator_to_array(new \RecursiveIteratorIterator(new \RecursiveArrayIterator($exact)), FALSE);
+    $digits = NULL;
+
+    foreach (iterator_to_array($rounded_leaves, FALSE) as $index => $leaf) {
+      if ($leaf !== $value) {
+        continue;
+      }
+
+      $digits ??= $exact_leaves[$index];
+
+      if ($exact_leaves[$index] !== $digits) {
+        return $value;
+      }
+    }
+
+    return is_string($digits) ? $digits : $value;
   }
 
   /**

@@ -162,16 +162,31 @@ class DrushTraitTest extends UnitTestCase {
     yield 'as the command' => ['{{ value }}'];
   }
 
-  public function testSavedValueCannotNameAnOption(): void {
+  /**
+   * Tests that a saved value can't name an option or a part of its name.
+   *
+   * @param string $command
+   *   The command, with a token naming the value.
+   * @param string $value
+   *   The saved value.
+   */
+  #[DataProvider('dataProviderSavedValueCannotNameAnOption')]
+  public function testSavedValueCannotNameAnOption(string $command, string $value): void {
     $drush = $this->createMock(DrushBackendInterface::class);
     $drush->expects($this->never())->method('drushResult');
     $context = $this->createContextWithBackend($drush);
-    $context->savedValueSet('value', 'include=/evil');
+    $context->savedValueSet('value', $value);
 
     $this->expectException(\RuntimeException::class);
-    $this->expectExceptionMessage('Drush would read the saved value "include=/evil" as an option');
+    $this->expectExceptionMessage(sprintf('Drush would read the saved value "%s" as an option', $value));
 
-    $context->drushRun('user:info --{{ value }}');
+    $context->drushRun($command);
+  }
+
+  public static function dataProviderSavedValueCannotNameAnOption(): \Iterator {
+    yield 'whole name' => ['user:info --{{ value }}', 'include=/evil'];
+    yield 'rest of a name' => ['user:info --incl{{ value }}', 'ude=/evil'];
+    yield 'short option in a cluster' => ['user:info -v{{ value }}', 'y'];
   }
 
   public function testSavedValueRejectsTheBackslashBeforeIt(): void {

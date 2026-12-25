@@ -310,9 +310,10 @@ trait DrushTrait {
       [$word, $quote] = $this->savedValueParseWord($pending, $word, $quote, FALSE);
       $pending = '';
 
-      $is_dashes = trim($word ?? '', '-') === '';
+      // The value can start an option or continue its name up to the '='.
+      $is_option = ($word ?? '') === '' ? str_starts_with($value, '-') : preg_match('/^-[^=]*\z/', $word) === 1;
 
-      if ($value !== '' && $is_dashes && str_starts_with($word . $value, '-')) {
+      if ($value !== '' && $is_option) {
         throw new \RuntimeException(sprintf('Drush would read the saved value "%s" as an option, because the value or the text right before it starts with "-".', $value));
       }
 

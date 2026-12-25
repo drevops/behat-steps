@@ -126,6 +126,8 @@ class SavedValueTraitTest extends UnitTestCase {
     yield 'literal backslash in double quotes' => ['echo "\\-', TRUE, '\\-', '"'];
     yield 'escaped dollar sign in double quotes' => ['echo "\\$', TRUE, '$', '"'];
     yield 'literal backslash in double quotes without a shell' => ['echo "\\$', FALSE, '\\$', '"'];
+    yield 'quote after a process ID' => ["echo \$\$'a", TRUE, '$$a', "'"];
+    yield 'quote after an escaped dollar sign' => ["echo \\\$'a", TRUE, '$a', "'"];
     yield 'shell operator' => ['a;', TRUE, NULL, NULL];
     yield 'operator without a shell' => ['a;', FALSE, 'a;', NULL];
     yield 'shell comment' => ['a # "b', TRUE, NULL, '#'];
@@ -155,6 +157,7 @@ class SavedValueTraitTest extends UnitTestCase {
     yield 'trailing backslash' => ['echo \\', 'A backslash comes right before a "{{ name }}" token'];
     yield 'trailing backslash in double quotes' => ['echo "\\', 'A backslash comes right before a "{{ name }}" token'];
     yield 'dollar quote split by an escaped line break' => ["echo $\\\n'a'", 'A "$\'" quote comes before a "{{ name }}" token'];
+    yield 'dollar double quote' => ['echo $"a"', 'A "$"" quote comes before a "{{ name }}" token'];
     yield 'dollar quote' => ["echo \$'a'", 'A "$\'" quote comes before a "{{ name }}" token'];
   }
 
@@ -174,7 +177,9 @@ class SavedValueTraitTestImplementation {
    *   The open word and the open quote.
    */
   public function callParseWord(string $text, bool $is_shell): array {
-    return $this->savedValueParseWord($text, NULL, NULL, $is_shell);
+    [$word, $quote] = $this->savedValueParseWord($text, NULL, NULL, $is_shell);
+
+    return [$word, $quote];
   }
 
   /**
