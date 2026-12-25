@@ -453,7 +453,7 @@ trait CommandTrait {
     $start = $this->commandGetStartPattern();
 
     $patterns = [
-      '/\[\[.*\s-(?:eq|ne|lt|le|gt|ge|v)\s/s',
+      '/\[\[.*\s\-(?:eq|ne|lt|le|gt|ge|v)\s/s',
       '/\b(?:declare|typeset|local)\s(?:[^;|&\n]*\s)?-\w*i/',
       '/' . $start . 'let\s/',
       '/' . $start . '\w+\[(?!\d+\])[^\]]*\]\+?=/',
