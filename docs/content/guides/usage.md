@@ -33,7 +33,7 @@ Each configurable trait declares its own options, grouped under the trait's name
 ]));
 ```
 
-The `message` group is 1 you'll almost always set. Its steps, such as `I should see the success message :message`, need the CSS selector your site prints that message in, and its `selectors` option has no default:
+Almost every project sets the `message` group. Its steps, such as `I should see the success message :message`, need the CSS selector your site prints that message in, and its `selectors` option has no default:
 
 ```php
 'steps' => [

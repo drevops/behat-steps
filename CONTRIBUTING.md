@@ -261,9 +261,9 @@ A type goes in the sub-namespace of its role or concern, never at the root of `s
 
 - **The contracts the context initializer injects through sit with the initializer.** `BackendAwareInterface`, `ParametersAwareInterface`, `SavedValueAwareInterface` and `UserAwareInterface` are all in `Extension\Context` beside `Initializer\BackendAwareInitializer`, which checks for them. `BackendAwareInterface` extends `ParametersAwareInterface`. The classes implementing them are the 3 contexts at the package root.
 - **A trait sits with the concern it serves, not with the contract its methods fill.** `ParametersTrait` reads the extension's configuration, so it's in `Extension\Config`. The authenticator composes it from there as a context does. That placement keeps every container service clear of `Extension\Context`. `MinkAwareTrait` gives a container service the Mink session a context has, so it's in `Extension\Browser`.
-- **`Tag` is the 1 type at the root.** The step traits, the contexts and the listeners all read tags through it, so no sub-namespace owns it.
+- **`Tag` is the only type at the root.** The step traits, the contexts and the listeners all read tags through it, so no sub-namespace owns it.
 
-`ClassNamingTest` fails any other type directly under `src/Extension`. Adding 1 there means adding it to `ROOT_TYPES`, with the reason no sub-namespace owns it. The package root holds the 3 contexts and nothing else, and `ClassNamingTest` holds that too.
+`ClassNamingTest` fails any other type directly under `src/Extension`. Adding a type there means adding it to `ROOT_TYPES`, with the reason no sub-namespace owns it. The package root holds the 3 contexts and nothing else, and `ClassNamingTest` holds that too.
 
 ### A capability wrapper is not a class
 

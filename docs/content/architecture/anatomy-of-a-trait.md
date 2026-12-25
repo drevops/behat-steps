@@ -243,7 +243,7 @@ trait ConsentBannerTrait {
       new Option('enabled', default: TRUE, description: 'Run the hooks that accept the banner after every step.'),
       new Option('selector', default: '.consent-banner', description: 'CSS selector of the consent banner.'),
       new Option('accept_text', default: 'Accept', description: 'Text of the button or link that accepts the banner.'),
-      // 🏷️ A scenario tagged @consent-accepted sets this 1 to TRUE.
+      // 🏷️ A scenario tagged @consent-accepted sets this option to TRUE.
       new Option('auto_accept', default: FALSE, description: 'Accept the banner after every step of the scenario.', tags: ['consent-accepted' => TRUE]),
     ];
   }

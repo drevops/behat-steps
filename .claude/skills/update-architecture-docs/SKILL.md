@@ -72,7 +72,7 @@ A change is structural when it moves, adds, or removes a component or alters a f
 
 - `README.md` is the index. Open it with what each page covers, each linked, the maintenance note naming this skill and the drawio-skill, and pointers to the step, helper and configuration references. End it with the table of diagram sources, their pages and both renders, and how to edit a source by hand.
 - Name each page as the table above does, and give it front matter holding a `title`, its `sidebar_position` from that table and a `description`. Other pages link them by those names, so keep them.
-- A page with a diagram embeds both of its SVGs, each wrapped in a link to itself, because the page draws a wide diagram at the width of its column. On the site, selecting the diagram opens it in the lightbox, which zooms it to its natural size, and on GitHub the link opens the SVG. The sentence before the diagram ends with "Select the diagram to zoom in." The light 1 carries `#gh-light-mode-only` and the dark 1 `#gh-dark-mode-only`, and they sit on consecutive lines of 1 paragraph:
+- A page with a diagram embeds both of its SVGs, each wrapped in a link to itself, because the page draws a wide diagram at the width of its column. On the site, selecting the diagram opens it in the lightbox, which zooms it to its natural size, and on GitHub the link opens the SVG. The sentence before the diagram ends with "Select the diagram to zoom in." The light SVG carries `#gh-light-mode-only` and the dark SVG `#gh-dark-mode-only`, and they sit on consecutive lines of 1 paragraph:
 
   ```markdown
   [![Alt text](diagram.svg#gh-light-mode-only)](diagram.svg)
@@ -80,7 +80,7 @@ A change is structural when it moves, adds, or removes a component or alters a f
   ```
 
   The site and GitHub both read the fragments and show the image matching the color mode, and `docs/tests/unit/content/diagrams.test.js` fails a diagram embedded without its pair. A few short paragraphs or a list then walk through the diagram, naming what it shows without restating every label.
-- Put 1-to-1 relationships in Markdown tables on the page of their view rather than in a diagram: an interface and the 1 service implementing it, or a class and the Behat, Mink or Symfony type it extends.
+- Put 1-to-1 relationships in Markdown tables on the page of their view rather than in a diagram: an interface and the only service implementing it, or a class and the Behat, Mink or Symfony type it extends.
 - Keep a table's cells to names, counts and short phrases, so the table fits a phone screen. An entry that needs a sentence goes in a list instead, because a narrow column wraps a sentence a word or 2 per line.
 - Every diagram is a draw.io source with its 2 SVGs. Never add a diagram in any other format, ASCII art included.
 
@@ -90,7 +90,7 @@ The project is 3 layers, and the boundary between them is the architecture. Read
 
 - `src/Backend/` - the backend layer. `BackendInterface`, `BlackboxBackend`, the capability interfaces any backend may provide in `Backend/Capability/` and the random generator in `Backend/Random/` at its root; under `Backend/Drupal/` the Drupal and Drush backends, the capabilities only a Drupal backend provides, and the `Core/` field-handling bridge. It references nothing from Behat or Mink, and its root references nothing from Drupal.
 - `src/Extension/` - the extension layer. `ServiceContainer/BehatStepsExtension.php` and the service definitions under `ServiceContainer/config/` and `Drupal/ServiceContainer/config/` for the wiring, `Context/` for the contracts the initializer injects through, `Listener/` for what runs as a scenario starts, `Registry/` for the backend, user and scenario tag registries, `Config/` and `Prerequisite/` for trait options and requirements, `Auth/` for the authenticators, `Browser/` for the browser capabilities and adapters, `Http/` for the HTTP clients, `Hook/` for the entity and user creation hooks; under `Extension/Drupal/` the Drupal backend provider and the node, term and language creation hooks.
-- `src/WebRawContext.php`, `src/WebContext.php` and `src/DrupalContext.php` - the 3 contexts at the package root, the 1 place that reaches every layer.
+- `src/WebRawContext.php`, `src/WebContext.php` and `src/DrupalContext.php` - the 3 contexts at the package root, the only place that reaches every layer.
 - `src/Steps/Web/` and `src/Steps/Drupal/` - the steps layer. Each trait's `@phpstan-require-extends` annotation says what it needs from its host, and its hooks show what it does as a scenario starts and ends.
 - `src/Steps/Helper/` - the step-free traits a step trait and a context both compose, split into `Web/` and `Drupal/`. `Drupal/EntityLifecycleTrait.php` and `Drupal/AuthTrait.php` hold the creation and the cleanup the data flow shows.
 - `src/Steps/Exception/AssertionException.php` and `src/Backend/Exception/` - what a failing step throws.
