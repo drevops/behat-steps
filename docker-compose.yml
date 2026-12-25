@@ -49,7 +49,7 @@ services:
       - container:amazeeio-ssh-agent ### Local overrides to mount host SSH keys. Automatically removed in CI.
 
   php:
-    image: uselagoon/php-${PHP_VERSION:-8.3}-fpm:26.12.2
+    image: uselagoon/php-${PHP_VERSION:-8.3}-fpm:26.12.3
     <<: [*default-volumes, *default-user]
     environment:
       <<: *default-environment
@@ -57,7 +57,7 @@ services:
       - cli
 
   nginx:
-    image: uselagoon/nginx-drupal:26.12.2@sha256:9c650e50870e16c898792c39e9ffa3ff04c4fbf3e55e9e95ef99a45ec637c916
+    image: uselagoon/nginx-drupal:26.12.3@sha256:bdb3c6864bbb430726ed9d59c776cd015c0374ef1bdbc77712835438d89f594f
     <<: [*default-volumes, *default-user]
     environment:
       <<: *default-environment
