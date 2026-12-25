@@ -19,7 +19,7 @@ use DrevOps\BehatSteps\Extension\Hook\Scope\BeforeUserCreateScope;
 use DrevOps\BehatSteps\Extension\Registry\UserRegistryInterface;
 
 /**
- * Creates users and roles, logs them in, and removes them afterwards.
+ * Creates users and roles, logs them in, and removes them afterward.
  *
  * The user registry holds the created users rather than the entity registry,
  * because a user is looked up by name. Roles are tracked separately for the

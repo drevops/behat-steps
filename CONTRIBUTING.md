@@ -453,13 +453,13 @@ The package ships 3 layers, and the dependency only runs one way: `Steps` on `Ex
   - `Context/`: the contracts the context initializer injects through, the initializer itself and the hook attribute reader.
   - `Config/`: option resolution and `ParametersTrait`, which reads the extension parameters.
   - `Browser/`: the browser capabilities with their adapters and resolver, the `DocumentElement` installed in place of Mink's own, `MinkAwareTrait`, and `AllowedHostsTrait`, which holds a visit to the hosts the `allowed_hosts` option names.
-  - `Http/`: the factory behind the detached and bare HTTP clients and the default REST session.
+  - `Http/`: the factory behind the detached and bare HTTP clients and the default REST session, and the cookie jar that decides which hosts a cookie goes to.
   - `Output/`: the sanitizer for text that quotes the site under test. A failure message passes through it on its own, so call it only where a step prints or writes to the output itself.
   - `Prerequisite/`: the prerequisite declarations and their reader.
   - `Hook/`, `Listener/`, `Selector/` and `Generator/`: the entity and user creation hooks, the per-scenario backend selection and skip-tag check, the `region` Mink selector and the starter-class generator.
   - `Drupal/`: what the extension needs for a Drupal site. `ServiceContainer/DrupalBackendProvider` adds the `drupal` and `drush` settings, the Drupal login text and selector defaults and the 2 backends' service definitions, and `Hook/` holds the node, term and language creation hooks.
 - **`src/Steps`** is the step vocabulary: the traits a context mixes in. Placement follows the subject. `Web/` holds the steps that mean something on any site. `Drupal/` holds the ones that only mean something on a Drupal site, whether they reach a backend or only drive the page. The directory a trait sits in names the context [STEPS.md](STEPS.md) groups it under. A project testing a site that isn't Drupal therefore extends `WebContext` and gets no step it can't use. `Helper/` holds the step-free traits a step trait and a context both compose, split the same way:
-  - `Web/`: browser dialogs, fixture directories, heading lookup, JavaScript error collection, JSON path lookup, last-step tracking, returns to a site the scenario left, page path and visible element reads, page status and redirect reads, the request header bag, REST response reads, `robots.txt` rules, saved values, sitemap reads, string shaping, table transposition and token replacement.
+  - `Web/`: browser dialogs, fixture directories, heading lookup, JavaScript error collection, JSON path lookup, last-step tracking, waiting for the page to change, returns to a site the scenario left, page path and visible element reads, page status and redirect reads, the request header bag, REST response reads, `robots.txt` rules, saved values, sitemap reads, string shaping, table transposition and token replacement.
   - `Drupal/`: the entity lifecycle, authentication, static caches, fixture files and entity lookups.
 
   The helper traits register no Gherkin, so composing one twice shares its state and registers no step twice. Every member carries its trait's prefix, so no name collides after flattening. `Exception/AssertionException` is what a trait without a Mink session throws.
@@ -915,7 +915,7 @@ To step through a Behat run in your IDE:
 
 ## Continuous integration
 
-[.github/workflows/test.yml](.github/workflows/test.yml) runs 3 jobs. The test matrix runs the unit, kernel and Behat suites, Lint checks the code and the generated pages, and Docs builds and tests the documentation site. [.github/workflows/audit.yml](.github/workflows/audit.yml) runs the security scans described in [Audit](#audit).
+[.github/workflows/test.yml](.github/workflows/test.yml) runs 4 jobs. The test matrix runs the unit, kernel and Behat suites, and Lint checks the code and the generated pages. Docs builds and tests the documentation site, and Docs deploy publishes it to Netlify. [.github/workflows/audit.yml](.github/workflows/audit.yml) runs the security scans described in [Audit](#audit).
 
 Every workflow sets `permissions: {}` at the top, so its token starts with no access. Give each job you add its own `permissions` block with only the scopes it uses, and a comment on each scope. Check out code with `persist-credentials: false`, and install Composer dependencies with `--no-scripts` and npm dependencies with `--ignore-scripts`.
 

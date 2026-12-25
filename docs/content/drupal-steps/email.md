@@ -33,7 +33,7 @@ custom_edit_url: null
 
 | Option | Type | Default | Tag | Description |
 | --- | --- | --- | --- | --- |
-| `email.enabled` | boolean | `TRUE` | `@behat-steps-skip:EmailTrait` | If `TRUE`, points the mail system of an `@email` scenario at a test collector, empties the collector and restores the mail system afterwards. If `FALSE`, the tag does nothing, and a collector the email steps switch on stays on after the scenario. |
+| `email.enabled` | boolean | `TRUE` | `@behat-steps-skip:EmailTrait` | If `TRUE`, points the mail system of an `@email` scenario at a test collector, empties the collector and restores the mail system afterward. If `FALSE`, the tag does nothing, and a collector the email steps switch on stays on after the scenario. |
 
 ## Steps
 
