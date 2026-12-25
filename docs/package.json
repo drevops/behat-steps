@@ -48,7 +48,7 @@
             "tinypool": "^2.2.0"
         },
         "@jest/reporters": {
-            "glob": "^15.0.5"
+            "glob": "^15.0.7"
         },
         "@types/jsdom": {
             "parse5": "^8.1.1"
@@ -69,10 +69,10 @@
             "css-what": "^8.1.0"
         },
         "jest-config": {
-            "glob": "^15.0.5"
+            "glob": "^15.0.7"
         },
         "jest-runtime": {
-            "glob": "^15.0.5"
+            "glob": "^15.0.7"
         },
         "jsdom": {
             "parse5": "^8.1.1"
@@ -91,8 +91,8 @@
             "css-what": "^8.1.0"
         },
         "test-exclude": {
-            "glob": "^15.0.5",
-            "minimatch": "^11.0.13"
+            "glob": "^15.0.7",
+            "minimatch": "^11.0.16"
         }
     },
     "browserslist": {

@@ -49,7 +49,7 @@ services:
       - container:amazeeio-ssh-agent ### Local overrides to mount host SSH keys. Automatically removed in CI.
 
   php:
-    image: uselagoon/php-${PHP_VERSION:-8.3}-fpm:26.12.1
+    image: uselagoon/php-${PHP_VERSION:-8.3}-fpm:26.12.2
     <<: [*default-volumes, *default-user]
     environment:
       <<: *default-environment
@@ -57,7 +57,7 @@ services:
       - cli
 
   nginx:
-    image: uselagoon/nginx-drupal:26.12.1@sha256:90c8a9fa9927ce7fc10b542c4d71b2bba3cb6db272429826e2d3fbfc206e5c90
+    image: uselagoon/nginx-drupal:26.12.2@sha256:9c650e50870e16c898792c39e9ffa3ff04c4fbf3e55e9e95ef99a45ec637c916
     <<: [*default-volumes, *default-user]
     environment:
       <<: *default-environment
@@ -68,7 +68,7 @@ services:
       - default
 
   mariadb:
-    image: uselagoon/mariadb-10.11-drupal:26.12.1@sha256:d9615411bc07aa0befd9c5e37d7ac4769da3e46a1e91da49037900747b5e1e90
+    image: uselagoon/mariadb-10.11-drupal:26.12.2@sha256:058d0394deab4fd37ab9fd8c22d7e2ba7d8e53e1b6a4c1a6e18a0068ac61048a
     environment:
       <<: *default-environment
     ports:
@@ -88,7 +88,7 @@ services:
       - cli
 
   chrome_headless:
-    image: chromedp/headless-shell:161.0.8198.0@sha256:c63c2657b82b26c70d617ba2fa164a40e4105b63addf67a4e01d99ed845cea55
+    image: chromedp/headless-shell:161.0.8212.0@sha256:ca060e1eff9381b0b81280c49a60a609850aafc7037dfcc33093622d31eeccf3
     shm_size: '1gb'
     <<: *default-volumes
     expose:
