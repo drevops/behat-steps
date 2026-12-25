@@ -838,15 +838,21 @@ trait JsonTrait {
     // the digits only when every number equal to the value has the same ones.
     $rounded_leaves = new \RecursiveIteratorIterator(new \RecursiveArrayIterator((array) json_decode($content, TRUE)));
     $exact_leaves = iterator_to_array(new \RecursiveIteratorIterator(new \RecursiveArrayIterator($exact)), FALSE);
-    $matches = [];
+    $digits = NULL;
 
     foreach (iterator_to_array($rounded_leaves, FALSE) as $index => $leaf) {
-      if ($leaf === $value && !in_array($exact_leaves[$index], $matches, TRUE)) {
-        $matches[] = $exact_leaves[$index];
+      if ($leaf !== $value) {
+        continue;
+      }
+
+      $digits ??= $exact_leaves[$index];
+
+      if ($exact_leaves[$index] !== $digits) {
+        return $value;
       }
     }
 
-    return count($matches) === 1 && is_string($matches[0]) ? $matches[0] : $value;
+    return is_string($digits) ? $digits : $value;
   }
 
   /**
