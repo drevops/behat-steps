@@ -498,7 +498,8 @@ When the browser time is reset
 >  run it as code. A command that evaluates its own arguments, such as
 >  `sh -c`, still does. The step fails for a token after a command
 >  substitution or shell arithmetic, and for a value that would become an
->  option.
+>  option. In a command that evaluates a variable as arithmetic, a value must
+>  be digits.
 
 
 ### CommandTrait options

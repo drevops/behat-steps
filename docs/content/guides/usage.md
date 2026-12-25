@@ -173,8 +173,9 @@ These rules apply to every saved value:
 - The token resolves in step arguments, table cells and multi-line text.
 - The value lasts until the scenario ends. Saving under the same name again replaces it.
 - The value is inserted as plain text after every other token has resolved. A saved `[relative:-1 day]` stays as those characters, and a token inside another token, such as `[relative:{{ offset }}]`, doesn't resolve.
-- A saved value stays 1 word in `I run the command` and in the Drush steps, and the shell doesn't run it as code. Both fail when the value could become an option: when it starts with `-`, as a negative number does, or comes right after a `-`.
+- A saved value stays 1 word in `I run the command` and in the Drush steps, and the shell doesn't run it as code. Both fail when the value could become an option: when it starts with `-`, as a negative number does, or continues an option name, as in `--{{ name }}` or `-s{{ name }}`. A value after `=`, as in `--limit={{ name }}`, is safe.
 - In `I run the command`, put each token before any command substitution such as `$(...)`, shell arithmetic or here-document. The step fails for a token after one.
+- In `I run the command`, a saved value must be made of digits when the command evaluates a variable as arithmetic, as `$((...))`, `let` and `[[ $n -eq 1 ]]` do, or as a variable name, as `${!n}` does. The step fails for any other value.
 - Keep values you don't control out of commands that evaluate their arguments, such as `sh -c` and `drush php:eval`.
 - `I run the command` also fails for a token in a `[[ ]]` comparison with a numeric operator such as `-eq`, or in an array subscript. Compare numbers with `[ ]`.
 - In a field cell of an entity table, a saved value is text. Its commas, quotes and semicolons don't separate values.
@@ -185,7 +186,7 @@ These rules apply to every saved value:
 - An XSD or RelaxNG schema that holds a saved value can't include or import another document.
 - A saved URL can point to any host. Before you visit it, check its host, because the browser can send the scenario's headers and credentials there. A REST request to a saved URL on another site [leaves them out](http-clients.md#what-the-rest-session-carries).
 - A name that `mapping.groups` configures is taken, so saving under it fails the step. Pick another name.
-- A `{{ name }}` token that matches no saved value and no mapping fails the step in an argument or a table cell. In multi-line text it stays as written.
+- A `{{ name }}` token that matches no saved value and no mapping fails the step in an argument or a table cell. It stays as written in multi-line text, in a scenario that skips `MappingTrait` and in a context without that trait.
 
 To save a value from a step of your own, see [Save a value for later steps](../extending/steps.md#save-a-value-for-later-steps).
 

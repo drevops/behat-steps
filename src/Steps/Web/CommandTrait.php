@@ -33,7 +33,8 @@ use DrevOps\BehatSteps\Steps\Helper\Web\StringTrait;
  * run it as code. A command that evaluates its own arguments, such as
  * `sh -c`, still does. The step fails for a token after a command
  * substitution or shell arithmetic, and for a value that would become an
- * option.
+ * option. In a command that evaluates a variable as arithmetic, a value must
+ * be digits.
  *
  * @title Shell commands
  *
@@ -329,7 +330,8 @@ trait CommandTrait {
    *
    * @throws \RuntimeException
    *   When a token follows shell syntax that nests or evaluates text, or when a
-   *   value could become an option or holds a NUL byte.
+   *   value could become an option, holds a NUL byte or isn't made of digits in
+   *   a command that evaluates a variable.
    */
   protected function commandBindSavedValues(string $command): array {
     $result = '';
@@ -338,6 +340,8 @@ trait CommandTrait {
     $word = NULL;
     $quote = NULL;
     $environment = [];
+
+    $is_evaluated = $this->commandEvaluatesVariable($command);
 
     foreach ($this->savedValueGetRegistry()->split($command) as $piece) {
       $value = $piece['value'];
@@ -367,18 +371,29 @@ trait CommandTrait {
         throw new \RuntimeException(sprintf('The shell would evaluate the saved value of the token "%s" as arithmetic. Use "[ ]" to compare numbers, and keep the token out of an array subscript, an integer variable and a variable name.', $piece['text']));
       }
 
-      [$word, $quote] = $this->savedValueParseWord($pending, $word, $quote, TRUE);
+      if ($is_evaluated && preg_match('/\A\d*\z/', $value) !== 1) {
+        throw new \RuntimeException(sprintf('The command evaluates a variable as arithmetic or as a variable name, which can run a value as code, so the token "%s" can only stand for digits. Do the evaluation in a separate step.', $piece['text']));
+      }
+
+      [$word, $quote, $is_dollar] = $this->savedValueParseWord($pending, $word, $quote, TRUE);
       $pending = '';
 
+      // Escape a '$' that Bash would drop before the quoted variable.
+      if ($is_dollar) {
+        $result = (string) preg_replace('/\$((?:\\\\\n)*)\z/', '\\\\$$1', $result);
+        $word = substr((string) $word, 0, -1) . '.';
+      }
+
       if ($quote !== '#') {
-        // Match dashes at the start of the word up to the value's first
-        // character. A variable before them can be empty or end in a space.
+        // The value can start an option or continue its name up to the '='. A
+        // variable before the dashes can be empty or end in a space.
         // A brace expansion makes a word of each item in it.
-        if ($value !== '' && preg_match('/(^|\$((?<nested>\{(?:[^{}]++|(?&nested))*\})|\w+|[^\w{])' . ($this->commandHasOpenBrace($written) ? '|[{,]' : '') . ')-+.?\z/s', $word . $value[0]) === 1) {
+        if ($value !== '' && (preg_match('/^-[^=]*\z/', $word ?? '') === 1 || preg_match('/(^|\$((?<nested>\{(?:[^{}]++|(?&nested))*\})|\w+|[^\w{])' . ($this->commandHasOpenBrace($written) ? '|[{,]' : '') . ')-+.?\z/s', $word . $value[0]) === 1)) {
           throw new \RuntimeException(sprintf('The command could read the saved value "%s" as an option, because the value or the text right before it starts with "-".', $value));
         }
 
-        $word .= $value;
+        // The value isn't shell syntax, so only mark that the word has text.
+        $word .= $value === '' ? '' : '.';
       }
 
       if (str_contains($value, "\0")) {
@@ -419,6 +434,50 @@ trait CommandTrait {
   }
 
   /**
+   * Whether a command evaluates the text of a variable.
+   *
+   * Bash runs a command substitution inside a variable that it reads as
+   * arithmetic, or as the name of another variable.
+   *
+   * @param string $command
+   *   The whole command.
+   */
+  protected function commandEvaluatesVariable(string $command): bool {
+    $joined = str_replace("\\\n", '', $command);
+
+    // Double quotes keep these forms active, so match them in quoted text too.
+    if (preg_match('/\(\(|\$\[|\$\{(?:!|#?\w+(?:\[|:[^-=+?]))|\bunset\s[^;|&\n]*\$|(?:(?:\[|\btest)\s(?:[^;|&\n]*\s)?|\bprintf\s+)-v\s*["\']?\$/', $joined) === 1) {
+      return TRUE;
+    }
+
+    $start = $this->commandGetStartPattern();
+
+    $patterns = [
+      '/\[\[.*\s-(?:eq|ne|lt|le|gt|ge|v)\s/s',
+      '/\b(?:declare|typeset|local)\s(?:[^;|&\n]*\s)?-\w*i/',
+      '/' . $start . 'let\s/',
+      '/' . $start . '\w+\[(?!\d+\])[^\]]*\]\+?=/',
+    ];
+
+    $unquoted = $this->commandRemoveQuoted($command);
+
+    foreach ($patterns as $pattern) {
+      if (preg_match($pattern, $unquoted) === 1) {
+        return TRUE;
+      }
+    }
+
+    return FALSE;
+  }
+
+  /**
+   * Get the pattern of the text before the name of a command.
+   */
+  protected function commandGetStartPattern(): string {
+    return '(?:^|[;|&(\n]|\{\s)\s*(?:(?:if|then|else|elif|while|until|do|time|builtin|command|!|\w+=\S*)\s+)*';
+  }
+
+  /**
    * Whether a command ends in an operand that a builtin evaluates.
    *
    * 'let' and an integer variable evaluate a value as arithmetic. A builtin
@@ -429,7 +488,7 @@ trait CommandTrait {
    */
   protected function commandHasArithmeticOperand(string $command): bool {
     $unquoted = $this->commandRemoveQuoted($command);
-    $start = '(?:^|[;|&(\n]|\{\s)\s*(?:(?:if|then|else|elif|while|until|do|time|builtin|command|!|\w+=\S*)\s+)*';
+    $start = $this->commandGetStartPattern();
     $integer = '(?:declare|typeset|local)\s(?:[^;|&\n]*\s)?-\w*i\w*\s';
 
     $patterns = [
@@ -500,7 +559,24 @@ trait CommandTrait {
     ];
 
     $started = microtime(TRUE);
-    $process = proc_open($command, $descriptors, $pipes, NULL, $environment === [] ? NULL : $environment + getenv());
+
+    // The environment argument of proc_open() drops every empty variable, so
+    // set the variables here for the command to inherit.
+    $previous = [];
+
+    foreach ($environment as $name => $value) {
+      $previous[$name] = getenv($name);
+      putenv($name . '=' . $value);
+    }
+
+    try {
+      $process = proc_open($command, $descriptors, $pipes);
+    }
+    finally {
+      foreach ($previous as $name => $value) {
+        putenv($value === FALSE ? $name : $name . '=' . $value);
+      }
+    }
 
     if (!is_resource($process)) {
       // @codeCoverageIgnoreStart

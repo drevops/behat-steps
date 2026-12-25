@@ -805,8 +805,8 @@ trait JsonTrait {
    * Get the scalar value a JSONPath expression matches.
    *
    * An integer outside PHP's integer range is returned as a string, so it keeps
-   * every digit. It is returned as a rounded float when the expression filters
-   * on such an integer.
+   * every digit. When the expression has a filter and another integer in the
+   * response rounds to the same number, the rounded float is returned.
    *
    * @param string $path
    *   The JSONPath expression.
@@ -824,12 +824,14 @@ trait JsonTrait {
       return $value;
     }
 
-    $data = json_decode($this->jsonGetContent(), TRUE, flags: JSON_BIGINT_AS_STRING);
-    $matches = is_array($data) ? $this->jsonPathQuery($data, $path) : [];
-    $digits = $matches[0] ?? NULL;
+    $data = (array) json_decode($this->jsonGetContent(), TRUE, flags: JSON_BIGINT_AS_STRING);
 
-    // A filter compares these strings as text, so it can match another item.
-    return count($matches) === 1 && is_string($digits) && (float) $digits === $value ? $digits : $value;
+    // A filter compares the digits as text, so it can match another item. Look
+    // through the whole response instead.
+    $candidates = str_contains($path, '?') ? iterator_to_array(new \RecursiveIteratorIterator(new \RecursiveArrayIterator($data)), FALSE) : $this->jsonPathQuery($data, $path);
+    $digits = array_values(array_unique(array_filter($candidates, static fn(mixed $candidate): bool => is_string($candidate) && preg_match('/\A-?\d+\z/', $candidate) === 1 && (float) $candidate === $value)));
+
+    return count($digits) === 1 ? $digits[0] : $value;
   }
 
   /**

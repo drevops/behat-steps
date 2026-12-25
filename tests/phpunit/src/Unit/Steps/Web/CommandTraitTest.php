@@ -98,7 +98,8 @@ class CommandTraitTest extends UnitTestCase {
     yield 'builtin name as an argument' => ["printf '%s-%s' let {{ value }}", 'abc', 'let-abc'];
     yield 'variable that is no integer' => ['if false; then declare x={{ value }}; fi; printf done', 'abc', 'done'];
     yield 'value printed to a variable' => ['if false; then printf -v out %s {{ value }}; fi; printf done', 'abc', 'done'];
-    yield 'value after an integer variable' => ['if false; then declare -i n=1; fi; printf %s {{ value }}', 'abc', 'abc'];
+    yield 'text comparison after the token' => ["n={{ value }}; test \"\$n\" = abc && printf '%s' \"\${n:-none}\"", 'abc', 'abc'];
+    yield 'volume option with a variable' => ["n={{ value }}; printf '%s' run -v \"\$n\"", 'abc', 'run-vabc'];
     yield 'comparison as quoted text' => ["printf '%s' '[[ x -eq {{ value }} ]]'", 'abc', '[[ x -eq abc ]]'];
   }
 
@@ -131,6 +132,24 @@ class CommandTraitTest extends UnitTestCase {
     yield 'arithmetic expansion' => ['echo $(( {{ value }} + 1 ))', 'a[$(echo injected >&2)]', $nested];
     yield 'bracket arithmetic' => ['echo $[ {{ value }} + 1 ]', 'a[$(echo injected >&2)]', $nested];
     yield 'arithmetic command' => ['(( {{ value }} ))', 'a[$(echo injected >&2)]', $nested];
+    yield 'digits in an arithmetic expansion' => ['echo $(( {{ value }} + 1 ))', '5', $nested];
+
+    $evaluated = 'The command evaluates a variable as arithmetic or as a variable name, which can run a value as code, so the token "{{ value }}" can only stand for digits.';
+    yield 'arithmetic after the token' => ['n={{ value }}; echo $((n + 1))', 'a[$(echo injected >&2)]', $evaluated];
+    yield 'arithmetic after the token, in double quotes' => ['n={{ value }}; echo "$((n + 1))"', 'a[$(echo injected >&2)]', $evaluated];
+    yield 'arithmetic after the token, split by an escaped line break' => ["n={{ value }}; echo \$(\\\n(n + 1))", 'a[$(echo injected >&2)]', $evaluated];
+    yield 'bracket arithmetic after the token' => ['n={{ value }}; echo $[n + 1]', 'a[$(echo injected >&2)]', $evaluated];
+    yield 'numeric comparison after the token' => ['n={{ value }}; [[ $n -eq 1 ]]', 'a[$(echo injected >&2)]', $evaluated];
+    yield 'let after the token' => ['n={{ value }}; let x=n', 'a[$(echo injected >&2)]', $evaluated];
+    yield 'integer variable after the token' => ['n={{ value }}; declare -i x=n', 'a[$(echo injected >&2)]', $evaluated];
+    yield 'value after an integer variable' => ['if false; then declare -i n=1; fi; printf %s {{ value }}', 'abc', $evaluated];
+    yield 'array index' => ['n={{ value }}; echo ${list[n]}', 'a[$(echo injected >&2)]', $evaluated];
+    yield 'array index to assign to' => ['n={{ value }}; list[n]=1', 'a[$(echo injected >&2)]', $evaluated];
+    yield 'substring' => ['n={{ value }}; echo ${text:n}', 'a[$(echo injected >&2)]', $evaluated];
+    yield 'indirect variable' => ['n={{ value }}; echo ${!n}', 'a[$(echo injected >&2)]', $evaluated];
+    yield 'variable holding a name to unset' => ['n={{ value }}; unset "$n"', 'a[$(echo injected >&2)]', $evaluated];
+    yield 'variable holding a name to test' => ['n={{ value }}; [ -v "$n" ]', 'a[$(echo injected >&2)]', $evaluated];
+    yield 'variable holding a name to print to' => ['n={{ value }}; printf -v "$n" a', 'a[$(echo injected >&2)]', $evaluated];
 
     yield 'here-document' => ["cat <<EOF\n\"\nEOF\necho {{ value }}", 'a b', $nested];
     yield 'inside a parameter expansion' => ['echo "${prefix:-"{{ value }}"}"', 'a b', $nested];
@@ -154,8 +173,11 @@ class CommandTraitTest extends UnitTestCase {
     yield 'option name after 1 dash' => ['echo -{{ value }}', 'n', 'The command could read the saved value "n" as an option'];
     yield 'option name after 2 dashes' => ['echo --{{ value }}', 'insecure', 'The command could read the saved value "insecure" as an option'];
     yield 'option name after a variable and a dash' => ['echo $prefix-{{ value }}', 'n', 'The command could read the saved value "n" as an option'];
+    yield 'option in a cluster' => ['echo -s{{ value }}', 'k', 'The command could read the saved value "k" as an option'];
+    yield 'rest of an option name' => ['echo --ins{{ value }}', 'ecure', 'The command could read the saved value "ecure" as an option'];
     yield 'NUL byte' => ['echo {{ value }}', "a\0b", 'The value of the token "{{ value }}" holds a NUL byte, which a command cannot receive.'];
     yield 'arithmetic split by an escaped line break' => ["echo \$\\\n[ {{ value }} ]", 'a b', $nested];
+    yield 'substitution split by an escaped line break' => ["echo $\\\n(printf %s {{ value }})", 'a b', $nested];
 
     yield 'after a nested parameter expansion' => ['echo ${a:-${b}}{{ value }}', '--output=/evil', $option];
     yield 'inside a nested parameter expansion' => ['echo ${a:-${b}{{ value }}}', 'a b', $nested];
@@ -214,6 +236,7 @@ class CommandTraitTest extends UnitTestCase {
     yield 'after a variable and text' => ["unset prefix; printf '<%s>' \"\${prefix}a{{ value }}\"", '-jane', '<a-jane>'];
     yield 'after a literal backslash in quotes' => ["printf '%s' \"\\-{{ value }}\"", '-x', '\\--x'];
     yield 'empty value after a dash' => ["printf '%s' x -{{ value }}", '', 'x-'];
+    yield 'after digits' => ["n={{ value }}; printf '%s' $((n + 1))", '5', '6'];
     yield 'in a comment' => ["printf a # {{ value }}", '--x', 'a'];
     yield 'in JSON inside quotes' => ["printf '%s' '{\"id\":{{ value }}}'", '-5', '{"id":-5}'];
     yield 'in a JSON list inside quotes' => ["printf '%s' '{\"id\":[1,{{ value }}]}'", '-5', '{"id":[1,-5]}'];
@@ -244,6 +267,10 @@ class CommandTraitTest extends UnitTestCase {
     yield 'single quote in a comment' => ["true # it's\nprintf '<%s>' {{ value }}", '<a  b>'];
     yield 'hash inside a word' => ["printf '<%s>' a#\"{{ value }}\"", '<a#a  b>'];
     yield 'dollar sign in double quotes' => ["printf '<%s>' \"\${{ value }}\"", '<$a  b>'];
+    yield 'unquoted dollar sign' => ["printf '<%s>' \${{ value }}", '<$a  b>'];
+    yield 'unquoted dollar sign before an escaped line break' => ["printf '<%s>' \$\\\n{{ value }}", '<$a  b>'];
+    yield 'escaped dollar sign' => ["printf '<%s>' \\\${{ value }}", '<$a  b>'];
+    yield 'escaped dollar sign before a quote' => ["printf '<%s>' \\$'{{ value }}'", '<$a  b>'];
     yield 'dollar sign ending a single-quoted part' => ["printf '<%s>' 'x$' {{ value }}", '<x$><a  b>'];
   }
 
@@ -254,6 +281,33 @@ class CommandTraitTest extends UnitTestCase {
     $this->testObject->commandRun("printf '%s|%s|%s|%s' {{ first }} {{ second }} '{{ other }}' \"\$PATH\"");
 
     $this->assertSame('one|two|{{ other }}|' . getenv('PATH'), $this->testObject->testGetStdout());
+  }
+
+  public function testSavedValueIsNotReadAsVariable(): void {
+    $this->testObject->savedValueSet('min', '$5');
+    $this->testObject->savedValueSet('max', '$10');
+
+    $this->testObject->commandRun("printf '%s' {{ min }}-{{ max }}");
+
+    $this->assertSame('$5-$10', $this->testObject->testGetStdout());
+  }
+
+  public function testCommandWithSavedValueKeepsEmptyVariables(): void {
+    $previous = getenv('BEHAT_STEPS_SAVED_VALUE_1');
+    putenv('BEHAT_STEPS_TEST_EMPTY=');
+    putenv('BEHAT_STEPS_SAVED_VALUE_1=outer');
+    $this->testObject->savedValueSet('empty', '');
+
+    try {
+      $this->testObject->commandRun('set -u; printf "<%s><%s>" "$BEHAT_STEPS_TEST_EMPTY" {{ empty }}');
+
+      $this->assertSame('<><>', $this->testObject->testGetStdout());
+      $this->assertSame('outer', getenv('BEHAT_STEPS_SAVED_VALUE_1'));
+    }
+    finally {
+      putenv('BEHAT_STEPS_TEST_EMPTY');
+      putenv($previous === FALSE ? 'BEHAT_STEPS_SAVED_VALUE_1' : 'BEHAT_STEPS_SAVED_VALUE_1=' . $previous);
+    }
   }
 
   public function testSaveOutputRequiresCommand(): void {

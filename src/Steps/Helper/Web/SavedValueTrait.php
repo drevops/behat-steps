@@ -178,18 +178,20 @@ trait SavedValueTrait {
    *   Whether a shell reads the command line, so operators separate words and
    *   '#' starts a comment.
    *
-   * @return array{0: string|null, 1: string|null}
+   * @return array{0: string|null, 1: string|null, 2: bool}
    *   The word open at the end of the text without its quotes, or NULL between
-   *   words, and the quote open there: a quote character, '#' inside a comment
-   *   or NULL for none.
+   *   words, the quote open there: a quote character, '#' inside a comment or
+   *   NULL for none, and whether a shell would join the '$' that ends the text
+   *   with what follows.
    *
    * @throws \RuntimeException
    *   When the text ends in a backslash that escapes what follows, or holds a
-   *   "$'" quote of a shell.
+   *   "$'" or '$"' quote of a shell.
    */
   protected function savedValueParseWord(string $text, ?string $word, ?string $quote, bool $is_shell): array {
     $separators = $is_shell ? " \t\n;|&()<>" : " \t\n\r\v\f";
     $length = strlen($text);
+    $is_dollar = FALSE;
 
     for ($i = 0; $i < $length; $i++) {
       $char = $text[$i];
@@ -217,10 +219,15 @@ trait SavedValueTrait {
         // A shell drops an escaped line break without starting a word.
         if (!$is_shell || $text[$i] !== "\n") {
           $word .= $text[$i];
+          $is_dollar = FALSE;
         }
 
         continue;
       }
+
+      $follows_dollar = $is_dollar;
+      // The second '$' of "$$" ends that variable.
+      $is_dollar = $is_shell && $quote === NULL && $char === '$' && !$follows_dollar;
 
       if ($char === $quote) {
         $quote = NULL;
@@ -229,9 +236,8 @@ trait SavedValueTrait {
         $word .= $char;
       }
       elseif ($char === '"' || $char === "'") {
-        // A shell joins lines at an escaped line break, so it can split "$'".
-        if ($is_shell && $char === "'" && preg_match('/\$(\\\\\n)*\z/', substr($text, 0, $i)) === 1) {
-          throw new \RuntimeException('A "$\'" quote comes before a "{{ name }}" token, and shells disagree on where it ends. Use another quote.');
+        if ($follows_dollar) {
+          throw new \RuntimeException(sprintf('A "$%s" quote comes before a "{{ name }}" token, and shells disagree on how to read it. Use another quote.', $char));
         }
 
         // An empty quoted part still makes a word.
@@ -249,7 +255,7 @@ trait SavedValueTrait {
       }
     }
 
-    return [$word, $quote];
+    return [$word, $quote, $is_dollar];
   }
 
 }
