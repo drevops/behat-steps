@@ -65,7 +65,7 @@ Behat Steps ships its step definitions as PHP traits, each holding the steps for
 
 The library composes the traits into 3 contexts, and each context extends the one before it:
 
-1. `WebRawContext` extends Mink's `RawMinkContext` and adds backend access, configuration, hook dispatch and 3 web helper traits. It has no steps.
+1. `WebRawContext` extends Mink's `RawMinkContext` and adds backend access, configuration, hook dispatch and 4 web helper traits. It has no steps.
 2. `WebContext` extends `WebRawContext` and adds every trait under `Steps\Web`, 34 in all.
 3. `DrupalContext` extends `WebContext` and adds every trait under `Steps\Drupal`, 30 in all.
 

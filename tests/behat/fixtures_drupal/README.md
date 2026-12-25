@@ -27,7 +27,7 @@ fixtures_drupal/
 These fixtures provide:
 - **Drupal-dependent test scenarios**: Content types, fields, forms, and entities that require Drupal's database and API
 - **Configuration management testing**: Exported configuration for reproducible site builds
-- **Custom module hooks**: Test-specific functionality (e.g., cookies, emails) that can't be replicated with static HTML
+- **Custom module hooks**: Test-specific functionality (such as cookies and emails) that can't be replicated with static HTML
 
 ## Required Drupal Modules
 

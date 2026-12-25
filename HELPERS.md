@@ -81,7 +81,7 @@ When no step says what a scenario needs, an AI coding agent can write a step of 
 | [Drupal\UserTrait](#drupalusertrait) | 16 | Manage Drupal users with role and permission assignments. |
 | [Drupal\WatchdogTrait](#drupalwatchdogtrait) | 3 | Assert Drupal does not trigger PHP errors during scenarios using Watchdog. |
 | [Drupal\WebformTrait](#drupalwebformtrait) | 4 | Manage Drupal webforms. |
-| [Drupal\AuthTrait](#drupalauthtrait) | 7 | Creates users and roles, logs them in, and removes them afterwards. |
+| [Drupal\AuthTrait](#drupalauthtrait) | 7 | Creates users and roles, logs them in, and removes them afterward. |
 | [Drupal\EntityLifecycleTrait](#drupalentitylifecycletrait) | 9 | Creates Drupal entities and removes them when the scenario ends. |
 | [Drupal\FixtureFileTrait](#drupalfixturefiletrait) | 1 | Resolves a fixture file path for a file or image field. |
 | [Drupal\QueryTrait](#drupalquerytrait) | 6 | Finds the entities a step reads, asserts on or deletes. |
@@ -4100,7 +4100,7 @@ Load all webform templates whose title contains the given string
 
 [Source](src/Steps/Helper/Drupal/AuthTrait.php)
 
-> Creates users and roles, logs them in, and removes them afterwards.
+> Creates users and roles, logs them in, and removes them afterward.
 
 <details>
   <summary><code>public function authCreateUser(EntityStubInterface $stub): EntityStubInterface</code></summary>

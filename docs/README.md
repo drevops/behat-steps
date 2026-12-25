@@ -6,7 +6,7 @@ This README is for contributors who work on the site itself. It covers running t
 
 ## Working locally
 
-The site is an npm project of its own, separate from the Docker stack. It needs Node.js 26.13.0 or newer, as `engines` in `package.json` states. Run these commands from `docs/`, or from the repository root with `--prefix docs`:
+The site is an npm project of its own, separate from the Docker stack. It needs Node.js 26.15.1 or newer, as `engines` in `package.json` states. Run these commands from `docs/`, or from the repository root with `--prefix docs`:
 
 ```bash
 npm install                  # Install the dependencies

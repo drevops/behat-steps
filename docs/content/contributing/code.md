@@ -18,7 +18,7 @@ Make sure you have the following:
 - [Docker](https://www.docker.com/), [Pygmy](https://github.com/pygmystack/pygmy) and [Ahoy](https://github.com/ahoy-cli/ahoy) installed.
 - No other web server running on your machine, such as Apache, Nginx or MAMP.
 - A checkout of the repository in a directory Docker can share, as [Docker's file sharing settings](https://docs.docker.com/desktop/settings-and-maintenance/settings/#file-sharing) describe.
-- Node.js 26.13.0 or newer, to build and test the documentation site on your machine. A change to a step doesn't need it, because `ahoy update-docs` runs in Docker.
+- Node.js 26.15.1 or newer, to build and test the documentation site on your machine. A change to a step doesn't need it, because `ahoy update-docs` runs in Docker.
 
 ## Set up
 
@@ -106,11 +106,12 @@ A change to a layer, a backend, a capability, the extension's wiring or the scen
 
 ## Open a pull request
 
-Send the pull request against `main`, which holds the 4.x line, or against `3.x` for a fix to the 3.x LTS release. CI runs 3 jobs:
+Send the pull request against `main`, which holds the 4.x line, or against `3.x` for a fix to the 3.x LTS release. CI runs 4 jobs:
 
 - The test matrix runs the unit, kernel and Behat suites across PHP, Drupal and Behat versions.
 - The Lint job checks the code and the generated pages.
 - The Docs job builds and tests this site.
+- The Docs deploy job publishes a preview of this site when the Netlify secrets are set.
 
 Codecov then reports `codecov/patch` and `codecov/project` from the 2 coverage legs. [Continuous integration](../../../CONTRIBUTING.md#continuous-integration) explains each leg. To change these docs as well, follow [Documentation](documentation.md).
 

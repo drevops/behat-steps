@@ -34,6 +34,7 @@ A step never names a browser. It requests a capability, such as running JavaScri
 | Press keys | No | Yes | Yes |
 | Read, set and delete cookies | Yes | Yes | Yes |
 | Set request headers | Yes | No | Yes |
+| Set the browser's time and timezone | No | Chromium browsers only | Yes |
 | Lend its HTTP client to a step | Yes | No | No |
 
 These steps and hooks need each capability:
@@ -42,6 +43,7 @@ These steps and hooks need each capability:
 - Pressing keys: the [Keyboard](../web-steps/keyboard.md) steps.
 - Reading, setting and deleting cookies: the [Cookies](../web-steps/cookie.md) steps, and the detached [HTTP client](http-clients.md), which sends the visitor's cookies.
 - Setting request headers: the `X-Config-No-Override` header that [Config overrides](../drupal-steps/config-override.md) sends.
+- Setting the browser's time and timezone: the [Browser time](../web-steps/browser-time.md) steps.
 - Lending its HTTP client to a step: `httpPageClient()`, for a step of your own whose response becomes the page. The [REST APIs](../web-steps/rest.md) steps send through a session of their own, so they run under every browser driver.
 
 A step that needs a capability the session's browser lacks fails with an `UnsupportedDriverActionException` naming the capability. Some steps ask Mink directly for something only a real browser has, such as resizing the window for [Responsive layouts](../web-steps/responsive.md). Under BrowserKit, Mink throws the same exception for those steps.

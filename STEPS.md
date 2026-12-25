@@ -2440,7 +2440,7 @@ Then the radio button "edit-field-choice-option-b" should not be selected
 
 | Option | Type | Default | Tag | Description |
 | --- | --- | --- | --- | --- |
-| `file_download.enabled` | boolean | `TRUE` | `@behat-steps-skip:FileDownloadTrait` | If `TRUE`, empties and creates the `temp_dir` directory before a `@download` scenario and deletes it afterwards. If `FALSE`, the download steps need that directory to exist already. |
+| `file_download.enabled` | boolean | `TRUE` | `@behat-steps-skip:FileDownloadTrait` | If `TRUE`, empties and creates the `temp_dir` directory before a `@download` scenario and deletes it afterward. If `FALSE`, the download steps need that directory to exist already. |
 | `file_download.temp_dir` | string | `'/tmp/behat_downloads'` | - | The directory the download steps write downloaded files into. A `@download` scenario deletes it, with everything in it, before and after the scenario. A relative path resolves against the working directory, which bootstrapping Drupal in-process changes, so an absolute path is safer. |
 | `file_download.timeout` | integer | `120` | - | The time, in seconds, a download can go without receiving data before it fails. |
 
@@ -7295,7 +7295,7 @@ When I visit the ECK "contact" "contact_type" entity edit page with the title "T
 
 | Option | Type | Default | Tag | Description |
 | --- | --- | --- | --- | --- |
-| `email.enabled` | boolean | `TRUE` | `@behat-steps-skip:EmailTrait` | If `TRUE`, points the mail system of an `@email` scenario at a test collector, empties the collector and restores the mail system afterwards. If `FALSE`, the tag does nothing, and a collector the email steps switch on stays on after the scenario. |
+| `email.enabled` | boolean | `TRUE` | `@behat-steps-skip:EmailTrait` | If `TRUE`, points the mail system of an `@email` scenario at a test collector, empties the collector and restores the mail system afterward. If `FALSE`, the tag does nothing, and a collector the email steps switch on stays on after the scenario. |
 
 <details>
   <summary><code>@When the test email system queue is cleared</code></summary>

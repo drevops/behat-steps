@@ -2591,7 +2591,7 @@ function tag_registry(): array {
     ],
     'module' => [
       'form' => 'parametrized',
-      'description' => "Installs the named module for the scenario, or uninstalls it when the name starts with `!`, as in `@module:!redirect`, and restores the module's original state afterwards. Uninstalling deletes the module's data, and the restore brings back only its `<module>.settings` configuration. A module the codebase doesn't hold fails the scenario.",
+      'description' => "Installs the named module for the scenario, or uninstalls it when the name starts with `!`, as in `@module:!redirect`, and restores the module's original state afterward. Uninstalling deletes the module's data, and the restore brings back only its `<module>.settings` configuration. A module the codebase doesn't hold fails the scenario.",
     ],
     'breakpoint' => [
       'form' => 'parametrized',
@@ -2599,7 +2599,7 @@ function tag_registry(): array {
     ],
     'email' => [
       'form' => 'parametrized',
-      'description' => "Collects the email the site sends during the scenario, by pointing the named key of `system.mail`'s `interface` map, such as `default`, at a test collector and restoring it afterwards. A bare `@email` collects the `default` key, and repeated tags collect several.",
+      'description' => "Collects the email the site sends during the scenario, by pointing the named key of `system.mail`'s `interface` map, such as `default`, at a test collector and restoring it afterward. A bare `@email` collects the `default` key, and repeated tags collect several.",
     ],
     'watchdog' => [
       'form' => 'parametrized',
@@ -2627,11 +2627,11 @@ function tag_registry(): array {
     ],
     'download' => [
       'form' => 'flag',
-      'description' => 'Empties and creates the directory the `file_download.temp_dir` option names before the scenario, and deletes it afterwards, so the download steps write into an empty directory. Anything already in that directory is deleted.',
+      'description' => 'Empties and creates the directory the `file_download.temp_dir` option names before the scenario, and deletes it afterward, so the download steps write into an empty directory. Anything already in that directory is deleted.',
     ],
     'testmode' => [
       'form' => 'flag',
-      'description' => 'Switches on the test mode of the Testmode module, from `drupal/testmode` 2.x or 3.x, for the scenario, and switches it off afterwards. The module has to be enabled already, or the scenario fails at its start.',
+      'description' => 'Switches on the test mode of the Testmode module, from `drupal/testmode` 2.x or 3.x, for the scenario, and switches it off afterward. The module has to be enabled already, or the scenario fails at its start.',
     ],
     'debug' => [
       'form' => 'flag',
