@@ -262,7 +262,7 @@ class WebRawContext extends RawMinkContext implements BackendAwareInterface, Exp
    * Returns the Mink session the REST, JSON and XML steps read.
    *
    * A session named 'rest' in the suite's Mink configuration is used as it is
-   * declared. Otherwise the first call registers 1 with Mink: a BrowserKit
+   * declared. Otherwise the first call registers one with Mink: a BrowserKit
    * browser on the shared transport, carrying the site's basic-auth
    * credentials and no cookies. Mink resets it before each scenario, like
    * every other session.

@@ -34,7 +34,7 @@ interface MailCapabilityInterface {
    * @return array<int, array<string, mixed>>
    *   Collected mail messages, each as the array the site's mail system hands
    *   its sender, with 'to', 'subject', 'body', 'headers' and 'params' among
-   *   its keys. A message the site cancelled, whose 'send' flag is FALSE, is
+   *   its keys. A message the site canceled, whose 'send' flag is FALSE, is
    *   returned too.
    */
   public function mailGet(): array;

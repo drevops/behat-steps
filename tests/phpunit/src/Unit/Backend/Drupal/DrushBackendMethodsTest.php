@@ -713,7 +713,7 @@ class DrushBackendMethodsTest extends UnitTestCase {
       $this->assertContains($expected_command, $commands);
     }
 
-    // 'version' is the 1 Drush command with no namespaced form.
+    // 'version' is the only Drush command with no namespaced form.
     foreach (array_diff($commands, ['version']) as $command) {
       $this->assertMatchesRegularExpression('/^[a-z]+(?:-[a-z]+)*(?::[a-z]+(?:-[a-z]+)*)+$/', $command, sprintf('The command "%s" is not a canonical colon-separated Drush command name.', $command));
     }

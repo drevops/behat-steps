@@ -108,7 +108,7 @@ trait EntityLifecycleTrait {
    * looked up after that, so none already deleted is found again.
    *
    * The second pass runs even when the first throws, and that failure is
-   * rethrown afterwards.
+   * rethrown afterward.
    *
    * '@behat-steps-skip:EntityLifecycleTrait' skips both passes, and
    * '@behat-steps-entity-cleanup-skip:<entity_type_id>' skips 1 entity
@@ -387,7 +387,7 @@ trait EntityLifecycleTrait {
       }
 
       // The clear is written back after the parse, so it would replace the
-      // column value without a word.
+      // column value without an error.
       foreach (array_keys($stub->getValues()) as $other_name) {
         if (str_starts_with($other_name, $name . ':')) {
           throw new \RuntimeException(sprintf('The field "%s" cannot be both cleared and given a column value.', $name));

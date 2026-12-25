@@ -507,7 +507,7 @@ function draw_diagram_resolve_path(string $path, string $directory): string {
  *   The diagram files, a directory's in name order.
  *
  * @throws \RuntimeException
- *   When a path is neither a diagram nor a directory holding 1.
+ *   When a path is neither a diagram nor a directory holding one.
  */
 function draw_diagram_expand(array $paths): array {
   $diagrams = [];
@@ -522,7 +522,7 @@ function draw_diagram_expand(array $paths): array {
     $found = is_dir($path) ? (glob($path . '/*.drawio') ?: []) : [];
 
     if ($found === []) {
-      throw new \RuntimeException(sprintf('%s is neither a ".drawio" file nor a directory holding 1.', $path));
+      throw new \RuntimeException(sprintf('%s is neither a ".drawio" file nor a directory holding one.', $path));
     }
 
     array_push($diagrams, ...$found);
@@ -1239,7 +1239,7 @@ function draw_diagram_stamp(string $svg, string $diagram): void {
  *   1 sentence per problem, in path order.
  *
  * @throws \RuntimeException
- *   When a path is neither a diagram nor a directory holding 1.
+ *   When a path is neither a diagram nor a directory holding one.
  */
 function draw_diagram_check(array $paths): array {
   $violations = [];

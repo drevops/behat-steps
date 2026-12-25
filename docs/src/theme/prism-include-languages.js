@@ -1,7 +1,7 @@
 import prismIncludeLanguages from '@theme-original/prism-include-languages';
 
 // Gherkin allows a step keyword at the start of a line, but Prism's grammar
-// matches 1 only after leading whitespace.
+// matches one only after leading whitespace.
 const includeLanguages = (Prism) => {
   prismIncludeLanguages(Prism);
 
