@@ -322,7 +322,7 @@ class DrawDiagramTest extends UnitTestCase {
     $this->writeFixture('empty/flow.svg', static::SVG);
 
     $this->expectException(\RuntimeException::class);
-    $this->expectExceptionMessage(static::$tmp . '/' . $path . ' is neither a ".drawio" file nor a directory holding 1.');
+    $this->expectExceptionMessage(static::$tmp . '/' . $path . ' is neither a ".drawio" file nor a directory holding one.');
 
     draw_diagram_expand([static::$tmp . '/' . $path]);
   }

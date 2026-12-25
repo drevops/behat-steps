@@ -471,8 +471,8 @@ final class BehatStepsExtension implements ExtensionInterface {
       $tag = $this->validateBackendEntry($tag, $name, $registered);
 
       // Resolution lowercases a name, so 2 entries differing only by case
-      // would collapse into 1 and the later would silently replace the
-      // earlier.
+      // would collapse into one, and the later would replace the earlier
+      // without an error.
       if (isset($seen[$tag])) {
         throw new InvalidConfigurationException(sprintf('The "backends" list under "%s" names "%s" twice. A name is matched without regard to case, so it may appear only once.', self::CONFIG_KEY, $tag));
       }

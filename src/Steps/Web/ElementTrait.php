@@ -1685,7 +1685,6 @@ JS;
           const documentTop = el.getBoundingClientRect().top + window.scrollY;
           window.scroll({ top: documentTop - offset });
 
-          // Gather visibility constraints.
           const isVisible  = !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
           const hasHeight  = el.clientHeight > 1 || el.offsetHeight > 1;
           const notClipped = !(

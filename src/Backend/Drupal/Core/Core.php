@@ -1328,7 +1328,7 @@ class Core implements CoreInterface, AuthenticationCapabilityInterface, Creation
    *
    * @return array<string, array<string, mixed>>
    *   The info of each bundle, with its 'label'. An entity type without
-   *   bundles has 1, keyed by the entity type id.
+   *   bundles has 1 entry, keyed by the entity type id.
    *
    * @throws \RuntimeException
    *   When the entity type is unknown.
