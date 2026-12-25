@@ -99,6 +99,11 @@ class CommandTraitTest extends UnitTestCase {
     yield 'variable that is no integer' => ['if false; then declare x={{ value }}; fi; printf done', 'abc', 'done'];
     yield 'value printed to a variable' => ['if false; then printf -v out %s {{ value }}; fi; printf done', 'abc', 'done'];
     yield 'text comparison after the token' => ["n={{ value }}; test \"\$n\" = abc && printf '%s' \"\${n:-none}\"", 'abc', 'abc'];
+    yield 'builtin and its option as arguments' => ["printf '%s' declare -i {{ value }}", 'abc', 'declare-iabc'];
+    yield 'builtins with a variable as arguments' => ["n={{ value }}; printf '%s' unset \"\$n\" test -v \"\$n\"", 'abc', 'unsetabctest-vabc'];
+    yield 'expansion in single quotes' => ["printf '%s' {{ value }} '\${!n}'", 'abc', 'abc${!n}'];
+    yield 'escaped expansion in double quotes' => ["printf '%s' {{ value }} \"\\\${!n}\"", 'abc', 'abc${!n}'];
+    yield 'arithmetic in a comment' => ["printf '%s' {{ value }} # \$((n + 1))", 'abc', 'abc'];
     yield 'volume option with a variable' => ["n={{ value }}; printf '%s' run -v \"\$n\"", 'abc', 'run-vabc'];
     yield 'comparison as quoted text' => ["printf '%s' '[[ x -eq {{ value }} ]]'", 'abc', '[[ x -eq abc ]]'];
   }
@@ -148,6 +153,9 @@ class CommandTraitTest extends UnitTestCase {
     yield 'substring' => ['n={{ value }}; echo ${text:n}', 'a[$(echo injected >&2)]', $evaluated];
     yield 'indirect variable' => ['n={{ value }}; echo ${!n}', 'a[$(echo injected >&2)]', $evaluated];
     yield 'variable holding a name to unset' => ['n={{ value }}; unset "$n"', 'a[$(echo injected >&2)]', $evaluated];
+    yield 'arithmetic after nested quotes' => ['n={{ value }}; echo "$(echo "it\'s")" $((n + 1)) \'c\'', 'a[$(echo injected >&2)]', $evaluated];
+    yield 'arithmetic in single quotes of a here-document' => ["n={{ value }}; cat <<EOF\n'\$((n + 1))'\nEOF", 'a[$(echo injected >&2)]', $evaluated];
+    yield 'integer variable in a case' => ['n={{ value }}; case a in a) declare -i x=n;; esac', 'a[$(echo injected >&2)]', $evaluated];
     yield 'variable holding a name to test' => ['n={{ value }}; [ -v "$n" ]', 'a[$(echo injected >&2)]', $evaluated];
     yield 'variable holding a name to print to' => ['n={{ value }}; printf -v "$n" a', 'a[$(echo injected >&2)]', $evaluated];
 

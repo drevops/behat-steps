@@ -344,16 +344,18 @@ class JsonTraitTest extends UnitTestCase {
   }
 
   /**
-   * Tests a large integer when another one rounds to the same number.
+   * Tests a large integer when another value looks like the same number.
    *
+   * @param string $json
+   *   The response JSON.
    * @param string $path
    *   The JSON path.
    * @param string $expected
    *   The expected saved value.
    */
   #[DataProvider('dataProviderSaveValueWithSimilarIntegers')]
-  public function testSaveValueWithSimilarIntegers(string $path, string $expected): void {
-    $this->testObject->jsonSetContent(new PyStringNode(['{"orders": [{"rank": 9223372036854775809, "id": 9223372036854775809}, {"rank": -9223372036854775809, "id": 9223372036854775810}]}'], 1));
+  public function testSaveValueWithSimilarIntegers(string $json, string $path, string $expected): void {
+    $this->testObject->jsonSetContent(new PyStringNode([$json], 1));
 
     $this->testObject->jsonSaveValue($path, 'saved');
 
@@ -361,8 +363,13 @@ class JsonTraitTest extends UnitTestCase {
   }
 
   public static function dataProviderSaveValueWithSimilarIntegers(): \Iterator {
-    yield 'by position' => ['$.orders[1].id', '9223372036854775810'];
-    yield 'by filter' => ['$.orders[?(@.rank > 0)].id', '9.2233720368548E+18'];
+    $orders = '{"orders": [{"rank": 9223372036854775809, "id": 9223372036854775809}, {"rank": -9223372036854775809, "id": 9223372036854775810}]}';
+    yield 'by position' => [$orders, '$.orders[1].id', '9223372036854775810'];
+    yield 'by filter' => [$orders, '$.orders[?(@.rank > 0)].id', '9.2233720368548E+18'];
+    yield 'question mark in a member name' => ['{"id?": 9223372036854775809, "other": 9223372036854775810}', "$['id?']", '9223372036854775809'];
+    yield 'float beside a text with digits' => ['{"orders": [{"rank": 1, "id": 9223372036854775808.0}], "note": "9223372036854775809"}', '$.orders[?(@.rank > 0)].id', '9.2233720368548E+18'];
+    yield 'float beside an integer' => ['{"orders": [{"rank": 1, "id": 9223372036854775808.0}], "other": 9223372036854775809}', '$.orders[?(@.rank > 0)].id', '9.2233720368548E+18'];
+    yield 'integer beside a text with other digits' => ['{"orders": [{"rank": 1, "id": 9223372036854775809}], "note": "9223372036854775810"}', '$.orders[?(@.rank > 0)].id', '9223372036854775809'];
   }
 
   /**

@@ -805,8 +805,8 @@ trait JsonTrait {
    * Get the scalar value a JSONPath expression matches.
    *
    * An integer outside PHP's integer range is returned as a string, so it keeps
-   * every digit. When the expression has a filter and another integer in the
-   * response rounds to the same number, the rounded float is returned.
+   * every digit. When the expression has a filter and a different number in the
+   * response rounds to the same float, that float is returned.
    *
    * @param string $path
    *   The JSONPath expression.
@@ -824,14 +824,29 @@ trait JsonTrait {
       return $value;
     }
 
-    $data = (array) json_decode($this->jsonGetContent(), TRUE, flags: JSON_BIGINT_AS_STRING);
+    $content = $this->jsonGetContent();
+    $exact = (array) json_decode($content, TRUE, flags: JSON_BIGINT_AS_STRING);
 
-    // A filter compares the digits as text, so it can match another item. Look
-    // through the whole response instead.
-    $candidates = str_contains($path, '?') ? iterator_to_array(new \RecursiveIteratorIterator(new \RecursiveArrayIterator($data)), FALSE) : $this->jsonPathQuery($data, $path);
-    $digits = array_values(array_unique(array_filter($candidates, static fn(mixed $candidate): bool => is_string($candidate) && preg_match('/\A-?\d+\z/', $candidate) === 1 && (float) $candidate === $value)));
+    // A '?' inside a quoted member name does not start a filter.
+    if (!str_contains((string) preg_replace('/\'(?:\\\\.|[^\'\\\\])*\'|"(?:\\\\.|[^"\\\\])*"/', '', $path), '?')) {
+      $digits = $this->jsonPathQuery($exact, $path)[0] ?? NULL;
 
-    return count($digits) === 1 ? $digits[0] : $value;
+      return is_string($digits) ? $digits : $value;
+    }
+
+    // A filter compares the digits as text, so it can match another item. Take
+    // the digits only when every number equal to the value has the same ones.
+    $rounded_leaves = new \RecursiveIteratorIterator(new \RecursiveArrayIterator((array) json_decode($content, TRUE)));
+    $exact_leaves = iterator_to_array(new \RecursiveIteratorIterator(new \RecursiveArrayIterator($exact)), FALSE);
+    $matches = [];
+
+    foreach (iterator_to_array($rounded_leaves, FALSE) as $index => $leaf) {
+      if ($leaf === $value && !in_array($exact_leaves[$index], $matches, TRUE)) {
+        $matches[] = $exact_leaves[$index];
+      }
+    }
+
+    return count($matches) === 1 && is_string($matches[0]) ? $matches[0] : $value;
   }
 
   /**

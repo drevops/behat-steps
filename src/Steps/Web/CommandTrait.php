@@ -443,26 +443,39 @@ trait CommandTrait {
    *   The whole command.
    */
   protected function commandEvaluatesVariable(string $command): bool {
-    $joined = str_replace("\\\n", '', $command);
+    $active = $this->commandRemoveLiterals($command);
 
-    // Double quotes keep these forms active, so match them in quoted text too.
-    if (preg_match('/\(\(|\$\[|\$\{(?:!|#?\w+(?:\[|:[^-=+?]))|\bunset\s[^;|&\n]*\$|(?:(?:\[|\btest)\s(?:[^;|&\n]*\s)?|\bprintf\s+)-v\s*["\']?\$/', $joined) === 1) {
+    if (preg_match('/\(\(|\$\[|\$\{(?:!|#?\w+(?:\[|:[^-=+?]))/', $active) === 1) {
       return TRUE;
     }
 
     $start = $this->commandGetStartPattern();
+    $unquoted = $this->commandRemoveQuoted($command);
 
     $patterns = [
       '/\[\[.*\s\-(?:eq|ne|lt|le|gt|ge|v)\s/s',
-      '/\b(?:declare|typeset|local)\s(?:[^;|&\n]*\s)?-\w*i/',
+      '/' . $start . '(?:declare|typeset|local)\s(?:[^;|&\n]*\s)?-\w*i/',
       '/' . $start . 'let\s/',
       '/' . $start . '\w+\[(?!\d+\])[^\]]*\]\+?=/',
     ];
 
-    $unquoted = $this->commandRemoveQuoted($command);
-
     foreach ($patterns as $pattern) {
       if (preg_match($pattern, $unquoted) === 1) {
+        return TRUE;
+      }
+    }
+
+    // These builtins take a variable name, which a variable can hold. The
+    // unquoted text shows that the builtin runs, and the active text shows the
+    // variable inside double quotes.
+    $builtins = [
+      'unset\s' => '\bunset\s[^;|&\n]*\$',
+      '(?:\[|test)\s(?:[^;|&\n]*\s)?-v' => '(?:\[|\btest)\s(?:[^;|&\n]*\s)?-v\s*["\']?\$',
+      'printf\s+-v' => '\bprintf\s+-v\s*["\']?\$',
+    ];
+
+    foreach ($builtins as $builtin => $operand) {
+      if (preg_match('/' . $start . $builtin . '/', $unquoted) === 1 && preg_match('/' . $operand . '/', $active) === 1) {
         return TRUE;
       }
     }
@@ -471,10 +484,31 @@ trait CommandTrait {
   }
 
   /**
+   * Remove the text that a shell never expands from a command.
+   *
+   * @param string $command
+   *   The whole command.
+   *
+   * @return string
+   *   The command without single-quoted text, comments and escaped characters.
+   *   Only its escaped line breaks are removed when quotes nest in it, because
+   *   the end of a quote is uncertain then.
+   */
+  protected function commandRemoveLiterals(string $command): string {
+    $active = (string) preg_replace_callback('/(?<![^\s;|&()])#[^\n]*|\'[^\']*(?:\'|\z)|"(?:\\\\.|[^"\\\\])*(?:"|\z)|\\\\./s', static fn(array $matches): string => $matches[0][0] === '"' ? (string) preg_replace('/\\\\./s', '', $matches[0]) : '', $command);
+
+    if (preg_match('/`|\$\((?!\()|<<|\$\{(?![^{}\'"\\\\`]*\})/', (string) preg_replace('/\{\{[^{}\r\n]+\}\}/', '_', $active)) === 1) {
+      return str_replace("\\\n", '', $command);
+    }
+
+    return $active;
+  }
+
+  /**
    * Get the pattern of the text before the name of a command.
    */
   protected function commandGetStartPattern(): string {
-    return '(?:^|[;|&(\n]|\{\s)\s*(?:(?:if|then|else|elif|while|until|do|time|builtin|command|!|\w+=\S*)\s+)*';
+    return '(?:^|[;|&()\n]|\{\s)\s*(?:(?:if|then|else|elif|while|until|do|time|builtin|command|!|\w+=\S*)\s+)*';
   }
 
   /**
