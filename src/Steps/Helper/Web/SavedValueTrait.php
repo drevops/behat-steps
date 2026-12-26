@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace DrevOps\BehatSteps\Steps\Helper\Web;
 
 use Behat\Mink\Element\NodeElement;
+use DrevOps\BehatSteps\Extension\Call\SavedValueValidator;
 use DrevOps\BehatSteps\Extension\Registry\SavedValueRegistry;
 use DrevOps\BehatSteps\Extension\Registry\SavedValueRegistryInterface;
 
@@ -98,15 +99,7 @@ trait SavedValueTrait {
    *   The rebuilt text, or NULL when the argument holds no saved value.
    */
   protected function savedValueReplace(string $text, callable $replace): ?string {
-    $pieces = $this->savedValueGetRegistry()->getPieces($text);
-
-    if ($pieces === NULL) {
-      return NULL;
-    }
-
-    $values = array_filter(array_column($pieces, 'value'), is_string(...));
-
-    return implode('', array_replace(array_column($pieces, 'text'), array_map($replace, $values)));
+    return $this->savedValueCreateValidator()->replace($text, $replace);
   }
 
   /**
@@ -123,25 +116,7 @@ trait SavedValueTrait {
    *   When a saved value adds a URL scheme, an absolute path or a '..' segment.
    */
   protected function savedValueRequireRelativePath(string $text, string $subject): void {
-    // A NUL byte ends neither a scheme nor a path segment, so a pattern that
-    // needs the saved value to match does not match the written text.
-    $written = $this->savedValueReplace($text, static fn(): string => "\0");
-
-    if ($written === NULL) {
-      return;
-    }
-
-    $patterns = [
-      '~[a-z][a-z0-9+.-]*://~i',
-      '~(?:^|[,;:"/\\\\\r\n])\s*\.\.(?=\s*(?:$|[,;"/\\\\\r\n]))~',
-      '~(?:^|[,;"]|://)[\s"]*(?:[a-z]:)?[/\\\\]~i',
-    ];
-
-    foreach ($patterns as $pattern) {
-      if (preg_match_all($pattern, $text) > preg_match_all($pattern, $written)) {
-        throw new \RuntimeException(sprintf('A saved value in %s must not hold a URL scheme, an absolute path or a ".." segment, but the result is "%s". Write that part in the step.', $subject, $text));
-      }
-    }
+    $this->savedValueCreateValidator()->requireRelativePath($text, $subject);
   }
 
   /**
@@ -159,9 +134,14 @@ trait SavedValueTrait {
    *   When the value holds a saved value and the field is a file input.
    */
   protected function savedValueRequireTextInput(NodeElement $element, string $value): void {
-    if ($this->savedValueReplace($value, static fn(): string => '') !== NULL && strtolower((string) $element->getAttribute('type')) === 'file') {
-      throw new \RuntimeException('A saved value cannot fill a file input. Use a step that attaches a file.');
-    }
+    $this->savedValueCreateValidator()->requireTextInput($element, $value);
+  }
+
+  /**
+   * Create a validator of the saved values in the running step.
+   */
+  protected function savedValueCreateValidator(): SavedValueValidator {
+    return new SavedValueValidator($this->savedValueGetRegistry());
   }
 
   /**

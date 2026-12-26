@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 namespace DrevOps\BehatSteps\Extension\Call;
 
+use Behat\Behat\Context\Environment\InitializedContextEnvironment;
 use Behat\Behat\Definition\Call\DefinitionCall;
 use Behat\Gherkin\Node\PyStringNode;
 use Behat\Gherkin\Node\TableNode;
+use Behat\Mink\Element\NodeElement;
+use Behat\MinkExtension\Context\MinkContext;
 use Behat\Testwork\Call\Call;
+use Behat\Testwork\Call\CallResult;
 use Behat\Testwork\Call\Filter\CallFilter;
 use DrevOps\BehatSteps\Extension\Call\Attribute\KeepSavedValueTokens;
 use DrevOps\BehatSteps\Extension\Registry\SavedValueRegistryInterface;
@@ -17,6 +21,9 @@ use DrevOps\BehatSteps\Extension\Registry\SavedValueRegistryInterface;
  *
  * The service runs at a lower priority than Behat's own argument filter, so
  * every '#[Transform]' has run first and none of them reads a saved value.
+ *
+ * The steps of this package check the saved values they receive. The steps of
+ * MinkContext don't, so the filter checks those before the step runs.
  */
 final readonly class SavedValueFilter implements CallFilter {
 
@@ -58,7 +65,102 @@ final readonly class SavedValueFilter implements CallFilter {
       return $call;
     }
 
-    return new DefinitionCall($call->getEnvironment(), $call->getFeature(), $call->getStep(), $call->getCallee(), $arguments, $call->getErrorReportingLevel());
+    $filtered = new DefinitionCall($call->getEnvironment(), $call->getFeature(), $call->getStep(), $call->getCallee(), $arguments, $call->getErrorReportingLevel());
+
+    try {
+      $this->validateMinkStep($filtered);
+    }
+    catch (\Exception $exception) {
+      // Behat runs no result filter when a call filter throws.
+      (new FailureMessageFilter())->filterResult(new CallResult($filtered, NULL, $exception));
+
+      throw $exception;
+    }
+
+    return $filtered;
+  }
+
+  /**
+   * Checks the saved values in the arguments of a step of MinkContext.
+   *
+   * An override of a step keeps the position of each parameter, but can rename
+   * it, so the arguments are read by position.
+   */
+  protected function validateMinkStep(DefinitionCall $call): void {
+    $method = $call->getCallee()->getReflection();
+
+    if (!$method instanceof \ReflectionMethod || !is_a($method->class, MinkContext::class, TRUE)) {
+      return;
+    }
+
+    $arguments = array_values($call->getArguments());
+
+    if ($method->getName() === 'attachFileToField' && is_string($arguments[1] ?? NULL)) {
+      (new SavedValueValidator($this->savedValueRegistry))->requireRelativePath($arguments[1], 'the file path');
+    }
+    elseif ($method->getName() === 'fillField' && is_string($arguments[0] ?? NULL)) {
+      $this->validateField($call, $arguments[0], $this->collectStrings($arguments[1] ?? NULL));
+    }
+    elseif ($method->getName() === 'fillFields' && ($arguments[0] ?? NULL) instanceof TableNode) {
+      foreach ($arguments[0]->getRowsHash() as $field => $value) {
+        $this->validateField($call, (string) $field, (array) $value);
+      }
+    }
+  }
+
+  /**
+   * Requires a field that takes a saved value to be no file input.
+   *
+   * The step itself reports a field missing from the page.
+   *
+   * @param \Behat\Behat\Definition\Call\DefinitionCall $call
+   *   The call of the step.
+   * @param string $field
+   *   The field, as the step received it.
+   * @param array<array-key, string> $values
+   *   The strings that make up the value.
+   */
+  protected function validateField(DefinitionCall $call, string $field, array $values): void {
+    $validator = new SavedValueValidator($this->savedValueRegistry);
+    $values = array_filter($values, $validator->hasSavedValue(...));
+    $environment = $call->getEnvironment();
+
+    if ($values === [] || !$environment instanceof InitializedContextEnvironment) {
+      return;
+    }
+
+    foreach ($environment->getContexts() as $context) {
+      if (!$context instanceof MinkContext) {
+        continue;
+      }
+
+      // MinkContext unescapes the quotes of a field name the same way.
+      $element = $context->getSession()->getPage()->findField(str_replace('\\"', '"', $field));
+
+      if ($element instanceof NodeElement) {
+        foreach ($values as $value) {
+          $validator->requireTextInput($element, $value);
+        }
+      }
+
+      return;
+    }
+  }
+
+  /**
+   * Returns the strings substituted 1 by 1 in an argument.
+   *
+   * @return array<int, string>
+   *   The string itself, the lines of a multi-line text or the cells of a
+   *   table.
+   */
+  protected function collectStrings(mixed $argument): array {
+    return match (TRUE) {
+      is_string($argument) => [$argument],
+      $argument instanceof PyStringNode => array_values($argument->getStrings()),
+      $argument instanceof TableNode => array_merge(...array_values($argument->getTable())),
+      default => [],
+    };
   }
 
   /**

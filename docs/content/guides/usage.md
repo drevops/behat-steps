@@ -181,6 +181,7 @@ These rules apply to every saved value:
 - In a field cell of an entity table, a saved value is text. Its commas, quotes and semicolons don't separate values.
 - In a file field, a file path or a file URI, a saved value can add names and directories below the path you write. The step fails when the value adds a URL scheme, an absolute path or a `..` segment.
 - A saved value can't fill a file input. In the path of a CSV file, it follows the same rule as in a file path.
+- The rules for file paths and file inputs include Mink's own steps: `I attach the file "..." to "..."`, every form of `I fill in "..." with "..."` and `I fill in the following:`. The type of each field is checked once, before the step fills the first one.
 - In a multipart field, write the `@` that sends a file in the step. An `@` at the start of a saved value is sent as text.
 - In a JSON schema, write each `$ref` to another document in the step. The step fails when a saved value is part of one.
 - An XSD or RelaxNG schema that holds a saved value can't include or import another document.
