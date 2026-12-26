@@ -148,6 +148,7 @@ A `base_url` can hold a user name and a password, as in `https://user:pass@stagi
 - They go to the scheme, host and port of `base_url` only. That covers a path, an absolute URL a step names, a link and a redirect, including a redirect that comes back from another host such as a single sign-on provider.
 - An `auth_basic` or `auth_bearer` option under `http_client_parameters` replaces them, except on the detached client and the default REST session. An `Authorization` header a step set comes before both.
 - Other credentials stay in the URL as you wrote them: those of another user, or for another host.
+- A host with characters outside ASCII, such as `bücher.example`, keeps the credentials in the URL. Write it in its encoded form, `xn--bcher-kva.example`, to have them sent as an option.
 - An `Authorization` header doesn't follow a redirect to another scheme, host or port.
 
 The result is the same with every `symfony/browser-kit` version Behat Steps allows.

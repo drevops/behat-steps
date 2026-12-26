@@ -171,10 +171,9 @@ class SiteHttpBrowserTest extends UnitTestCase {
       $this->assertStringContainsString('redirections was reached', $exception->getMessage());
     }
 
-    $this->requests = [];
     $browser->request('GET', 'https://api.test/', [], [], ['HTTP_AUTHORIZATION' => 'Bearer t1']);
 
-    $this->assertSame('Bearer t1', $this->requests[0]['authorization']);
+    $this->assertSame(['Bearer t1'], array_slice(array_column($this->requests, 'authorization'), -1));
   }
 
   /**
@@ -242,6 +241,9 @@ class SiteHttpBrowserTest extends UnitTestCase {
    *   The client: 'bare', 'detached', 'rest' or 'page'.
    * @param array<string, mixed> $options
    *   The options the 'browserkit_http' session declares.
+   *
+   * @return \Symfony\Component\BrowserKit\AbstractBrowser<covariant object, covariant object>
+   *   The browser.
    */
   protected function createBrowser(string $client, array $options = []): AbstractBrowser {
     if ($client === 'page') {
