@@ -18,7 +18,10 @@ final class OutputSanitizer {
    * Returns the text without control characters and embedded secrets.
    *
    * - The credentials in an HTTP URL are removed.
+   * - Credentials cut short by an ellipsis are redacted.
    * - The hash of a one-time login link is redacted.
+   *
+   * The slashes of a URL can be escaped with backslashes, as JSON does.
    *
    * @param string $text
    *   The text to print.
@@ -28,9 +31,16 @@ final class OutputSanitizer {
    */
   public static function sanitize(string $text): string {
     $text = self::escape($text);
-    $text = (string) preg_replace('~(https?://)[^/?#\s"<>]*@~i', '$1', $text);
 
-    return (string) preg_replace('~(/user/reset/\d+/\d+/)[^/?#\s"<>]+~', '$1' . self::REDACTED, $text);
+    // A backslash belongs to the credentials unless it escapes a slash. The
+    // possessive quantifiers keep a long text within the PCRE limits.
+    $text = (string) preg_replace('~(https?:(?:\\\\*+/){2})(?:(?:[^/?#\s"<>\\\\@]++|\\\\++(?!/))*+@)+~i', '$1', $text);
+
+    // PHP and Mink end a shortened text with an ellipsis, which can remove the
+    // '@' after the credentials. Digits alone are a port.
+    $text = (string) preg_replace('~(https?:(?:\\\\*+/){2})(?![^/?#\s"<>\\\\@:]*+:\d*+\.\.\.)[^/?#\s"<>\\\\@:]*+:(?:(?!\.\.\.)[^/?#\s"<>@])*+(?=\.\.\.)~i', '$1' . self::REDACTED, $text);
+
+    return (string) preg_replace('~(/user\\\\*+/reset\\\\*+/\d+\\\\*+/\d+\\\\*+/)[^/?#\s"<>\\\\]++~', '$1' . self::REDACTED, $text);
   }
 
   /**

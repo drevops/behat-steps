@@ -7,6 +7,7 @@ namespace DrevOps\BehatSteps\Tests\Unit\Extension\Call;
 use Behat\Testwork\Call\Call;
 use Behat\Testwork\Call\CallResult;
 use DrevOps\BehatSteps\Extension\Call\FailureMessageFilter;
+use DrevOps\BehatSteps\Extension\Output\FailureOrigin;
 use DrevOps\BehatSteps\Extension\Registry\SavedValueRegistry;
 use DrevOps\BehatSteps\Tests\UnitTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -15,6 +16,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
  * Tests the filter sanitizing the messages of failures.
  */
 #[CoversClass(FailureMessageFilter::class)]
+#[CoversClass(FailureOrigin::class)]
 class FailureMessageFilterTest extends UnitTestCase {
 
   public function testMessageOfThePackageIsSanitizedInPlace(): void {

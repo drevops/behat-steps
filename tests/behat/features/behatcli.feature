@@ -121,6 +121,40 @@ Feature: Behat CLI context
       3 steps (1 passed, 1 failed, 1 skipped)
       """
 
+  @phpserver
+  Scenario Outline: A failure prints no secret or CI command of the page at any verbosity
+    Given a file named "features/output.feature" with:
+      """
+      Feature: Output
+        Scenario: A page quoting a secret
+          Given I am on "http://cli:8888/secrets.html"
+          And the path should be "/nonexisting"
+      """
+    When I run "behat --no-colors <option>"
+    Then it should fail
+    And the output should contain:
+      """
+      The current path is "/secrets.html", but it should be "/nonexisting".
+      """
+    And the output should contain:
+      """
+      <text>
+      """
+    And the output should not contain:
+      """
+      page-password
+      """
+    And the output should not contain:
+      """
+      ##[error]
+      """
+
+    Examples:
+      | option | text                                     |
+      |        | (Behat\Mink\Exception\ExpectationException) |
+      | -vv    | Stack trace:                             |
+      | -vvv   | "https:\/\/example.com\/private" # #[error] |
+
   Scenario: Test nested PyStrings using triple single quotes
     Given some behat configuration
     And scenario steps:

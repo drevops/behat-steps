@@ -46,6 +46,17 @@ class OutputSanitizerTest extends UnitTestCase {
     yield 'credentials' => ['On "https://bob:p%40w@example.com/a?b=c@d", at http://bob@example.com.', 'On "https://example.com/a?b=c@d", at http://example.com.'];
     yield 'at sign in a path' => ['http://example.com/@bob', 'http://example.com/@bob'];
     yield 'email address' => ['bob@example.com', 'bob@example.com'];
+    yield 'credentials with a backslash' => ['http://a\b:p\w@example.com/', 'http://example.com/'];
+    yield 'credentials with an at sign' => ['http://bob:p@w@example.com/', 'http://example.com/'];
+    yield 'credentials behind escaped slashes' => ['{"url":"https:\/\/bob:pw@example.com\/a@b"}', '{"url":"https:\/\/example.com\/a@b"}'];
+    yield 'credentials behind slashes escaped twice' => ['https:\\\\\/\\\\\/bob:pw@example.com\\\\\/a', 'https:\\\\\/\\\\\/example.com\\\\\/a'];
+    yield 'at sign behind escaped slashes' => ['http:\/\/example.com\/@bob', 'http:\/\/example.com\/@bob'];
+    yield 'credentials cut short' => ["visit('https://bob:sec...') http:\/\/bob:p...", "visit('https://***...') http:\/\/***..."];
+    yield 'port before an ellipsis' => ['Loading http://nginx:8080...', 'Loading http://nginx:8080...'];
+    yield 'host before an ellipsis' => ['Loading http://nginx...', 'Loading http://nginx...'];
+    yield 'long credentials' => ['http://' . str_repeat('a\b@', 50000) . 'example.com', 'http://example.com'];
+    yield 'long text without credentials' => ['http://' . str_repeat('a\b', 50000), 'http://' . str_repeat('a\b', 50000)];
+    yield 'one-time login link behind escaped slashes' => ['http:\/\/example.com\/user\/reset\/1\/1700000000\/aB-c_d\/login', 'http:\/\/example.com\/user\/reset\/1\/1700000000\/***\/login'];
     yield 'one-time login link' => ['http://example.com/user/reset/1/1700000000/aB-c_d/login?x=1', 'http://example.com/user/reset/1/1700000000/***/login?x=1'];
   }
 
