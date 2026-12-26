@@ -85,18 +85,32 @@ final class SiteHttpBrowser extends HttpBrowser {
     $url = $this->getAbsoluteUri($uri);
     $origin = SiteUrl::findOrigin($url);
 
+    $persistent = $this->server;
+
+    // The parent class merges the persistent parameters into those given.
     if ($this->redirectingOrigin !== NULL && $this->redirectingOrigin !== $origin) {
-      $dropped = ['HTTP_AUTHORIZATION', 'HTTP_COOKIE'];
-      $server = array_filter($server, static fn(int|string $key): bool => !in_array(strtoupper(str_replace('-', '_', (string) $key)), $dropped, TRUE), ARRAY_FILTER_USE_KEY);
+      $server = $this->removeHeaders($server, ['HTTP_AUTHORIZATION', 'HTTP_COOKIE']);
+      $this->server = $this->removeHeaders($this->server, ['HTTP_AUTHORIZATION', 'HTTP_COOKIE']);
     }
 
     $this->redirectingOrigin = NULL;
+    $credentials = $this->siteCredentials !== NULL && $origin === $this->siteOrigin ? SiteUrl::findCredentials($url) : NULL;
 
-    if ($this->siteCredentials !== NULL && $origin === $this->siteOrigin && SiteUrl::findCredentials($url) === $this->siteCredentials) {
+    if ($credentials !== NULL && $credentials === $this->siteCredentials) {
       $uri = SiteUrl::removeCredentials($uri);
     }
+    elseif ($credentials !== NULL && $this->removeHeaders($server + $this->server, ['HTTP_AUTHORIZATION']) === $server + $this->server) {
+      // The client prefers its option to the credentials in a URL, and a header
+      // to both.
+      $server['HTTP_AUTHORIZATION'] = 'Basic ' . base64_encode($credentials['username'] . ':' . $credentials['password']);
+    }
 
-    return parent::request($method, $uri, $parameters, $files, $server, $content, $change_history);
+    try {
+      return parent::request($method, $uri, $parameters, $files, $server, $content, $change_history);
+    }
+    finally {
+      $this->server = $persistent;
+    }
   }
 
   /**
@@ -126,6 +140,21 @@ final class SiteHttpBrowser extends HttpBrowser {
     }
 
     return parent::isCrossOriginRedirect();
+  }
+
+  /**
+   * Returns server parameters without the given headers.
+   *
+   * @param array<array-key, mixed> $server
+   *   The server parameters.
+   * @param array<int, string> $names
+   *   The parameter names of the headers, such as 'HTTP_COOKIE'.
+   *
+   * @return array<array-key, mixed>
+   *   The other parameters.
+   */
+  protected function removeHeaders(array $server, array $names): array {
+    return array_filter($server, static fn(int|string $key): bool => !in_array(strtoupper(str_replace('-', '_', (string) $key)), $names, TRUE), ARRAY_FILTER_USE_KEY);
   }
 
 }

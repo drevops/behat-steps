@@ -143,17 +143,16 @@ Both timeouts are idle timeouts: a slow download that keeps receiving data never
 
 ## How the `base_url` credentials are sent
 
-A `base_url` can hold a user name and a password, as in `https://user:pass@staging.example.com`. The 4 clients and every `browserkit_http` session send them as Symfony's `auth_basic` option, which becomes an `Authorization` header. The URL of each request leaves them out, so they aren't in the current URL, the browser's history or a `Referer` header either. Encode a special character in them, such as `%40` for `@`.
+A `base_url` can hold a user name and a password, as in `https://user:pass@staging.example.com`. The 4 clients and every `browserkit_http` session send them in an `Authorization` header, through Symfony's `auth_basic` option. The current URL, the browser's history and the `Referer` header leave them out. Encode a special character in them, such as `%40` for `@`.
 
-- They go to the scheme, host and port of `base_url` only. That covers a path, an absolute URL a step names, a link and a redirect, including a redirect that comes back from another host such as a single sign-on provider.
-- An `auth_basic` or `auth_bearer` option under `http_client_parameters` replaces them, except on the detached client and the default REST session. An `Authorization` header a step set comes before both.
-- Other credentials stay in the URL as you wrote them: those of another user, or for another host.
-- A host with characters outside ASCII, such as `bücher.example`, keeps the credentials in the URL. Write it in its encoded form, `xn--bcher-kva.example`, to have them sent as an option.
-- An `Authorization` header doesn't follow a redirect to another scheme, host or port.
+The credentials reach every request to the scheme, host and port of `base_url`. That includes an absolute URL in a step, a link and a redirect that comes back from another host. These cases differ:
 
-The result is the same with every `symfony/browser-kit` version Behat Steps allows.
+- An `auth_basic` or `auth_bearer` option under `http_client_parameters` replaces them, except on the detached client and the default REST session.
+- An `Authorization` header set by a step replaces both. The header stops at a redirect to another scheme, host or port.
+- A URL with the credentials of another user keeps them, and the request sends those instead.
+- A host with characters outside ASCII keeps the credentials in the URL. To send them as an option, write the host in its encoded form, which starts with `xn--`.
 
-A JavaScript browser has no such option, so Selenium and Chrome open `base_url` with the credentials in it.
+Selenium and Chrome have no such option, so they open `base_url` with the credentials in it.
 
 ## What the detached client carries
 

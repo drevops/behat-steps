@@ -173,7 +173,27 @@ class HttpClientFactory implements HttpClientFactoryInterface {
     // A scoping transport merges the site's options over those added through
     // 'withOptions()'. Scoping the same options to the site on top restores
     // their precedence there.
-    return $pattern === NULL ? $client : new ScopingHttpClient($client, [$pattern => $options]);
+    return $pattern === NULL ? $client : new ScopingHttpClient($client, [$pattern => static::replaceCredentials($options)]);
+  }
+
+  /**
+   * Returns options whose credentials replace those of an inner client.
+   *
+   * Symfony rejects a request with both 'auth_basic' and 'auth_bearer', and a
+   * NULL option keeps an inner client from adding its own.
+   *
+   * @param array<string, mixed> $options
+   *   Symfony HttpClient options.
+   *
+   * @return array<string, mixed>
+   *   The options, unchanged when they hold no credentials.
+   */
+  protected static function replaceCredentials(array $options): array {
+    if (!isset($options['auth_basic']) && !isset($options['auth_bearer']) && !isset($options['auth_ntlm'])) {
+      return $options;
+    }
+
+    return $options + ['auth_basic' => NULL, 'auth_bearer' => NULL];
   }
 
   /**
@@ -196,11 +216,9 @@ class HttpClientFactory implements HttpClientFactoryInterface {
     // Symfony applies 'auth_basic' only to a request without one.
     if ($identity->credentials !== NULL) {
       $options['auth_basic'] = [$identity->credentials['username'], $identity->credentials['password']];
-      // Symfony rejects a request with both, and the site can declare a token.
-      $options['auth_bearer'] = NULL;
     }
 
-    return $options;
+    return static::replaceCredentials($options);
   }
 
   /**

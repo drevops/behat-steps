@@ -915,7 +915,7 @@ To step through a Behat run in your IDE:
 
 ## Continuous integration
 
-[.github/workflows/test.yml](.github/workflows/test.yml) runs 5 jobs. The test matrix runs the unit, kernel and Behat suites, BrowserKit runs the HTTP client tests on more versions of 1 dependency, and Lint checks the code and the generated pages. Docs builds and tests the documentation site, and Docs deploy publishes it to Netlify. [.github/workflows/audit.yml](.github/workflows/audit.yml) runs the security scans described in [Audit](#audit).
+[.github/workflows/test.yml](.github/workflows/test.yml) runs 5 jobs. The test matrix runs the unit, kernel and Behat suites, and BrowserKit runs the HTTP client tests on more versions of 1 dependency. Lint checks the code and the generated pages. Docs builds and tests the documentation site, and Docs deploy publishes it to Netlify. [.github/workflows/audit.yml](.github/workflows/audit.yml) runs the security scans described in [Audit](#audit).
 
 Every workflow sets `permissions: {}` at the top, so its token starts with no access. Give each job you add its own `permissions` block with only the scopes it uses, and a comment on each scope. Check out code with `persist-credentials: false`, and install Composer dependencies with `--no-scripts` and npm dependencies with `--ignore-scripts`.
 
@@ -942,7 +942,7 @@ Coverage comes from 1 Selenium leg and 1 `chrome_headless` leg, both on Behat 3,
 
 ### BrowserKit versions
 
-The `BrowserKit` job runs the unit tests of `src/Extension/Http` on the lowest and the newest `symfony/browser-kit` of each major that `composer.json` allows, with the `symfony/http-client` of the same release. BrowserKit versions differ in the credentials they keep on a redirect, and the test matrix resolves only some of them. The job starts only the `cli` container, installs this package's own dependencies on PHP 8.4 and runs PHPUnit without [phpunit.xml](phpunit.xml), so a test in that directory can't use the fixture site. When `composer.json` allows another major, add its 2 legs.
+The `BrowserKit` job runs the unit tests of `src/Extension/Http` on the lowest and the newest `symfony/browser-kit` of each major that `composer.json` allows, with the `symfony/http-client` of the same release. BrowserKit versions differ in the credentials they keep on a redirect, and the test matrix resolves only some of them. The job starts only the `cli` container and installs this package's own dependencies on PHP 8.4. It runs PHPUnit without [phpunit.xml](phpunit.xml), so a test in that directory can't use the fixture site. When `composer.json` allows another major, add its 2 legs.
 
 ### Behat 4 legs
 

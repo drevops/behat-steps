@@ -227,6 +227,66 @@ class SiteHttpBrowserTest extends UnitTestCase {
     yield 'none' => [['timeout' => 5], static::SITE];
   }
 
+  /**
+   * Tests that credentials of another user in the URL are the ones sent.
+   */
+  #[DataProvider('dataProviderCredentialsOfAnotherUserAreSent')]
+  public function testCredentialsOfAnotherUserAreSent(string $client): void {
+    // HttpClient versions differ in whether the URL keeps the credentials.
+    $this->redirects = ['https://example.com/a' => 'https://sso.test/', 'https://alice:pw@example.com/a' => 'https://sso.test/'];
+    $browser = $this->createBrowser($client);
+
+    $browser->request('GET', 'https://alice:pw@example.com/a');
+    $browser->request('GET', 'https://alice:pw@example.com/b', [], [], ['HTTP_AUTHORIZATION' => 'Bearer t1']);
+
+    $this->assertSame(['Basic ' . base64_encode('alice:pw'), NULL, 'Bearer t1'], array_column($this->requests, 'authorization'));
+  }
+
+  public static function dataProviderCredentialsOfAnotherUserAreSent(): \Iterator {
+    yield 'bare' => ['bare'];
+    yield 'detached' => ['detached'];
+    yield 'rest' => ['rest'];
+    yield 'page' => ['page'];
+  }
+
+  public function testPersistentHeaderStaysOnItsOrigin(): void {
+    $this->redirects = ['https://example.com/a' => 'https://sso.test/'];
+    $browser = $this->createBrowser('page');
+    $browser->setServerParameter('HTTP_AUTHORIZATION', 'Bearer t1');
+
+    $browser->request('GET', 'https://example.com/a');
+    $browser->request('GET', 'https://example.com/b');
+
+    $this->assertSame(['Bearer t1', NULL, 'Bearer t1'], array_column($this->requests, 'authorization'));
+  }
+
+  /**
+   * Tests that credentials among the options of a client replace the site ones.
+   *
+   * @param array<string, mixed> $declared
+   *   The options the session declares.
+   * @param array<string, mixed> $options
+   *   The options of the client.
+   * @param string $expected
+   *   The 'Authorization' header expected.
+   */
+  #[DataProvider('dataProviderClientOptionsReplaceTheSiteCredentials')]
+  public function testClientOptionsReplaceTheSiteCredentials(array $declared, array $options, string $expected): void {
+    $factory = new HttpClientFactory(HttpClientFactory::createTransport($declared, static::BASE_URL, $this->createClient()), static::BASE_URL);
+
+    $factory->createBare($options)->request('GET', static::BASE_URL . '/a');
+    $factory->createDetached(new HttpIdentity(), $options)->request('GET', static::BASE_URL . '/a');
+
+    $this->assertSame([$expected, $expected], array_column($this->requests, 'authorization'));
+  }
+
+  public static function dataProviderClientOptionsReplaceTheSiteCredentials(): \Iterator {
+    yield 'bearer' => [[], ['auth_bearer' => 't1'], 'Bearer t1'];
+    yield 'basic' => [[], ['auth_basic' => ['api', 'secret']], 'Basic ' . base64_encode('api:secret')];
+    yield 'basic over a declared bearer' => [['auth_bearer' => 't1'], ['auth_basic' => ['api', 'secret']], 'Basic ' . base64_encode('api:secret')];
+    yield 'none' => [[], ['timeout' => 5], static::SITE];
+  }
+
   public function testIdentityReplacesDeclaredCredentials(): void {
     $this->createBrowser('detached', ['auth_bearer' => 't1'])->request('GET', static::BASE_URL . '/a');
     $this->createBrowser('detached', ['auth_basic' => ['api', 'secret']])->request('GET', static::BASE_URL . '/a');
