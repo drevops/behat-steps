@@ -20,6 +20,9 @@ custom_edit_url: null
 >  <br/><br/>
 >  The hooks are a no-op when no credentials are configured.
 >  <br/><br/>
+>  The browser sends the credentials to every host, unless the
+>  `credential_hosts` extension option limits them.
+>  <br/><br/>
 >  Skip with tag: `@behat-steps-skip:BasicAuthTrait`.
 
 ## Options

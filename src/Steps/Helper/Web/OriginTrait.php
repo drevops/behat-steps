@@ -95,7 +95,7 @@ trait OriginTrait {
   /**
    * Remove the credentials and the step headers from the browser session.
    *
-   * The session sends them to every host, and the scenario has ended, so no
+   * The session can send them to every host, and the scenario has ended, so no
    * later step needs them.
    */
   protected function originDropIdentity(): void {

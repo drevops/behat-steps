@@ -6,16 +6,24 @@ namespace DrevOps\BehatSteps\Tests\Unit\Extension\ServiceContainer;
 
 use Behat\Behat\Context\ServiceContainer\ContextExtension;
 use Behat\Mink\Driver\BrowserKitDriver;
+use Behat\Mink\Driver\Selenium2Driver;
 use Behat\MinkExtension\ServiceContainer\MinkExtension;
 use Behat\Testwork\Exception\ServiceContainer\ExceptionExtension;
 use Behat\Testwork\ServiceContainer\ExtensionManager;
+use DMore\ChromeDriver\ChromeDriver;
+use DMore\ChromeDriver\ChromePage;
+use DMore\ChromeExtension\Behat\ServiceContainer\Driver\ChromeFactory;
+use DrevOps\BehatSteps\Extension\Browser\Driver\ScopedChromeDriver;
 use DrevOps\BehatSteps\Extension\Drupal\ServiceContainer\DrupalBackendProvider;
 use DrevOps\BehatSteps\Extension\Generator\ClassGenerator;
+use DrevOps\BehatSteps\Extension\Http\CredentialScope;
 use DrevOps\BehatSteps\Extension\Http\HttpClientFactory;
+use DrevOps\BehatSteps\Extension\Http\ScopedHttpBrowser;
 use DrevOps\BehatSteps\Extension\Http\SiteHttpBrowser;
 use DrevOps\BehatSteps\Extension\ServiceContainer\BehatStepsExtension;
 use DrevOps\BehatSteps\Extension\ServiceContainer\Driver\BrowserKitFactory;
 use DrevOps\BehatSteps\Tests\Unit\Extension\Fixtures\ForeignMinkExtension;
+use DrevOps\BehatSteps\Tests\Unit\Extension\Fixtures\HeaderSendingDriver;
 use DrevOps\BehatSteps\Tests\UnitTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -183,6 +191,62 @@ class BehatStepsExtensionTest extends UnitTestCase {
     $extension->process($container);
   }
 
+  /**
+   * Tests the classes each session is built from.
+   *
+   * @param array<int, string>|null $hosts
+   *   The 'credential_hosts' option.
+   * @param class-string $expected_browser
+   *   The browser class expected for the BrowserKit session.
+   * @param class-string $expected_chrome
+   *   The driver class expected for the Chrome session.
+   */
+  #[DataProvider('dataProviderProcessLimitsTheSessions')]
+  public function testProcessLimitsTheSessions(?array $hosts, string $expected_browser, string $expected_chrome): void {
+    if (!method_exists(ChromePage::class, ScopedChromeDriver::REQUIRED_PAGE_METHOD)) {
+      $this->markTestSkipped('This Chrome driver version cannot be limited to a list of hosts.');
+    }
+
+    $drivers = $this->processSessions(['credential_hosts' => $hosts], [
+      'default' => ['browserkit_http' => NULL],
+      'REST' => ['browserkit_http' => NULL],
+      'chrome' => ['chrome' => ['api_url' => 'http://chrome.test:9222']],
+      'selenium2' => ['selenium2' => NULL],
+    ]);
+
+    $browser = $drivers['default']->getArgument(0);
+    $rest_browser = $drivers['REST']->getArgument(0);
+    $this->assertInstanceOf(Definition::class, $browser);
+    $this->assertInstanceOf(Definition::class, $rest_browser);
+    $this->assertSame($expected_browser, $browser->getClass());
+    $this->assertSame($expected_chrome, $drivers['chrome']->getClass());
+    $this->assertSame(HttpBrowser::class, $rest_browser->getClass());
+    $this->assertSame(Selenium2Driver::class, $drivers['selenium2']->getClass());
+
+    if ($hosts === NULL) {
+      return;
+    }
+
+    $scope = $browser->getArgument(3);
+    $this->assertInstanceOf(Definition::class, $scope);
+    $this->assertSame($scope, $drivers['chrome']->getArgument(4));
+    $this->assertSame(CredentialScope::class, $scope->getClass());
+    $this->assertSame(['http://example.com', $hosts], $scope->getArguments());
+  }
+
+  public static function dataProviderProcessLimitsTheSessions(): \Iterator {
+    yield 'no list' => [NULL, HttpBrowser::class, ChromeDriver::class];
+    yield 'an empty list' => [[], ScopedHttpBrowser::class, ScopedChromeDriver::class];
+    yield 'a listed host' => [['files.example.com'], ScopedHttpBrowser::class, ScopedChromeDriver::class];
+  }
+
+  public function testProcessRejectsDriverItCannotLimit(): void {
+    $this->expectException(InvalidConfigurationException::class);
+    $this->expectExceptionMessage(sprintf('The "credential_hosts" setting under "behat_steps" cannot limit the session "default", because its browser driver "%s" is not one that Behat Steps can limit.', HeaderSendingDriver::class));
+
+    $this->processSessions(['credential_hosts' => []], ['default' => ['browserkit_http' => NULL]], HeaderSendingDriver::class);
+  }
+
   public function testProcessDefinesTheTransportWithoutMink(): void {
     $extension = new BehatStepsExtension();
     $container = $this->load([], $extension);
@@ -336,6 +400,7 @@ class BehatStepsExtensionTest extends UnitTestCase {
     yield 'login_field' => ['login_field', 'name'];
     yield 'login_wait' => ['login_wait', 0];
     yield 'allowed_hosts' => ['allowed_hosts', NULL];
+    yield 'credential_hosts' => ['credential_hosts', NULL];
     yield 'steps' => ['steps', []];
     yield 'text' => [
       'text',
@@ -359,22 +424,25 @@ class BehatStepsExtensionTest extends UnitTestCase {
   }
 
   /**
-   * Tests that the allowed hosts reach the parameters as a list.
+   * Tests that each option listing hosts reaches the parameters.
    *
    * @param array<array-key, string>|null $hosts
    *   The option's value.
    * @param array<int, string>|null $expected
    *   The value the parameters are expected to hold.
    */
-  #[DataProvider('dataProviderAllowedHostsReachTheParameters')]
-  public function testAllowedHostsReachTheParameters(?array $hosts, ?array $expected): void {
-    $parameters = $this->load(['allowed_hosts' => $hosts])->getParameter('behat_steps.parameters');
+  #[DataProvider('dataProviderHostListsReachTheParameters')]
+  public function testHostListsReachTheParameters(?array $hosts, ?array $expected): void {
+    $container = $this->load(['allowed_hosts' => $hosts, 'credential_hosts' => $hosts]);
+    $parameters = $container->getParameter('behat_steps.parameters');
 
     $this->assertIsArray($parameters);
     $this->assertSame($expected, $parameters['allowed_hosts']);
+    $this->assertSame($expected, $parameters['credential_hosts']);
+    $this->assertSame($expected, $container->getParameter(BehatStepsExtension::CREDENTIAL_HOSTS_PARAMETER));
   }
 
-  public static function dataProviderAllowedHostsReachTheParameters(): \Iterator {
+  public static function dataProviderHostListsReachTheParameters(): \Iterator {
     yield 'no value' => [NULL, NULL];
     yield 'an empty list' => [[], []];
     yield 'host names' => [['sso.example.com', 'localhost', 'my_service'], ['sso.example.com', 'localhost', 'my_service']];
@@ -660,6 +728,40 @@ class BehatStepsExtensionTest extends UnitTestCase {
     $extension->initialize(new ExtensionManager([$mink]));
 
     return $mink;
+  }
+
+  /**
+   * Processes the extension against Mink sessions and returns their drivers.
+   *
+   * @param array<string, mixed> $config
+   *   The extension configuration.
+   * @param array<string, mixed> $sessions
+   *   The Mink sessions, before schema normalization.
+   * @param class-string|null $driver_class
+   *   The driver class to give every session first, or NULL to keep Mink's.
+   *
+   * @return array<string, \Symfony\Component\DependencyInjection\Definition>
+   *   The driver definitions, keyed by session name.
+   */
+  protected function processSessions(array $config, array $sessions, ?string $driver_class = NULL): array {
+    $extension = new BehatStepsExtension();
+    $mink = $this->initializeMink($extension);
+    $mink->registerDriverFactory(new ChromeFactory());
+    $container = $this->load($config, $extension);
+    $mink->load($container, $this->processMinkConfig($mink, ['base_url' => 'http://example.com', 'sessions' => $sessions]));
+
+    $drivers = [];
+
+    foreach ($container->getDefinition('mink')->getMethodCalls() as [, [$name, $session]]) {
+      $this->assertInstanceOf(Definition::class, $session);
+      $driver = $session->getArgument(0);
+      $this->assertInstanceOf(Definition::class, $driver);
+      $drivers[$name] = $driver_class === NULL ? $driver : $driver->setClass($driver_class);
+    }
+
+    $extension->process($container);
+
+    return $drivers;
   }
 
   /**

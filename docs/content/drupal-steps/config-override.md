@@ -35,6 +35,9 @@ custom_edit_url: null
 >  The signal is applied before every step because some steps reset headers
 >  set earlier in the scenario.
 >  <br/><br/>
+>  The browser sends the header to every host, unless the `credential_hosts`
+>  extension option limits it.
+>  <br/><br/>
 >  Limitations:
 >  - The request header reaches the SUT only on a browser driver providing
 >  `RequestHeaderCapabilityInterface`. A WebDriver session carries no request

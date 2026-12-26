@@ -45,6 +45,11 @@ trait BehatCliTrait {
   protected const array BEHAT_CLI_INHERENT_TRAITS = ['Helper\\Drupal\\AuthTrait', 'Helper\\Drupal\\StaticCacheTrait'];
 
   /**
+   * Base URL of the fixture site.
+   */
+  protected const string BEHAT_CLI_BASE_URL = 'http://nginx:8080';
+
+  /**
    * Message selectors every generated configuration declares.
    *
    * The message steps appear as setup throughout the generated scenarios, and
@@ -74,12 +79,24 @@ trait BehatCliTrait {
    */
   protected string $behatCliExtensionOptions = '';
 
+  /**
+   * Base URL the generated configuration declares.
+   */
+  protected string $behatCliBaseUrl = self::BEHAT_CLI_BASE_URL;
+
+  /**
+   * JavaScript session the generated configuration declares.
+   */
+  protected string $behatCliJavascriptSession = 'selenium2';
+
   #[BeforeScenario]
   public function behatCliBeforeScenario(BeforeScenarioScope $scope): void {
     $this->behatCliConfiguredBackends = ['drupal', 'blackbox'];
     $this->behatCliStepsConfig = '';
     $this->behatCliContextArguments = '';
     $this->behatCliExtensionOptions = '';
+    $this->behatCliBaseUrl = self::BEHAT_CLI_BASE_URL;
+    $this->behatCliJavascriptSession = 'selenium2';
     $this->behatCliCopyFixtures();
 
     $traits = [];
@@ -285,6 +302,25 @@ EOL;
   }
 
   /**
+   * Declare the base URL of the generated configuration.
+   */
+  #[Given('a configuration with the base URL :url')]
+  public function behatCliSetBaseUrl(string $url): void {
+    $this->behatCliBaseUrl = $url;
+  }
+
+  /**
+   * Declare the JavaScript session of the generated configuration.
+   *
+   * The session is "selenium2", or "chrome" for headless Chrome driven over the
+   * DevTools Protocol.
+   */
+  #[Given('a configuration with the JavaScript session :session')]
+  public function behatCliSetJavascriptSession(string $session): void {
+    $this->behatCliJavascriptSession = $session;
+  }
+
+  /**
    * Render the backend list as the PHP array literal the config holds.
    */
   protected function behatCliRenderConfiguredBackends(): string {
@@ -347,6 +383,7 @@ use Behat\Config\Profile;
 use Behat\Config\Suite;
 use Behat\MinkExtension\Context\MinkContext;
 use Behat\MinkExtension\ServiceContainer\MinkExtension;
+use DMore\ChromeExtension\Behat\ServiceContainer\ChromeExtension;
 use DrevOps\BehatPhpServer\PhpServerContext;
 use DrevOps\BehatScreenshotExtension\Context\ScreenshotContext;
 use DrevOps\BehatScreenshotExtension\ServiceContainer\BehatScreenshotExtension;
@@ -361,13 +398,14 @@ $suite = (new Suite('default'))
 
 $profile = (new Profile('default'))
   ->withSuite($suite)
+  ->withExtension(new Extension(ChromeExtension::class))
   ->withExtension(new Extension(MinkExtension::class, [
-    'base_url' => 'http://nginx:8080',
+    'base_url' => {{BASE_URL}},
     'files_path' => '%paths.base%/tests/behat/fixtures',
     'browser_name' => 'chrome',
-    'javascript_session' => 'selenium2',
+    'javascript_session' => {{JAVASCRIPT_SESSION}},
     'sessions' => [
-      'browserkit_http' => ['browserkit_http' => NULL],
+      'browserkit_http' => ['browserkit_http' => NULL],{{CHROME_SESSION}}
       'selenium2' => [
         'selenium2' => [
           'wd_host' => 'http://chrome:4444/wd/hub',
@@ -406,6 +444,9 @@ EOL;
 
     $content = strtr($content, [
       '{{COVERAGE_EXTENSION}}' => $coverage_extension,
+      '{{BASE_URL}}' => var_export($this->behatCliBaseUrl, TRUE),
+      '{{CHROME_SESSION}}' => $this->behatCliJavascriptSession === 'chrome' ? "\n      'chrome' => ['chrome' => ['api_url' => 'http://chrome_headless:9222']]," : '',
+      '{{JAVASCRIPT_SESSION}}' => var_export($this->behatCliJavascriptSession, TRUE),
       '{{DRUPAL_ROOT}}' => var_export($root . '/build/web', TRUE),
       '{{CONFIGURED_BACKENDS}}' => $this->behatCliRenderConfiguredBackends(),
       '{{DRUSH_BACKEND}}' => $this->behatCliRenderDrushBackend(),

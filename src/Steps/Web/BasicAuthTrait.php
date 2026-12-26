@@ -22,6 +22,9 @@ use DrevOps\BehatSteps\Extension\Config\Option;
  *
  * The hooks are a no-op when no credentials are configured.
  *
+ * The browser sends the credentials to every host, unless the
+ * `credential_hosts` extension option limits them.
+ *
  * Skip with tag: `@behat-steps-skip:BasicAuthTrait`.
  *
  * @title Basic authentication

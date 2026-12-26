@@ -5,16 +5,24 @@ declare(strict_types=1);
 namespace DrevOps\BehatSteps\Extension\ServiceContainer;
 
 use Behat\Behat\Context\ServiceContainer\ContextExtension;
+use Behat\Mink\Driver\BrowserKitDriver;
+use Behat\Mink\Driver\CoreDriver;
 use Behat\Mink\Element\DocumentElement as UpstreamDocumentElement;
 use Behat\MinkExtension\ServiceContainer\MinkExtension;
 use Behat\Testwork\ServiceContainer\Extension as ExtensionInterface;
 use Behat\Testwork\ServiceContainer\ExtensionManager;
+use DMore\ChromeDriver\ChromeDriver;
+use DMore\ChromeDriver\ChromePage;
 use DrevOps\BehatSteps\Extension\Auth\Authenticator;
+use DrevOps\BehatSteps\Extension\Browser\Driver\ScopedChromeDriver;
 use DrevOps\BehatSteps\Extension\Browser\Element\DocumentElement;
 use DrevOps\BehatSteps\Extension\Drupal\ServiceContainer\DrupalBackendProvider;
 use DrevOps\BehatSteps\Extension\Generator\ClassGenerator;
+use DrevOps\BehatSteps\Extension\Http\CredentialScope;
 use DrevOps\BehatSteps\Extension\Http\HttpClientFactory;
+use DrevOps\BehatSteps\Extension\Http\ScopedHttpBrowser;
 use DrevOps\BehatSteps\Extension\ServiceContainer\Driver\BrowserKitFactory;
+use Symfony\Component\BrowserKit\HttpBrowser;
 use Symfony\Component\Config\Definition\Builder\ArrayNodeDefinition;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\Config\FileLocator;
@@ -42,6 +50,11 @@ final class BehatStepsExtension implements ExtensionInterface {
    * Container parameter holding whether experimental fallbacks rethrow.
    */
   public const string EXPERIMENTAL_STRICT_PARAMETER = 'behat_steps.experimental.strict';
+
+  /**
+   * Container parameter holding the hosts that receive the credentials.
+   */
+  public const string CREDENTIAL_HOSTS_PARAMETER = 'behat_steps.credential_hosts';
 
   /**
    * Service ID of the transport the detached and bare browsers send through.
@@ -119,6 +132,7 @@ final class BehatStepsExtension implements ExtensionInterface {
     $this->processBackends($container);
     $this->processClassGenerator($container);
     $this->processHttpClient($container);
+    $this->processCredentialScope($container);
   }
 
   /**
@@ -213,7 +227,16 @@ final class BehatStepsExtension implements ExtensionInterface {
           . '  - sso.example.com' . PHP_EOL
           . '  - accounts.example.com' . PHP_EOL)
         ->validate()
-          ->always(static fn(mixed $hosts): ?array => self::validateAllowedHosts($hosts))
+          ->always(static fn(mixed $hosts): ?array => self::validateHosts('allowed_hosts', $hosts))
+        ->end()
+      ->end()
+      ->variableNode('credential_hosts')
+        ->defaultNull()
+        ->info('The hosts, besides the one of Mink\'s "base_url", that the browser session sends its basic-auth credentials and the headers the steps set to. Without a list, the default, BrowserKit and Chrome send both to every host the browser visits, after a redirect too. With one, a request to any other host gets neither. An empty list sends them to the site only, which matches by the scheme, host and port of "base_url". An entry is a whole host name, without a scheme, a port, a path or a wildcard, and it matches every scheme and port of that host. Selenium2 sends no headers, and its browser sends the credentials in "base_url" to that site only, so a list changes nothing there. The "http_client_parameters" of a session still apply to every host, and a session named "rest" isn\'t limited. The Chrome session needs "dmore/chrome-mink-driver" 2.11.2 or newer.' . PHP_EOL
+          . '  - www.example.com' . PHP_EOL
+          . '  - files.example.com' . PHP_EOL)
+        ->validate()
+          ->always(static fn(mixed $hosts): ?array => self::validateHosts('credential_hosts', $hosts))
         ->end()
       ->end()
       ->arrayNode('steps')
@@ -346,6 +369,7 @@ final class BehatStepsExtension implements ExtensionInterface {
     $container->setParameter('behat_steps.parameters', $config);
     $container->setParameter('behat_steps.regions', $regions);
     $container->setParameter(self::BACKENDS_PARAMETER, $config['backends'] ?? []);
+    $container->setParameter(self::CREDENTIAL_HOSTS_PARAMETER, $config['credential_hosts'] ?? NULL);
     $container->setParameter(self::EXPERIMENTAL_STRICT_PARAMETER, (bool) ($config['experimental']['strict'] ?? FALSE));
   }
 
@@ -402,8 +426,10 @@ final class BehatStepsExtension implements ExtensionInterface {
   }
 
   /**
-   * Validates the 'allowed_hosts' option.
+   * Validates an option that lists hosts.
    *
+   * @param string $option
+   *   The option's name.
    * @param mixed $hosts
    *   The option's value, as written.
    *
@@ -413,13 +439,13 @@ final class BehatStepsExtension implements ExtensionInterface {
    * @throws \Symfony\Component\Config\Definition\Exception\InvalidConfigurationException
    *   When the value is not a list, or an entry is not a host name.
    */
-  protected static function validateAllowedHosts(mixed $hosts): ?array {
+  protected static function validateHosts(string $option, mixed $hosts): ?array {
     if ($hosts === NULL) {
       return NULL;
     }
 
     if (!is_array($hosts)) {
-      throw new InvalidConfigurationException(sprintf('The "allowed_hosts" setting under "%s" is not a list. Write each host as an entry of a list.', self::CONFIG_KEY));
+      throw new InvalidConfigurationException(sprintf('The "%s" setting under "%s" is not a list. Write each host as an entry of a list.', $option, self::CONFIG_KEY));
     }
 
     foreach ($hosts as $host) {
@@ -427,7 +453,7 @@ final class BehatStepsExtension implements ExtensionInterface {
       $is_ipv6 = is_string($host) && preg_match('/^\[(.+)\]\z/', $host, $matches) === 1 && filter_var($matches[1], FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== FALSE;
 
       if (!is_string($host) || (!$is_ipv6 && preg_match('/^[^\s:\/\\\\?#@*\[\]]+\z/', $host) !== 1)) {
-        throw new InvalidConfigurationException(sprintf('The "allowed_hosts" list under "%s" holds %s, which is not a host name. Write each entry as a host such as "sso.example.com", without a scheme, a port, a path or a wildcard.', self::CONFIG_KEY, is_string($host) ? '"' . $host . '"' : 'a value of the type "' . get_debug_type($host) . '"'));
+        throw new InvalidConfigurationException(sprintf('The "%s" list under "%s" holds %s, which is not a host name. Write each entry as a host such as "sso.example.com", without a scheme, a port, a path or a wildcard.', $option, self::CONFIG_KEY, is_string($host) ? '"' . $host . '"' : 'a value of the type "' . get_debug_type($host) . '"'));
       }
     }
 
@@ -551,22 +577,109 @@ final class BehatStepsExtension implements ExtensionInterface {
    *   The definition, or NULL when Mink registers no session by that name.
    */
   protected function findSessionDriver(ContainerBuilder $container, string $name): ?Definition {
+    return $this->collectSessionDrivers($container)[strtolower($name)] ?? NULL;
+  }
+
+  /**
+   * Collects the browser driver definitions of the sessions Mink registers.
+   *
+   * @param \Symfony\Component\DependencyInjection\ContainerBuilder $container
+   *   The container holding Mink's service.
+   *
+   * @return array<string, \Symfony\Component\DependencyInjection\Definition>
+   *   The definitions, keyed by session name in lowercase.
+   */
+  protected function collectSessionDrivers(ContainerBuilder $container): array {
     if (!$container->hasDefinition(MinkExtension::MINK_ID)) {
-      return NULL;
+      return [];
     }
 
+    $drivers = [];
+
     foreach ($container->getDefinition(MinkExtension::MINK_ID)->getMethodCalls() as [$method, $arguments]) {
-      if ($method !== 'registerSession' || !is_string($arguments[0] ?? NULL) || strtolower($arguments[0]) !== strtolower($name)) {
+      $session = $arguments[1] ?? NULL;
+
+      if ($method !== 'registerSession' || !is_string($arguments[0] ?? NULL) || !$session instanceof Definition) {
         continue;
       }
 
-      $session = $arguments[1] ?? NULL;
-      $driver = $session instanceof Definition ? $session->getArgument(0) : NULL;
+      $driver = $session->getArgument(0);
 
-      return $driver instanceof Definition ? $driver : NULL;
+      if ($driver instanceof Definition) {
+        $drivers[strtolower($arguments[0])] = $driver;
+      }
     }
 
-    return NULL;
+    return $drivers;
+  }
+
+  /**
+   * Limits the credentials and step headers of each session to their hosts.
+   *
+   * The REST session is left out, because it can belong to an API on another
+   * host.
+   *
+   * @throws \Symfony\Component\Config\Definition\Exception\InvalidConfigurationException
+   *   When a session sends headers through a driver that cannot be limited.
+   */
+  protected function processCredentialScope(ContainerBuilder $container): void {
+    $hosts = $container->hasParameter(self::CREDENTIAL_HOSTS_PARAMETER) ? $container->getParameter(self::CREDENTIAL_HOSTS_PARAMETER) : NULL;
+
+    if (!is_array($hosts)) {
+      return;
+    }
+
+    $base_url = $container->hasParameter('mink.base_url') ? $container->getParameter('mink.base_url') : NULL;
+    $scope = new Definition(CredentialScope::class, [is_string($base_url) ? $base_url : NULL, $hosts]);
+
+    foreach ($this->collectSessionDrivers($container) as $name => $driver) {
+      if ($name !== self::REST_SESSION) {
+        $this->limitSessionDriver($name, $driver, $scope);
+      }
+    }
+  }
+
+  /**
+   * Swaps in the classes that limit where a browser driver sends its headers.
+   *
+   * @param string $name
+   *   The session name.
+   * @param \Symfony\Component\DependencyInjection\Definition $driver
+   *   The browser driver definition of the session.
+   * @param \Symfony\Component\DependencyInjection\Definition $scope
+   *   The definition of the hosts to send the headers to.
+   *
+   * @throws \Symfony\Component\Config\Definition\Exception\InvalidConfigurationException
+   *   When the driver sends headers and cannot be limited.
+   */
+  protected function limitSessionDriver(string $name, Definition $driver, Definition $scope): void {
+    $class = (string) $driver->getClass();
+    $browser = $class === BrowserKitDriver::class ? $driver->getArgument(0) : NULL;
+
+    if ($browser instanceof Definition && $browser->getClass() === HttpBrowser::class) {
+      $browser->setClass(ScopedHttpBrowser::class)->setArgument(3, $scope);
+
+      return;
+    }
+
+    if ($class === ChromeDriver::class) {
+      if (!method_exists(ChromePage::class, ScopedChromeDriver::REQUIRED_PAGE_METHOD)) {
+        // @codeCoverageIgnoreStart
+        throw new InvalidConfigurationException(sprintf('The "credential_hosts" setting under "%s" needs "dmore/chrome-mink-driver" 2.11.2 or newer for the session "%s". Update the package, or remove the setting.', self::CONFIG_KEY, $name));
+        // @codeCoverageIgnoreEnd
+      }
+
+      $driver->setClass(ScopedChromeDriver::class)->setArgument(4, $scope);
+
+      return;
+    }
+
+    // A driver that keeps the methods of Mink's base class sends neither.
+    foreach (['setBasicAuth', 'setRequestHeader'] as $method) {
+      if (!method_exists($class, $method) || (new \ReflectionMethod($class, $method))->getDeclaringClass()->getName() !== CoreDriver::class) {
+        throw new InvalidConfigurationException(sprintf('The "credential_hosts" setting under "%s" cannot limit the session "%s", because its browser driver "%s" is not one that Behat Steps can limit. Remove the setting or the session.', self::CONFIG_KEY, $name, $class));
+      }
+    }
   }
 
   /**

@@ -15,7 +15,7 @@ The extension layer, `src/Extension`, connects Behat Steps to Behat and Mink. `B
 
 Each entry names a place where Behat or Mink lets an extension in, then the piece Behat Steps adds there:
 
-- Configuration: `BehatStepsExtension::configure()` declares the `behat_steps` key. It holds `backends`, `regions`, `steps`, `blackbox` and `experimental`, plus 4 login settings: `login_field`, `login_wait`, `text` and `selectors`. `allowed_hosts` limits the hosts the login and the email link steps use. `DrupalBackendProvider` adds the `drupal` and `drush` settings.
+- Configuration: `BehatStepsExtension::configure()` declares the `behat_steps` key. It holds `backends`, `regions`, `steps`, `blackbox` and `experimental`, plus 4 login settings: `login_field`, `login_wait`, `text` and `selectors`. `allowed_hosts` limits the hosts the login and the email link steps use, and `credential_hosts` limits the hosts that receive the browser session's credentials and step headers. `DrupalBackendProvider` adds the `drupal` and `drush` settings.
 - Context initializers: `BackendAwareInitializer` hands each context Behat builds on `WebRawContext` the services that [What your context receives](#what-your-context-receives) lists.
 - Event dispatcher: `SkipTagListener` and then `BackendListener` run as each scenario starts. The first rejects a `@behat-steps-skip:` tag that names no composed trait, and the second sets the backend order, publishes the scenario's tags and clears the saved values. After the last scenario, `ExperimentalListener` lists the experimental code paths the run took.
 - Call filters: `SavedValueFilter` replaces each `{{ name }}` token in a step's arguments with the value an earlier step saved. It runs after Behat has applied every `#[Transform]`. A step marked `#[KeepSavedValueTokens]` receives its tokens as written and escapes each value itself. The filter also checks the saved values in the file and field steps of Mink's `MinkContext`, because those steps don't check them.
@@ -23,7 +23,7 @@ Each entry names a place where Behat or Mink lets an extension in, then the piec
 - Exception stringers: `FailureStringer` applies the same rules to the whole text Behat prints for that failure. With `-vvv`, that text also holds an excerpt of the page, the previous exceptions and the stack trace. A stringer your project registers at the default priority runs first.
 - Attribute readers: `HookAttributeReader` turns `#[BeforeNodeCreate]` and the other creation hook attributes into hooks.
 - Class generator: `ClassGenerator` writes the starter context of `behat --init`, which extends `WebRawContext`.
-- Mink's browser driver factories: `BrowserKitFactory` builds `browserkit_http` sessions as Mink does and records their `http_client_parameters` for the HTTP clients. Each session gets a cookie jar that scopes cookies as a browser does, and a browser that keeps the `base_url` credentials out of its URLs.
+- Mink's browser driver factories: `BrowserKitFactory` builds `browserkit_http` sessions as Mink does and records their `http_client_parameters` for the HTTP clients. Each session gets a cookie jar that scopes cookies as a browser does, and a browser that keeps the `base_url` credentials out of its URLs. With `credential_hosts` set, the extension then swaps `ScopedHttpBrowser` into each of those sessions and `ScopedChromeDriver` into each Chrome session, apart from a session named `rest`. Both ask `CredentialScope` which hosts receive the credentials and step headers.
 - Mink's selectors: `RegionSelector` adds the `region` selector, which turns a region name from `regions` into its CSS.
 - Mink's `DocumentElement`: a `DocumentElement` of Behat Steps' own takes its place, so the page text a step reads matches what a browser renders.
 
@@ -58,8 +58,8 @@ The trait stays a plain trait that holds steps, hooks and helpers. The context t
 The layer also holds these pieces:
 
 - `Prerequisite` and `PrerequisiteReader` let a trait declare what it needs from the site in a `<prefix>Prerequisites()` method. `WebRawContext::assertPrerequisites()` checks the declaration and fails the scenario with a message that names what's missing.
-- `Extension\Browser` holds the browser capabilities, 1 adapter per browser driver and the resolver behind `browserDriverFor()`. [Browsers](../guides/browsers.md) compares what each browser driver provides.
-- `Extension\Http` holds the factory behind the detached and bare clients and the default REST session, the browser that keeps the `base_url` credentials out of its URLs, and the cookie jar that decides which hosts a cookie goes to, which [HTTP clients](../guides/http-clients.md) covers.
+- `Extension\Browser` holds the browser capabilities, 1 adapter per browser driver, the resolver behind `browserDriverFor()` and the Chrome browser driver that limits where headers go. [Browsers](../guides/browsers.md) compares what each browser driver provides.
+- `Extension\Http` holds the factory behind the detached and bare clients and the default REST session, the browser that keeps the `base_url` credentials out of its URLs, the one that also limits which hosts receive the credentials and step headers, and the cookie jar that decides which hosts a cookie goes to, which [HTTP clients](../guides/http-clients.md) covers.
 
 ## The Drupal half
 

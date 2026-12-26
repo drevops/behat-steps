@@ -51,6 +51,9 @@ These classes are where the library plugs into Behat, Mink and Symfony:
 | `Extension\ServiceContainer\Driver\BrowserKitFactory` | `Behat\MinkExtension\ServiceContainer\Driver\BrowserKitFactory`, which it replaces for `browserkit_http` sessions |
 | `Extension\Http\ScopedCookieJar` | `Symfony\Component\BrowserKit\CookieJar` |
 | `Extension\Http\SiteHttpBrowser` | `Symfony\Component\BrowserKit\HttpBrowser` |
+| `Extension\Http\ScopedHttpBrowser` | `Extension\Http\SiteHttpBrowser`, which it replaces when `credential_hosts` is set |
+| `Extension\Browser\Driver\ScopedChromeDriver` | `DMore\ChromeDriver\ChromeDriver`, which it replaces when `credential_hosts` is set |
+| `Extension\Browser\Driver\ScopedChromePage` | `DMore\ChromeDriver\ChromePage`, the connection to 1 page of `ScopedChromeDriver` |
 | `Extension\Context\Initializer\BackendAwareInitializer` | `Behat\Behat\Context\Initializer\ContextInitializer` |
 | `Extension\Call\SavedValueFilter` | `Behat\Testwork\Call\Filter\CallFilter` |
 | `Extension\Call\FailureMessageFilter` | `Behat\Testwork\Call\Filter\ResultFilter` |

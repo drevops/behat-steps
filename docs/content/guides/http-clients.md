@@ -164,6 +164,41 @@ The detached client sends what makes the site recognize the scenario's visitor:
 
 Headers and credentials go to the site's own host only. Each cookie goes [where a browser would send it](#where-a-cookie-goes). While an iframe of another site is selected, the browser reports the iframe's cookies, and the client leaves them out. A download link or an hreflang alternate on another domain gets a request with none of the scenario's identity. So a multi-domain site whose other domains sit behind the same basic auth returns 401 on those domains.
 
+## What the browser session carries
+
+The browser session has the same credentials and step headers as the detached client. Without further settings, BrowserKit and Chrome send both to every host the scenario visits, and to the hosts it's redirected to. Newer BrowserKit versions drop the credentials on a redirect to another host, but not the other headers.
+
+To keep both on your site, set the `credential_hosts` option to a list. An empty list means the site only, matched by the scheme, host and port of `base_url`:
+
+```php
+->withExtension(new Extension(BehatStepsExtension::class, [
+  'credential_hosts' => [],
+]))
+```
+
+When several hosts sit behind the same basic auth, list the others:
+
+```php
+->withExtension(new Extension(BehatStepsExtension::class, [
+  'credential_hosts' => ['www.example.com', 'files.example.com'],
+]))
+```
+
+An entry is a whole host name, and it matches every scheme and port of that host. The rule covers a direct visit, a link, a form and each hop of a redirect, so a visitor sent to a single sign-on provider and back carries the credentials on your site only.
+
+Here's what each browser driver does with a list:
+
+- BrowserKit sends any other host only what the browser sets itself. The `Referer` header is cut to the scheme and host of the page.
+- Chrome adds the headers to each request for a covered host, scripts and images included. The browser holds each of those requests until PHP answers, and PHP answers only while a step talks to the browser. So during a fixed wait, such as `I wait for 5 seconds`, a request the page starts can stay on hold until the wait ends. Wait for an element or a text instead. The Chrome session needs `dmore/chrome-mink-driver` 2.11.2 or newer, and Behat stops at startup on an older one.
+- Selenium2 can't send step headers, and the browser itself keeps the credentials in `base_url` on that site. A list changes nothing, so a listed host doesn't receive the credentials either.
+- On any other browser driver that sends request headers, Behat stops at startup, because the headers can't be limited.
+
+The option leaves these alone:
+
+- The `http_client_parameters` of a session, which are connection settings. A `headers` or `auth_basic` value there still goes to every host.
+- A session named `rest`, which can belong to an API on another host.
+- The detached client, which sends headers and credentials to the site's own host only, whatever the list holds.
+
 ## Where a cookie goes
 
 Behat Steps scopes a cookie by the rules a browser follows, whether it's sent by the detached client, the REST session or a `browserkit_http` session:
