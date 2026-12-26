@@ -126,7 +126,7 @@ Feature: Check that BasicAuthTrait works
       | browser         | session | tag         |
       | headless Chrome | chrome  | @javascript |
 
-  @test-trait:BasicAuthTrait
+  @test-trait:BasicAuthTrait,WaitTrait
   Scenario: Assert that Selenium keeps the credentials of the base URL on the site
     Given a configuration with the base URL "http://bob:pw@cli:8888"
     And a configuration with the extension options:
@@ -139,6 +139,7 @@ Feature: Check that BasicAuthTrait works
       When I visit "/identity.php?challenge=1&target=http://nginx:8080/mysite_core/test-request-echo"
       Then I should see "Authorization: Basic Ym9iOnB3"
       When I press "Send to the target"
+      And I wait for the text "field=sent" to appear
       Then the response should contain "field=sent"
       And the response should not contain "authorization:"
       """

@@ -75,7 +75,8 @@ final class ScopedChromePage extends ChromePage {
       $headers[] = ['name' => (string) $name, 'value' => (string) $value];
     }
 
-    $this->sendWithoutWaiting('Fetch.continueRequest', ['requestId' => $data['params']['requestId'], 'headers' => $headers]);
+    $request_id = $data['params']['requestId'];
+    $this->sendWithoutWaiting('Fetch.continueRequest', ['requestId' => $request_id, 'headers' => $headers]);
 
     return FALSE;
   }

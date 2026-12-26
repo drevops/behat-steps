@@ -45,7 +45,7 @@ class ScopedChromeDriverTest extends UnitTestCase {
   protected function setUp(): void {
     parent::setUp();
 
-    if (!method_exists(ChromePage::class, ScopedChromeDriver::REQUIRED_PAGE_METHOD)) {
+    if (!(new \ReflectionClass(ChromePage::class))->hasMethod(ScopedChromeDriver::REQUIRED_PAGE_METHOD)) {
       $this->markTestSkipped('This Chrome driver version cannot be limited to a list of hosts.');
     }
   }
@@ -84,12 +84,12 @@ class ScopedChromeDriverTest extends UnitTestCase {
       $driver->setRequestHeader($name, $value);
     }
 
-    $this->sent = [];
     $this->pending[] = ['method' => 'Fetch.requestPaused', 'params' => ['requestId' => 'r1', 'request' => ['url' => $url, 'headers' => ['Accept' => '*/*', 'x-token' => 'page']]]];
     $this->readPage($driver)->send('Page.reload');
 
-    $params = $this->sent[1]['params'] ?? NULL;
-    $this->assertSame('Fetch.continueRequest', $this->sent[1]['method']);
+    $sent = array_column($this->sent, 'params', 'method');
+    $this->assertArrayHasKey('Fetch.continueRequest', $sent);
+    $params = $sent['Fetch.continueRequest'];
     $this->assertIsArray($params);
     $this->assertSame('r1', $params['requestId']);
     $this->assertSame($expected, isset($params['headers']) ? array_column($params['headers'], 'value', 'name') : NULL);

@@ -203,7 +203,7 @@ class BehatStepsExtensionTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderProcessLimitsTheSessions')]
   public function testProcessLimitsTheSessions(?array $hosts, string $expected_browser, string $expected_chrome): void {
-    if (!method_exists(ChromePage::class, ScopedChromeDriver::REQUIRED_PAGE_METHOD)) {
+    if (!(new \ReflectionClass(ChromePage::class))->hasMethod(ScopedChromeDriver::REQUIRED_PAGE_METHOD)) {
       $this->markTestSkipped('This Chrome driver version cannot be limited to a list of hosts.');
     }
 

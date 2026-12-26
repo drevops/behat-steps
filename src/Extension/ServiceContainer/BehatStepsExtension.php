@@ -663,7 +663,7 @@ final class BehatStepsExtension implements ExtensionInterface {
     }
 
     if ($class === ChromeDriver::class) {
-      if (!method_exists(ChromePage::class, ScopedChromeDriver::REQUIRED_PAGE_METHOD)) {
+      if (!(new \ReflectionClass(ChromePage::class))->hasMethod(ScopedChromeDriver::REQUIRED_PAGE_METHOD)) {
         // @codeCoverageIgnoreStart
         throw new InvalidConfigurationException(sprintf('The "credential_hosts" setting under "%s" needs "dmore/chrome-mink-driver" 2.11.2 or newer for the session "%s". Update the package, or remove the setting.', self::CONFIG_KEY, $name));
         // @codeCoverageIgnoreEnd
