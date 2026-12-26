@@ -110,13 +110,15 @@ class ScopedHttpBrowserTest extends UnitTestCase {
     $this->assertNull($this->readRequestHeader(0, 'X-Token'));
   }
 
-  public function testRedirectDoesNotRepeatTheBodyType(): void {
-    $browser = $this->createBrowser(['http://example.com/submit' => 'http://example.com/done']);
+  public function testRedirectToAnotherHostDropsTheBodyType(): void {
+    $browser = $this->createBrowser(['http://example.com/submit' => 'http://other.test/done']);
 
     $browser->request('POST', 'http://example.com/submit', [], [], static::SERVER + ['CONTENT_TYPE' => 'application/json'], '{"a":1}');
 
     $this->assertSame('GET', $this->requests[1]['method']);
-    $this->assertSame('t1', $this->readRequestHeader(1, 'X-Token'));
+    $this->assertSame('application/json', $this->readRequestHeader(0, 'Content-Type'));
+    $this->assertNull($this->readRequestHeader(1, 'Content-Type'));
+    $this->assertNull($this->readRequestHeader(1, 'X-Token'));
   }
 
   /**

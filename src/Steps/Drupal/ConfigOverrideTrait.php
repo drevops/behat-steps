@@ -40,8 +40,8 @@ use DrevOps\BehatSteps\Steps\Helper\Web\RequestHeadersTrait;
  * The signal is applied before every step because some steps reset headers
  * set earlier in the scenario.
  *
- * The browser sends the header to every host, unless the `credential_hosts`
- * extension option limits it.
+ * BrowserKit and Chrome send the header to every host, unless the
+ * `credential_hosts` extension option limits it.
  *
  * Limitations:
  * - The request header reaches the SUT only on a browser driver providing

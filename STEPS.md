@@ -392,8 +392,9 @@ Then I should see the suggestion "Launch" in the autocomplete field "Related art
 >  <br/><br/>
 >  The hooks are a no-op when no credentials are configured.
 >  <br/><br/>
->  The browser sends the credentials to every host, unless the
->  `credential_hosts` extension option limits them.
+>  BrowserKit and Chrome send the credentials to every host, unless the
+>  `credential_hosts` extension option limits them. Selenium2 sends only the
+>  credentials in `base_url`, and only to that site.
 >  <br/><br/>
 >  Skip with tag: `@behat-steps-skip:BasicAuthTrait`.
 
@@ -6420,8 +6421,8 @@ Then the page should not be served from the cache
 >  The signal is applied before every step because some steps reset headers
 >  set earlier in the scenario.
 >  <br/><br/>
->  The browser sends the header to every host, unless the `credential_hosts`
->  extension option limits it.
+>  BrowserKit and Chrome send the header to every host, unless the
+>  `credential_hosts` extension option limits it.
 >  <br/><br/>
 >  Limitations:
 >  - The request header reaches the SUT only on a browser driver providing

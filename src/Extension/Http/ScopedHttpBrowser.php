@@ -30,7 +30,7 @@ final class ScopedHttpBrowser extends HttpBrowser {
   protected const array BODY_PARAMETERS = ['CONTENT_LENGTH' => TRUE, 'CONTENT_MD5' => TRUE, 'CONTENT_TYPE' => TRUE];
 
   /**
-   * Server parameters that describe 1 request, so a redirect does not repeat.
+   * Server parameters that describe 1 request, so none is added to a redirect.
    */
   protected const array REQUEST_PARAMETERS = [
     'HTTPS' => TRUE,
