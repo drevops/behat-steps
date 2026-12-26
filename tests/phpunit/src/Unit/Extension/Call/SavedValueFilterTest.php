@@ -305,21 +305,28 @@ class OverridingTraitCommandContext extends WebRawContext {
 
 /**
  * Context overriding steps of MinkContext with parameters it renames.
+ *
+ * Mink extension 2 leaves these parameters untyped and version 3 types them as
+ * strings, so only 'mixed' is compatible with both.
  */
 class OverridingMinkContext extends MinkContext {
 
   /**
    * {@inheritdoc}
    */
-  public function fillField(string $name, string $text): void {
-    parent::fillField($name, trim($text));
+  public function fillField(mixed $name, mixed $text): void {
+    if (is_string($name) && is_string($text)) {
+      parent::fillField($name, trim($text));
+    }
   }
 
   /**
    * {@inheritdoc}
    */
-  public function attachFileToField(string $field, string $file_name): void {
-    parent::attachFileToField($field, trim($file_name));
+  public function attachFileToField(mixed $field, mixed $file_name): void {
+    if (is_string($field) && is_string($file_name)) {
+      parent::attachFileToField($field, trim($file_name));
+    }
   }
 
 }
