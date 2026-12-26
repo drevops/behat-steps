@@ -276,7 +276,7 @@ The core constraint names each minor rather than `^11` or `^12`, so each minor m
 
 Some contrib modules have no stable release declaring `drupal/core ^12`, so `d12/composer.json` declares `mglaman/composer-drupal-lenient` and lists every contrib module whose `drupal/core` requirement excludes Drupal 12 under `extra.drupal-lenient.allowed-list`. The plugin strips the core constraint from those modules. A module added to `require` or `require-dev` goes on that list at the same time if its requirement excludes Drupal 12, along with any contrib module it pulls in transitively whose requirement does too. A module comes off the list once the oldest release its constraint allows declares `^12`.
 
-`minimum-stability` is `dev` with `prefer-stable` because Drush 14 has no tagged release, so the fixture takes `^14@dev`.
+The fixture installs Drush 15, whose commands run through `vendor/bin/dr`. The Drupal 11 fixture installs Drush 13, whose commands run through `vendor/bin/drush`. `ahoy drush` picks the right one.
 
 Drupal 12 ships without Olivero, Claro and Search, so the fixture installs `drupal/olivero`, `drupal/claro` and `drupal/search` from contrib. The machine names are unchanged, so `d12/config/sync` imports them as before. The scenarios need all 3: blocks are placed in Olivero's regions, the admin pages run on Claro, and `mysite_core` sets a cookie when the search block builds for a logged-in user. Core has no Toolbar either, and no scenario needs it, so the fixture leaves it out rather than switching to Navigation. It has no Syndicate block, so the fixture places none.
 

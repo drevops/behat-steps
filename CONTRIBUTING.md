@@ -280,7 +280,7 @@ These are the extension points. Each one stays open, along with every class that
 - **The contexts**: `WebRawContext`, `WebContext` and `DrupalContext`, 1 of which a project's own context extends.
 - **The backends**: a project backend may extend `DrupalBackend`, `DrushBackend` or `BlackboxBackend` rather than implement `BackendInterface` from scratch.
 - **`Core`**: a version core extends it to change what its Drupal major changed. The class the `drupal.core` option names can extend the Core for the site's major.
-- **`Drush\Commands`**: the commands for a later Drush major, such as `Drush14\Commands`, extend it to change what that major changed. The class the `drush.commands` option names can extend the commands for the detected major.
+- **`Drush\Commands`**: the commands for a later Drush major, such as `Drush15\Commands`, extend it to change what that major changed. The class the `drush.commands` option names can extend the commands for the detected major.
 - **The field handlers**: a handler for another field type extends a shipped one, the way `OgStandardReferenceHandler` extends `EntityReferenceHandler`.
 - **The browser adapters**: an adapter for a browser driver derived from a shipped one extends that driver's adapter.
 - **`HttpClientFactory`**: a package replaces the `behat_steps.http_client_factory` service with a subclass, as [docs/content/extending/extension.md](docs/content/extending/extension.md#the-http-client-factory-and-browser-adapters) describes.
@@ -572,7 +572,7 @@ A capability sits at the root of `src/Backend` when any backend may provide it, 
 | `SearchIndex` | yes | `search-api:index` |
 | `State` | yes | `state:get`, `state:set` and `state:delete`; no command separates a stored NULL from an absent key, which the Drush backend documents on `stateExists()` |
 | `Term` | in-process | No command creates a term |
-| `User` | yes | `user:create`, `user:block`, `user:cancel`, `user:role:add`, `role:list`, `user:information`, `user:login` and `user:password`; `createUser()` rejects any other value with `UnsupportedBackendActionException`. On Drush 14, a failed `user:cancel` falls back to `entity:delete` as an experimental code path |
+| `User` | yes | `user:create`, `user:block`, `user:cancel`, `user:role:add`, `role:list`, `user:information`, `user:login` and `user:password`; `createUser()` rejects any other value with `UnsupportedBackendActionException`. On Drush 14 only, a failed `user:cancel` falls back to `entity:delete` as an experimental code path |
 | `UserActivity` | in-process | No `user:` command sets the access or login time |
 | `Workflow` | in-process | No command reads a workflow or moves an entity through it |
 
@@ -969,15 +969,16 @@ Drupal 12 runs 2 legs of its own, on PHP 8.5 and Behat 4 with `normal` and `lowe
 
 The Drupal 12 grid has no `chrome_headless` leg. The Chrome browser driver doesn't depend on the core major, so the Behat 4 Chrome leg on Drupal 11 covers it. The Drupal 12 legs still run every `@javascript` scenario through Selenium.
 
-Building the Drupal 12 fixture takes 3 requirements the Drupal 11 fixture doesn't share:
+Building the Drupal 12 fixture takes 4 requirements the Drupal 11 fixture doesn't share:
 
 - `mglaman/composer-drupal-lenient`, with an `extra.drupal-lenient.allowed-list` naming every contrib module whose `drupal/core` requirement excludes Drupal 12. The plugin strips that core constraint, so the module installs. A module comes off the list after the release at its floor declares `^12`. A Composer plugin only shapes a solve it's already installed for, and the fixture has no solution until this one runs. So [scripts/provision.php](scripts/provision.php) installs it globally before the build update, and Composer loads global plugins for local projects.
-- `drush/drush` at `^14@dev`, with `minimum-stability` set to `dev` and `prefer-stable`, because Drush 14 has no tagged release.
+- `drush/drush` at `^15.0.1`, which runs through Drupal's `dr`. Its `config:import` takes no source and its `install` takes no database. So [scripts/provision.php](scripts/provision.php) sets `config_sync_directory` in `settings.php`, and [scripts/install-site.php](scripts/install-site.php) installs both fixtures through core's installer.
+- `chi-teck/drupal-code-generator` at `^4@dev`, which Drush 15 requires. No tagged release of it accepts the Symfony 8 that Drupal 12 installs.
 - `drupal/scheduled_transitions` at `^2.9.0-rc1`, the first release candidate that declares Drupal 12.
 
 The fixtures also split the 2 majors of `drupal/testmode` that `TestmodeTrait` supports: Drupal 11 installs 2.x and Drupal 12 installs 3.x. Their `config/sync` differs to match. 2.x keeps its views and patterns in `testmode.settings`, and 3.x keeps them in `testmode.filter.*` entities. A scenario that needs a 3.x feature carries `@test-drupal:12`.
 
-The Drush backend supports Drush 13 and newer. It runs each command by its canonical colon-separated name, such as `pm:install` or `core:cron`, which every supported release registers, and never by a legacy alias such as `pm-enable` or `cron`. `DrushBackendMethodsTest` fails a command issued in any other form, and the `@backend:drush` scenarios run the cache, cron and user commands against the Drush each fixture installs.
+The Drush backend supports Drush 13 and newer. It runs each command by its canonical colon-separated name, such as `pm:install` or `core:cron`, which every supported release registers, and never by a legacy alias such as `pm-enable` or `cron`. `DrushBackendMethodsTest` fails a command issued in any other form, and the `@backend:drush` scenarios run the cache, cron and user commands against the Drush each fixture installs. Drupal 11 installs Drush 13 and Drupal 12 installs Drush 15, so the scenarios cover both `drush` and `dr`. Unit tests alone cover the Drush 14 commands.
 
 The fixture also takes `drupal/core` from source rather than dist, for the core test files the PHPUnit bootstrap and the Kernel suite need. [scripts/provision.php](scripts/provision.php) passes no `--prefer-dist`, so the per-package setting holds.
 

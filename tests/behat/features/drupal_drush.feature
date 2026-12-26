@@ -50,7 +50,7 @@ Feature: Check that DrushTrait works
 
   Scenario: Assert "When I print the last drush output" works as expected
     Given I am an anonymous user
-    When I run the drush command "status" with the arguments "--field=drupal-version"
+    When I run the drush command "php:eval" with the arguments "'echo \Drupal::VERSION;'"
     And I print the last drush output
     Then the drush output should match "/^\d+\.\d+/"
 

@@ -14,6 +14,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 #[CoversFunction('provision_append_settings')]
 #[CoversFunction('provision_behat_packages')]
 #[CoversFunction('provision_decode_json')]
+#[CoversFunction('provision_drush_command')]
 #[CoversFunction('provision_env')]
 #[CoversFunction('provision_install_command')]
 #[CoversFunction('provision_is_lenient')]
@@ -505,6 +506,24 @@ class ProvisionTest extends UnitTestCase {
     $this->assertStringNotContainsString('\/', $written);
   }
 
+  /**
+   * Assert that each Drupal major runs Drush through the binary it installs.
+   *
+   * @param string $drupal_version
+   *   The Drupal major the build installs.
+   * @param string $expected
+   *   The expected end of the command.
+   */
+  #[DataProvider('dataProviderDrushCommandNamesTheBinary')]
+  public function testDrushCommandNamesTheBinary(string $drupal_version, string $expected): void {
+    $this->assertStringEndsWith($expected, provision_drush_command($drupal_version));
+  }
+
+  public static function dataProviderDrushCommandNamesTheBinary(): \Iterator {
+    yield 'Drupal 11' => ['11', '/build/web --uri=http://nginx'];
+    yield 'Drupal 12' => ['12', '/vendor/bin/dr --url=http://nginx'];
+  }
+
   public function testAppendSettingsAppendsTheOverrides(): void {
     $file = $this->writeFixture('settings.php', "<?php\n\n\$databases = [];\n");
     chmod($file, 0444);
@@ -517,6 +536,7 @@ class ProvisionTest extends UnitTestCase {
     $this->assertStringContainsString("\$config['system.site']['name'] = 'Overridden Site Name';", $contents);
     $this->assertStringContainsString("\$config['system.site']['slogan'] = 'Overridden Slogan';", $contents);
     $this->assertStringContainsString("\$settings['testmode_config_overrides']['system.site']['mail'] = 'testmode@example.com';", $contents);
+    $this->assertStringContainsString("\$settings['config_sync_directory'] = '../config/sync';", $contents);
     $this->assertSame(0444, fileperms($file) & 0777);
   }
 

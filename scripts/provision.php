@@ -38,9 +38,9 @@ const PROVISION_BUILD_DIR = PROVISION_PACKAGE_ROOT . '/build';
 const PROVISION_WEB_ROOT = PROVISION_BUILD_DIR . '/web';
 
 /**
- * Absolute path to the Drush the build installs.
+ * Absolute path to the binaries the build installs.
  */
-const PROVISION_DRUSH = PROVISION_BUILD_DIR . '/vendor/bin/drush';
+const PROVISION_BIN_DIR = PROVISION_BUILD_DIR . '/vendor/bin';
 
 /**
  * The URI the fixture site answers on.
@@ -132,6 +132,9 @@ $config['system.site']['slogan'] = 'Overridden Slogan';
 // not read the setting.
 $settings['testmode_config_overrides']['system.site']['mail'] = 'testmode@example.com';
 
+// 'dr config:import' takes no source, so the site names the fixture config.
+$settings['config_sync_directory'] = '../config/sync';
+
 PHP;
 
 // The provisioning runs only when the script is run directly, not when it is
@@ -157,7 +160,7 @@ function provision(): void {
   $deps = provision_env('DEPS', 'normal');
 
   $fixture_dir = PROVISION_PACKAGE_ROOT . '/tests/behat/fixtures_drupal/d' . $drupal_version;
-  $drush = PROVISION_DRUSH . ' -r ' . PROVISION_WEB_ROOT . ' --uri=' . PROVISION_SITE_URI;
+  $drush = provision_drush_command($drupal_version);
 
   echo sprintf('==> Starting provisioning of fixture Drupal %s site on Behat %s.%s', $drupal_version, $behat, PHP_EOL);
 
@@ -228,16 +231,7 @@ function provision(): void {
   provision_run('composer run-script post-install-cmd');
 
   echo '  > Installing Drupal site.' . PHP_EOL;
-  $install_arguments = [
-    'si standard -y',
-    '--db-url=' . PROVISION_DB_URL,
-    '--account-name=admin',
-    '--account-pass=admin',
-    'install_configure_form.enable_update_status_module=NULL',
-    'install_configure_form.enable_update_status_emails=NULL',
-    '--uri=' . PROVISION_SITE_URI,
-  ];
-  provision_run(PROVISION_DRUSH . ' -r ' . PROVISION_WEB_ROOT . ' ' . implode(' ', $install_arguments), ['PHP_OPTIONS' => '-d sendmail_path=/bin/true']);
+  provision_run('php -d sendmail_path=/bin/true ' . PROVISION_PACKAGE_ROOT . '/scripts/install-site.php ' . PROVISION_WEB_ROOT . ' ' . PROVISION_DB_URL);
 
   echo '  > Appending fixture config overrides to settings.php.' . PHP_EOL;
   provision_append_settings(PROVISION_WEB_ROOT . '/sites/default/settings.php');
@@ -254,7 +248,7 @@ function provision(): void {
   provision_run('cp -Rf ' . PROVISION_PACKAGE_ROOT . '/tests/behat/fixtures/. ' . PROVISION_WEB_ROOT . '/sites/default/files/');
 
   echo '  > Bootstrapping site.' . PHP_EOL;
-  provision_confirm($drush . ' status --fields=bootstrap', 'Successful', 'Unable to bootstrap a site');
+  provision_confirm($drush . ' state:get install_task', 'done', 'Unable to bootstrap a site');
 
   if (!chdir(PROVISION_PACKAGE_ROOT)) {
     throw new \RuntimeException('Unable to return to ' . PROVISION_PACKAGE_ROOT);
@@ -537,6 +531,25 @@ function provision_behat_packages(string $behat, string $drupal_version): array 
  */
 function provision_is_lenient(string $drupal_version): bool {
   return (int) $drupal_version >= PROVISION_DRUPAL_NEXT_MAJOR;
+}
+
+/**
+ * Builds the command that runs a Drush command against the fixture site.
+ *
+ * The Drupal 12 fixture installs Drush 15, which runs through Drupal's 'dr'.
+ *
+ * @param string $drupal_version
+ *   The Drupal major the build installs.
+ *
+ * @return string
+ *   The command, to be followed by a Drush command.
+ */
+function provision_drush_command(string $drupal_version): string {
+  if ((int) $drupal_version >= PROVISION_DRUPAL_NEXT_MAJOR) {
+    return PROVISION_BIN_DIR . '/dr --url=' . PROVISION_SITE_URI;
+  }
+
+  return PROVISION_BIN_DIR . '/drush -r ' . PROVISION_WEB_ROOT . ' --uri=' . PROVISION_SITE_URI;
 }
 
 /**

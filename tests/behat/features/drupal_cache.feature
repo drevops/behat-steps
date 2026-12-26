@@ -43,7 +43,7 @@ Feature: Check that CacheTrait works
       | name             | roles         |
       | cache_static_set | administrator |
     And the user "cache_static_set" should not have the role "content_editor" assigned
-    When I run the command "/app/build/vendor/bin/drush --root=/app/build/web --uri=http://nginx:8080 user:role:add content_editor cache_static_set"
+    When I run the command "/app/build/vendor/bin/drush --root=/app/build/web --uri=http://nginx:8080 user:role:add content_editor cache_static_set || /app/build/vendor/bin/dr --url=http://nginx:8080 user:role:add content_editor cache_static_set"
     Then the command should succeed
     When the static caches have been cleared
     Then the user "cache_static_set" should have the role "content_editor" assigned
