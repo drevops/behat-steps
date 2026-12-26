@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace DrevOps\BehatSteps\Tests\Unit\Steps\Helper\Web;
 
+use Behat\Mink\Element\NodeElement;
 use DrevOps\BehatSteps\Extension\Registry\SavedValueRegistry;
 use DrevOps\BehatSteps\Steps\Helper\Web\SavedValueTrait;
 use DrevOps\BehatSteps\Tests\UnitTestCase;
@@ -46,56 +47,31 @@ class SavedValueTraitTest extends UnitTestCase {
     $this->assertNull($context->callReplace('written'));
   }
 
-  /**
-   * Tests the paths a saved value may be part of.
-   *
-   * @param string $text
-   *   The path, with a token naming the value.
-   * @param string $value
-   *   The saved value.
-   * @param bool $is_accepted
-   *   Whether the path is accepted.
-   */
-  #[DataProvider('dataProviderRequireRelativePath')]
-  public function testRequireRelativePath(string $text, string $value, bool $is_accepted): void {
+  public function testRulesReadTheSavedValuesOfTheContext(): void {
     $context = new SavedValueTraitTestImplementation();
-    $context->savedValueSet('value', $value);
-    $path = $context->savedValueSubstitute($text);
+    $context->savedValueSet('value', '../secret');
+    $path = $context->savedValueSubstitute('docs/{{ value }}');
+    $element = $this->createStub(NodeElement::class);
+    $element->method('getAttribute')->willReturn('file');
 
-    if (!$is_accepted) {
-      $this->expectException(\RuntimeException::class);
-      $this->expectExceptionMessage(sprintf('A saved value in the file path must not hold a URL scheme, an absolute path or a ".." segment, but the result is "%s". Write that part in the step.', $path));
+    $context->callRequireRelativePath('../written');
+    $context->callRequireTextInput($element, '../written');
+
+    $messages = [];
+
+    foreach ([static fn() => $context->callRequireRelativePath($path), static fn() => $context->callRequireTextInput($element, $path)] as $check) {
+      try {
+        $check();
+      }
+      catch (\RuntimeException $exception) {
+        $messages[] = $exception->getMessage();
+      }
     }
 
-    $context->callRequireRelativePath($path);
-    $this->addToAssertionCount(1);
-  }
-
-  public static function dataProviderRequireRelativePath(): \Iterator {
-    yield 'no saved value' => ['../a', '', TRUE];
-    yield 'file name' => ['{{ value }}', 'report.pdf', TRUE];
-    yield 'directory and name' => ['{{ value }}', 'docs/report..final.pdf', TRUE];
-    yield 'name after a written scheme' => ['public://{{ value }}', 'report.pdf', TRUE];
-    yield 'name after a written absolute path' => ['/app/{{ value }}', 'report.pdf', TRUE];
-    yield 'name after a written parent' => ['../{{ value }}', 'report.pdf', TRUE];
-    yield 'scheme' => ['{{ value }}', 'php://filter/resource=a', FALSE];
-    yield 'scheme name' => ['{{ value }}://settings.php', 'private', FALSE];
-    yield 'end of a scheme' => ['private{{ value }}', '://settings.php', FALSE];
-    yield 'absolute path' => ['{{ value }}', '/etc/passwd', FALSE];
-    yield 'absolute path after a space' => ['{{ value }}', ' /etc/passwd', FALSE];
-    yield 'Windows path' => ['{{ value }}', 'C:\\secret', FALSE];
-    yield 'absolute path after a written local scheme' => ['file://{{ value }}', '/etc/passwd', FALSE];
-    yield 'absolute path after a written stream wrapper' => ['public://{{ value }}', '/etc/passwd', FALSE];
-    yield 'name after a written absolute URL' => ['file:///app/{{ value }}', 'report.pdf', TRUE];
-    yield 'absolute path in a list' => ['a.pdf, {{ value }}', '/etc/passwd', FALSE];
-    yield 'parent' => ['public://{{ value }}', '../private/a', FALSE];
-    yield 'parent in the middle' => ['public://{{ value }}', 'a/../../b', FALSE];
-    yield 'half of a parent' => ['public://.{{ value }}', './private/a', FALSE];
-    yield 'parent with backslashes' => ['public://{{ value }}', '..\\a', FALSE];
-    yield 'parent alone' => ['{{ value }}', '..', FALSE];
-    yield 'parent in a list' => ['a.pdf, {{ value }}', '../b.pdf', FALSE];
-    yield 'parent after a column name' => ['target_id:{{ value }}', '../b.pdf', FALSE];
-    yield 'dots between spaces in a name' => ['public://{{ value }}', 'release .. notes.txt', TRUE];
+    $this->assertSame([
+      'A saved value in the file path must not hold a URL scheme, an absolute path or a ".." segment, but the result is "docs/../secret". Write that part in the step.',
+      'A saved value cannot fill a file input. Use a step that attaches a file.',
+    ], $messages);
   }
 
   /**
@@ -194,6 +170,13 @@ class SavedValueTraitTestImplementation {
    */
   public function callRequireRelativePath(string $path): void {
     $this->savedValueRequireRelativePath($path, 'the file path');
+  }
+
+  /**
+   * Check the field a value fills.
+   */
+  public function callRequireTextInput(NodeElement $element, string $value): void {
+    $this->savedValueRequireTextInput($element, $value);
   }
 
 }

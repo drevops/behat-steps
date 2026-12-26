@@ -229,8 +229,8 @@ Feature: Stub feature';
 {{SCENARIO_CONTENT}}
 EOL;
 
+    // A '{{ name }}' token in the steps is for the nested run to resolve.
     $content = strtr($content, $tokens);
-    $content = preg_replace('/\{\{[^\}]+\}\}/', '', $content);
 
     $filename = 'features/stub.feature';
     $this->createFileInWorkingDir($filename, $content);
