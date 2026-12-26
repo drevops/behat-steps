@@ -249,6 +249,28 @@ class SiteHttpBrowserTest extends UnitTestCase {
     yield 'page' => ['page'];
   }
 
+  /**
+   * Tests that the credentials of an API do not follow a redirect to the site.
+   *
+   * @param array<string, mixed> $options
+   *   The options the session declares.
+   */
+  #[DataProvider('dataProviderDeclaredCredentialsDoNotFollowRedirectToTheSite')]
+  public function testDeclaredCredentialsDoNotFollowRedirectToTheSite(array $options): void {
+    $this->redirects = ['https://api.test/a' => 'https://example.com/b', 'https://example.com/b' => '/c'];
+
+    $this->createBrowser('page', $options)->request('GET', 'https://api.test/a');
+
+    $this->assertCount(3, $this->requests);
+    $this->assertSame([static::SITE, static::SITE], array_slice(array_column($this->requests, 'authorization'), 1));
+  }
+
+  public static function dataProviderDeclaredCredentialsDoNotFollowRedirectToTheSite(): \Iterator {
+    yield 'basic' => [['auth_basic' => ['api', 'secret']]];
+    yield 'bearer' => [['auth_bearer' => 't1']];
+    yield 'header' => [['headers' => ['Authorization' => 'Bearer t2']]];
+  }
+
   public function testPersistentHeaderStaysOnItsOrigin(): void {
     $this->redirects = ['https://example.com/a' => 'https://sso.test/'];
     $browser = $this->createBrowser('page');

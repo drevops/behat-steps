@@ -19,7 +19,7 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
  * BrowserKit versions differ in which credentials they keep on a redirect to
  * another origin, so this class does not rely on the parent for it. The
  * 'Authorization' and 'Cookie' headers of a request never follow such a
- * redirect, and a request to the site always gets the options of the client.
+ * redirect, and one that leads to the site gets the site's own credentials only.
  *
  * @see \DrevOps\BehatSteps\Extension\Http\HttpClientFactory::withSiteCredentials()
  */
@@ -84,25 +84,31 @@ final class SiteHttpBrowser extends HttpBrowser {
   public function request(string $method, string $uri, array $parameters = [], array $files = [], array $server = [], ?string $content = NULL, bool $change_history = TRUE): Crawler {
     $url = $this->getAbsoluteUri($uri);
     $origin = SiteUrl::findOrigin($url);
-
     $persistent = $this->server;
+    $is_cross_origin = $this->redirectingOrigin !== NULL && $this->redirectingOrigin !== $origin;
 
     // The parent class merges the persistent parameters into those given.
-    if ($this->redirectingOrigin !== NULL && $this->redirectingOrigin !== $origin) {
+    if ($is_cross_origin) {
       $server = $this->removeHeaders($server, ['HTTP_AUTHORIZATION', 'HTTP_COOKIE']);
       $this->server = $this->removeHeaders($this->server, ['HTTP_AUTHORIZATION', 'HTTP_COOKIE']);
     }
 
     $this->redirectingOrigin = NULL;
-    $credentials = $this->siteCredentials !== NULL && $origin === $this->siteOrigin ? SiteUrl::findCredentials($url) : NULL;
 
-    if ($credentials !== NULL && $credentials === $this->siteCredentials) {
-      $uri = SiteUrl::removeCredentials($uri);
-    }
-    elseif ($credentials !== NULL && $this->removeHeaders($server + $this->server, ['HTTP_AUTHORIZATION']) === $server + $this->server) {
-      // The client prefers its option to the credentials in a URL, and a header
-      // to both.
-      $server['HTTP_AUTHORIZATION'] = 'Basic ' . base64_encode($credentials['username'] . ':' . $credentials['password']);
+    if ($this->siteCredentials !== NULL && $origin === $this->siteOrigin) {
+      $credentials = SiteUrl::findCredentials($url) ?? $this->siteCredentials;
+      $is_site = $credentials === $this->siteCredentials;
+      $has_header = $this->removeHeaders($server + $this->server, ['HTTP_AUTHORIZATION']) !== $server + $this->server;
+
+      if ($is_site) {
+        $uri = SiteUrl::removeCredentials($uri);
+      }
+
+      // The client prefers its options to the credentials in a URL, and drops
+      // its options on a redirect from another origin. A header replaces both.
+      if (!$has_header && ($is_cross_origin || !$is_site)) {
+        $server['HTTP_AUTHORIZATION'] = 'Basic ' . base64_encode($credentials['username'] . ':' . $credentials['password']);
+      }
     }
 
     try {
@@ -125,21 +131,6 @@ final class SiteHttpBrowser extends HttpBrowser {
     finally {
       $this->redirectingOrigin = NULL;
     }
-  }
-
-  /**
-   * {@inheritdoc}
-   *
-   * The parent class drops the options that hold credentials when this
-   * returns TRUE. The site's own credentials are safe to send to the site,
-   * whichever origin redirects there.
-   */
-  protected function isCrossOriginRedirect(): bool {
-    if ($this->siteOrigin !== NULL && SiteUrl::findOrigin($this->getInternalRequest()->getUri()) === $this->siteOrigin) {
-      return FALSE;
-    }
-
-    return parent::isCrossOriginRedirect();
   }
 
   /**
