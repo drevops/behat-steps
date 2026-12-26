@@ -16,6 +16,7 @@ use DrevOps\BehatSteps\Backend\Experimental\ExperimentalAwareInterface;
 use DrevOps\BehatSteps\Backend\Experimental\ExperimentalRegistryInterface;
 use DrevOps\BehatSteps\Backend\Random\RandomGenerator;
 use DrevOps\BehatSteps\Backend\Random\RandomGeneratorInterface;
+use Symfony\Component\Process\ExecutableFinder;
 use Symfony\Component\Process\Process;
 
 /**
@@ -641,17 +642,15 @@ class DrushBackend implements DrushBackendInterface, CreationAliasCapabilityInte
    * Resolves the 'dr' installed beside the 'drush' binary.
    *
    * @return string
-   *   The path to 'dr', or a bare 'dr' when 'drush' is a bare name too.
+   *   The path to 'dr'.
    *
    * @throws \DrevOps\BehatSteps\Backend\Exception\BootstrapException
    *   When there is no 'dr' beside the 'drush' binary.
    */
   protected function resolveDoctorBinary(): string {
-    if (!str_contains($this->binary, '/')) {
-      return static::DOCTOR_BINARY;
-    }
-
-    $binary = dirname($this->binary) . '/' . static::DOCTOR_BINARY;
+    // The first 'dr' on the PATH can belong to another codebase than 'drush'.
+    $drush = str_contains($this->binary, '/') ? $this->binary : (string) (new ExecutableFinder())->find($this->binary, $this->binary);
+    $binary = dirname($drush) . '/' . static::DOCTOR_BINARY;
 
     if (!file_exists($binary)) {
       throw new BootstrapException(sprintf('Drush 15 and later run through Drupal\'s "dr", and "%s" does not exist. Set the "drush.binary" option to the path of "dr".', $binary));

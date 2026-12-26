@@ -76,6 +76,27 @@ class DrushBackendDoctorTest extends UnitTestCase {
     $this->assertSame($root . '/bin/dr', $backend->binary);
   }
 
+  public function testBareDrushRunsTheDrBesideIt(): void {
+    $root = $this->createProject(static::DRUSH_STUB, static::PRINT_ARGUMENTS);
+    $other = $this->writeFixture('other/dr', "#!/bin/sh\nexit 4\n");
+    chmod($other, 0755);
+    $path = (string) getenv('PATH');
+    putenv('PATH=' . dirname($other) . ':' . $root . '/bin:' . $path);
+
+    try {
+      $backend = new DrushBackend(NULL, $root, 'drush');
+      // The constructor prefers the Drush of the project to the PATH.
+      $backend->binary = 'drush';
+      $result = $backend->drushResult('cache:rebuild');
+    }
+    finally {
+      putenv('PATH=' . $path);
+    }
+
+    $this->assertSame(0, $result->exitCode);
+    $this->assertSame($root . '/bin/dr', $backend->binary);
+  }
+
   /**
    * Tests that a command Drush itself failed is not run again through 'dr'.
    *
