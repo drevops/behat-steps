@@ -39,6 +39,7 @@ class InstallSiteTest extends UnitTestCase {
   public static function dataProviderParseDatabaseUrl(): \Iterator {
     yield 'no port' => ['mysql://user:pass@db/site', ['database' => 'site', 'username' => 'user', 'password' => 'pass', 'host' => 'db', 'port' => '3306', 'prefix' => '']];
     yield 'a port and an encoded password' => ['mysql://user:p%40ss@db:3307/site', ['database' => 'site', 'username' => 'user', 'password' => 'p@ss', 'host' => 'db', 'port' => '3307', 'prefix' => '']];
+    yield 'an encoded database name' => ['mysql://user:pass@db/my%2Dsite', ['database' => 'my-site', 'username' => 'user', 'password' => 'pass', 'host' => 'db', 'port' => '3306', 'prefix' => '']];
     yield 'no credentials' => ['mysql://db/site', ['database' => 'site', 'username' => '', 'password' => '', 'host' => 'db', 'port' => '3306', 'prefix' => '']];
   }
 

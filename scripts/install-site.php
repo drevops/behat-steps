@@ -19,12 +19,14 @@ declare(strict_types=1);
 
 // @codeCoverageIgnoreStart
 if (basename((string) $_SERVER['SCRIPT_FILENAME']) === 'install-site.php') {
-  if ($argc !== 3) {
+  $arguments = array_slice((array) $_SERVER['argv'], 1);
+
+  if (count($arguments) !== 2) {
     fwrite(STDERR, 'Usage: php scripts/install-site.php <web-root> <database-url>' . PHP_EOL);
     exit(1);
   }
 
-  install_site($argv[1], $argv[2]);
+  install_site((string) $arguments[0], (string) $arguments[1]);
 }
 
 // @codeCoverageIgnoreEnd
@@ -76,7 +78,7 @@ function install_site(string $web_root, string $database_url): void {
  */
 function install_site_parse_database_url(string $url): array {
   $parts = parse_url($url);
-  $database = is_array($parts) ? trim($parts['path'] ?? '', '/') : '';
+  $database = is_array($parts) ? rawurldecode(trim($parts['path'] ?? '', '/')) : '';
 
   if (!is_array($parts) || ($parts['scheme'] ?? '') !== 'mysql' || !isset($parts['host']) || $database === '') {
     throw new \InvalidArgumentException('The database URL must look like "mysql://user:pass@host/name".');
@@ -113,7 +115,11 @@ function install_site_parameters(array $database): array {
       'install_configure_form' => [
         'site_name' => 'Fixture site',
         'site_mail' => 'admin@example.com',
-        'account' => ['name' => 'admin', 'mail' => 'admin@example.com', 'pass' => ['pass1' => 'admin', 'pass2' => 'admin']],
+        'account' => [
+          'name' => 'admin',
+          'mail' => 'admin@example.com',
+          'pass' => ['pass1' => 'admin', 'pass2' => 'admin'],
+        ],
         // A programmatic form submission unchecks a checkbox with NULL.
         'enable_update_status_module' => NULL,
         'enable_update_status_emails' => NULL,

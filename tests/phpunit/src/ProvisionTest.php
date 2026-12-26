@@ -511,7 +511,7 @@ class ProvisionTest extends UnitTestCase {
    *
    * @param string $drupal_version
    *   The Drupal major the build installs.
-   * @param string $expected
+   * @param non-empty-string $expected
    *   The expected end of the command.
    */
   #[DataProvider('dataProviderDrushCommandNamesTheBinary')]
