@@ -37,8 +37,9 @@ final class OutputSanitizer {
     $text = (string) preg_replace('~(https?:(?:\\\\*+/){2})(?:(?:[^/?#\s"<>\\\\@]++|\\\\++(?!/))*+@)+~i', '$1', $text);
 
     // PHP and Mink end a shortened text with an ellipsis, which can remove the
-    // '@' after the credentials. Digits alone are a port.
-    $text = (string) preg_replace('~(https?:(?:\\\\*+/){2})(?![^/?#\s"<>\\\\@:]*+:\d*+\.\.\.)[^/?#\s"<>\\\\@:]*+:(?:(?!\.\.\.)[^/?#\s"<>@])*+(?=\.\.\.)~i', '$1' . self::REDACTED, $text);
+    // '@' after the credentials. Digits up to the ellipsis or to the end of the
+    // URL are a port.
+    $text = (string) preg_replace('~(https?:(?:\\\\*+/){2})(?![^/?#\s"\'<>\\\\@:]*+:\d*+(?:\.\.\.|[\'),;\]]))[^/?#\s"\'<>\\\\@:]*+:(?:(?!\.\.\.)[^/?#\s"<>@])*+(?=\.\.\.)~i', '$1' . self::REDACTED, $text);
 
     return (string) preg_replace('~(/user\\\\*+/reset\\\\*+/\d+\\\\*+/\d+\\\\*+/)[^/?#\s"<>\\\\]++~', '$1' . self::REDACTED, $text);
   }
