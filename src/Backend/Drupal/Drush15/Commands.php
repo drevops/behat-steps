@@ -40,14 +40,14 @@ class Commands extends Drush14Commands {
    * {@inheritdoc}
    */
   public function moduleIsEnabled(string $module_name): bool {
-    return $this->evaluate(sprintf('return \Drupal::moduleHandler()->moduleExists(%s);', var_export($module_name, TRUE))) === TRUE;
+    return $this->evaluate(sprintf('return %s::moduleHandler()->moduleExists(%s);', \Drupal::class, var_export($module_name, TRUE))) === TRUE;
   }
 
   /**
    * {@inheritdoc}
    */
   public function moduleIsPresent(string $module_name): bool {
-    return $this->evaluate(sprintf('return array_key_exists(%s, \Drupal::service("extension.list.module")->getList());', var_export($module_name, TRUE))) === TRUE;
+    return $this->evaluate(sprintf('return array_key_exists(%s, %s::service("extension.list.module")->getList());', var_export($module_name, TRUE), \Drupal::class)) === TRUE;
   }
 
   /**
@@ -60,11 +60,11 @@ class Commands extends Drush14Commands {
       return;
     }
 
-    $code = '$indexes = \Drupal::entityTypeManager()->getStorage("search_api_index")->loadByProperties(["status" => TRUE]);'
+    $code = '$indexes = %s::entityTypeManager()->getStorage("search_api_index")->loadByProperties(["status" => TRUE]);'
       . ' foreach ($indexes as $index) { $index->indexItems(%d); }'
       . ' return count($indexes);';
 
-    if ($this->evaluate(sprintf($code, $limit)) === 0) {
+    if ($this->evaluate(sprintf($code, \Drupal::class, $limit)) === 0) {
       throw new \RuntimeException('No active search indexes found.');
     }
   }

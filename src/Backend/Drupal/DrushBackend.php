@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace DrevOps\BehatSteps\Backend\Drupal;
 
+use Composer\InstalledVersions;
 use DrevOps\BehatSteps\Backend\Alias\CreationAliasInterface;
 use DrevOps\BehatSteps\Backend\Capability\CreationAliasCapabilityInterface;
 use DrevOps\BehatSteps\Backend\Drupal\Drush\Commands;
@@ -883,7 +884,9 @@ class DrushBackend implements DrushBackendInterface, CreationAliasCapabilityInte
       }
     }
 
-    return trim($this->drush('php:eval', ['return \Composer\InstalledVersions::getPrettyVersion("drush/drush");'], ['format' => 'json']));
+    $code = sprintf('return %s::getPrettyVersion("drush/drush");', InstalledVersions::class);
+
+    return trim($this->drush('php:eval', [$code], ['format' => 'json']));
   }
 
   /**

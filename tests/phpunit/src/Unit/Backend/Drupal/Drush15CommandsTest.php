@@ -113,7 +113,7 @@ class Drush15CommandsTest extends UnitTestCase {
 
     $backend->moduleIsEnabled($name);
 
-    $this->assertSame(['return \Drupal::moduleHandler()->moduleExists(' . var_export($name, TRUE) . ');'], $backend->invocations[0]['arguments']);
+    $this->assertSame([sprintf('return %s::moduleHandler()->moduleExists(%s);', \Drupal::class, var_export($name, TRUE))], $backend->invocations[0]['arguments']);
   }
 
   public function testModuleLookupRejectsOutputWithoutValue(): void {
