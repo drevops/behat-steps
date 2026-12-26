@@ -1053,7 +1053,7 @@ class DrushBackendMethodsTest extends UnitTestCase {
   public static function dataProviderLogReadAsksForWholeMessages(): \Iterator {
     yield 'Drush 13' => ['{"drush-version":"13.8.0"}', 'extended'];
     yield 'Drush 14' => ['{"drush-version":"14.0.0-dev"}', 'full'];
-    yield 'Drush 15 takes the Drush 14 commands' => ['{"drush-version":"15.0.0"}', 'full'];
+    yield 'Drush 15' => ['{"drush-version":"15.0.0"}', 'full'];
   }
 
   public function testLogReadFiltersByTypeAndIdAndMapsTheSeverity(): void {
@@ -1171,7 +1171,7 @@ class DrushBackendMethodsTest extends UnitTestCase {
   public static function dataProviderGetOneTimeLoginUrlPassesNoBrowserOnlyBelowDrush14(): \Iterator {
     yield 'Drush 13' => ['{"drush-version":"13.8.0"}', ['uid' => '7', 'no-browser' => NULL]];
     yield 'Drush 14' => ['{"drush-version":"14.0.0-dev"}', ['uid' => '7']];
-    yield 'Drush 15 takes the Drush 14 commands' => ['{"drush-version":"15.0.0"}', ['uid' => '7']];
+    yield 'Drush 15' => ['{"drush-version":"15.0.0"}', ['uid' => '7']];
   }
 
   public function testGetOneTimeLoginUrlReadsTheDrushVersionOnce(): void {

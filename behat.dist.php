@@ -62,6 +62,7 @@ $profile = (new Profile('default', ['autoload' => ['%paths.base%/tests/behat/boo
       'creation_aliases' => [],
     ],
     'drush' => [
+      // Drush 15 has no site aliases, so leave 'alias' out for it.
       'alias' => 'self',
       'binary' => 'vendor/bin/drush',
       'root' => 'web',

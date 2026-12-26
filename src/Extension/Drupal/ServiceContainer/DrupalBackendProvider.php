@@ -87,10 +87,10 @@ final class DrupalBackendProvider implements BackendProviderInterface {
       ->arrayNode('drush')
         ->info('The backend that reaches the site by running Drush 13 or newer. It\'s registered only when this section is present, and the section needs "alias" or "root".')
         ->children()
-          ->scalarNode('alias')->info('The Drush site alias every command runs against, with or without the leading "@". It takes precedence over "root" when both are set.')->end()
-          ->scalarNode('binary')->defaultValue('vendor/bin/drush')->info('The path to the Drush binary. A relative path resolves against the directory Behat runs in, then its parent. A bare "drush" resolves through "COMPOSER_BIN_DIR", then "vendor/bin/drush" in the directory Behat runs in, then the "PATH".')->end()
+          ->scalarNode('alias')->info('The Drush site alias every command runs against, with or without the leading "@". It takes precedence over "root" when both are set. Drush 15 has no site aliases, so set "root" there.')->end()
+          ->scalarNode('binary')->defaultValue('vendor/bin/drush')->info('The path to the Drush binary. With Drush 15, the backend runs the "dr" beside it. A relative path resolves against the directory Behat runs in, then its parent. A bare "drush" resolves through "COMPOSER_BIN_DIR", then "vendor/bin/drush" in the directory Behat runs in, then the "PATH".')->end()
           ->scalarNode('commands')->info('The class of the Drush commands the backend runs, in place of the ones this package ships for the Drush major it detects. The class implements "CommandsInterface", and a class built on shipped commands extends the ones for that major.')->end()
-          ->scalarNode('root')->info('The Drupal root passed to Drush as "--root", for a site Drush can\'t find on its own. The directory has to exist. A relative path resolves against the directory Behat runs in.')->end()
+          ->scalarNode('root')->info('The Drupal root passed to Drush as "--root", for a site Drush can\'t find on its own. Drush 15 takes no root and runs against the site it\'s installed in. The directory has to exist. A relative path resolves against the directory Behat runs in.')->end()
           ->scalarNode('global_options')->info('The options added to every Drush command, such as "--uri=http://example.com". The value is split on whitespace, so an option\'s value can\'t hold a space.')->end()
           ->arrayNode('creation_aliases')
             ->info('The creation alias classes the backend registers after the ones it ships. The Drush backend creates only users, so it runs only the aliases for the "user" entity type. Each class implements "PreCreateAliasInterface" or "PostCreateAliasInterface" and takes no constructor arguments.' . PHP_EOL

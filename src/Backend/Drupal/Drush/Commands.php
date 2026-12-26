@@ -924,8 +924,18 @@ class Commands implements CommandsInterface {
    */
   public function logDelete(array $ids): void {
     foreach ($ids as $id) {
-      $this->drushDelete('watchdog:delete', [(string) $id], ['yes' => NULL], fn(): bool => $this->drushResult('watchdog:show-one', [(string) $id])->exitCode === 0);
+      $this->drushDelete('watchdog:delete', [(string) $id], ['yes' => NULL], fn(): bool => $this->logEntryExists($id));
     }
+  }
+
+  /**
+   * Checks whether the log holds an entry.
+   *
+   * @param int|string $id
+   *   The entry id.
+   */
+  protected function logEntryExists(int|string $id): bool {
+    return $this->drushResult('watchdog:show-one', [(string) $id])->exitCode === 0;
   }
 
   /**

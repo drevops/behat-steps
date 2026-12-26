@@ -252,14 +252,14 @@ Semantic versioning covers the option, and leaves out `CoreInterface` and the Co
 
 ## Drush commands
 
-The `drush` backend runs each operation through the commands for the Drush major it detects. The base `Drush\Commands` serves Drush 13. `Drush14\Commands` extends it with what Drush 14 changed. The backend picks the newest commands at or below the detected major, the same way the `drupal` backend picks a [Core](#core).
+The `drush` backend runs each operation through the commands for the Drush major it detects. The base `Drush\Commands` serves Drush 13. `Drush14\Commands` extends it with what Drush 14 changed, and `Drush15\Commands` extends that with what Drush 15 changed. The backend picks the newest commands at or below the detected major, the same way the `drupal` backend picks a [Core](#core).
 
 `drush.commands` names a class of your own in place of the shipped commands. The class implements `CommandsInterface`. Extend the commands for your Drush major, and name the class in the option:
 
 ```php
 $profile->withExtension(new Extension(BehatStepsExtension::class, [
   'drush' => [
-    'alias' => 'self',
+    'root' => 'web',
     'commands' => \Acme\Behat\AcmeCommands::class,
   ],
 ]));

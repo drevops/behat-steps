@@ -9,6 +9,7 @@ use ConsumerProject\Backend\ConsumerCommands14;
 use DrevOps\BehatSteps\Backend\Drupal\Drush\Commands;
 use DrevOps\BehatSteps\Backend\Drupal\Drush\CommandsInterface;
 use DrevOps\BehatSteps\Backend\Drupal\Drush14\Commands as Drush14Commands;
+use DrevOps\BehatSteps\Backend\Drupal\Drush15\Commands as Drush15Commands;
 use DrevOps\BehatSteps\Backend\Drupal\DrushBackend;
 use DrevOps\BehatSteps\Backend\Exception\BootstrapException;
 use DrevOps\BehatSteps\Backend\Experimental\ExperimentalRegistry;
@@ -57,7 +58,8 @@ class DrushBackendCommandsSelectionTest extends UnitTestCase {
   public static function dataProviderGetCommandsBuildsTheVersionCommands(): \Iterator {
     yield 'the lowest major, without commands of its own' => ['13.8.0', Commands::class];
     yield 'the major of version commands' => ['14.0.0-dev', Drush14Commands::class];
-    yield 'a major newer than the newest version commands' => ['15.1.0', Drush14Commands::class];
+    yield 'the newest major of version commands' => ['15.1.0', Drush15Commands::class];
+    yield 'a major newer than the newest version commands' => ['16.0.0', Drush15Commands::class];
   }
 
   /**
