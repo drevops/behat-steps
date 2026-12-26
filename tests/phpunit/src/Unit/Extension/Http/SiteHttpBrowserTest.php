@@ -136,7 +136,9 @@ class SiteHttpBrowserTest extends UnitTestCase {
   #[DataProvider('dataProviderHeaderStaysOnItsOrigin')]
   public function testHeaderStaysOnItsOrigin(string $url, array $redirects, array $expected): void {
     $this->redirects = $redirects;
-    $session = new Session(new BrowserKitDriver($this->createBrowser('page'), static::BASE_URL));
+    /** @var \Symfony\Component\BrowserKit\AbstractBrowser<object, object> $browser */
+    $browser = $this->createBrowser('page');
+    $session = new Session(new BrowserKitDriver($browser, static::BASE_URL));
     $mink = new Mink(['default' => $session]);
     $mink->setDefaultSessionName('default');
     (new BasicAuthenticator($mink, ['base_url' => static::BASE_URL]))->applyBasicAuth();
