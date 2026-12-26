@@ -585,9 +585,9 @@ class DrushBackend implements DrushBackendInterface, CreationAliasCapabilityInte
   public function drushResult(string $command, array $arguments = [], array $options = []): DrushResult {
     $result = $this->executeCommand($command, $arguments, $options);
 
-    // The 'drush' binary of Drush 15 runs no command, so running the command
-    // again through 'dr' repeats nothing.
-    if ($result->exitCode !== 0 && !$this->isDoctor() && str_contains($result->errorOutput, static::DOCTOR_NOTICE)) {
+    // The 'drush' binary of Drush 15 prints only the notice and runs no
+    // command, so running the command again through 'dr' repeats nothing.
+    if ($result->exitCode !== 0 && !$this->isDoctor() && $result->output === '' && str_starts_with($result->errorOutput, static::DOCTOR_NOTICE)) {
       $this->binary = $this->resolveDoctorBinary();
       $result = $this->executeCommand($command, $arguments, $options);
     }
@@ -629,6 +629,8 @@ class DrushBackend implements DrushBackendInterface, CreationAliasCapabilityInte
 
   /**
    * Whether the binary is Drupal's 'dr' rather than Drush's own.
+   *
+   * @phpstan-impure
    */
   protected function isDoctor(): bool {
     return basename($this->binary) === static::DOCTOR_BINARY;

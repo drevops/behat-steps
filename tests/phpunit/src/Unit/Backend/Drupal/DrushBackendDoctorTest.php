@@ -76,12 +76,25 @@ class DrushBackendDoctorTest extends UnitTestCase {
     $this->assertSame($root . '/bin/dr', $backend->binary);
   }
 
-  public function testFailureWithoutTheNoticeStaysOnDrush(): void {
-    $root = $this->createProject('echo "Command failed." >&2; exit 3', static::PRINT_ARGUMENTS);
+  /**
+   * Tests that a command Drush itself failed is not run again through 'dr'.
+   *
+   * @param string $drush
+   *   The body of the 'drush' binary.
+   */
+  #[DataProvider('dataProviderFailureOfDrushStaysOnDrush')]
+  public function testFailureOfDrushStaysOnDrush(string $drush): void {
+    $root = $this->createProject($drush, static::PRINT_ARGUMENTS);
     $backend = new DrushBackend(NULL, $root, $root . '/bin/drush');
 
     $this->assertSame(3, $backend->drushResult('status')->exitCode);
     $this->assertSame($root . '/bin/drush', $backend->binary);
+  }
+
+  public static function dataProviderFailureOfDrushStaysOnDrush(): \Iterator {
+    yield 'no notice' => ['echo "Command failed." >&2; exit 3'];
+    yield 'the notice inside an error' => ['echo "Error: Instead of calling drush, call dr." >&2; exit 3'];
+    yield 'the notice beside output' => ['echo "Output"; echo "Instead of calling drush, call dr." >&2; exit 3'];
   }
 
   public function testMissingDrIsReported(): void {
