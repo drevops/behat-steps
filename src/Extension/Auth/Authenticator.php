@@ -17,6 +17,7 @@ use DrevOps\BehatSteps\Extension\Browser\BrowserCapabilityResolver;
 use DrevOps\BehatSteps\Extension\Browser\Capability\JavascriptCapabilityInterface;
 use DrevOps\BehatSteps\Extension\Browser\MinkAwareTrait;
 use DrevOps\BehatSteps\Extension\Config\ParametersTrait;
+use DrevOps\BehatSteps\Extension\Http\SiteUrl;
 use DrevOps\BehatSteps\Extension\Registry\BackendRegistryInterface;
 use DrevOps\BehatSteps\Extension\Registry\UserRegistryInterface;
 
@@ -163,7 +164,8 @@ final class Authenticator implements AuthenticatorInterface, FastLogoutInterface
 
     $session->visit($logout_url);
 
-    if ($session->getCurrentUrl() === $logout_confirm_url) {
+    // The browser reports a URL without the credentials in the base URL.
+    if (SiteUrl::removeCredentials($session->getCurrentUrl()) === SiteUrl::removeCredentials($logout_confirm_url)) {
       $logout_element = $this->getLogoutConfirmElement($session->getPage());
 
       if (!$logout_element instanceof NodeElement) {

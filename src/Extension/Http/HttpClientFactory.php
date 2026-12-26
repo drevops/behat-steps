@@ -7,7 +7,6 @@ namespace DrevOps\BehatSteps\Extension\Http;
 use Symfony\Component\BrowserKit\AbstractBrowser;
 use Symfony\Component\BrowserKit\Cookie;
 use Symfony\Component\BrowserKit\CookieJar;
-use Symfony\Component\BrowserKit\HttpBrowser;
 use Symfony\Component\HttpClient\HttpClient;
 use Symfony\Component\HttpClient\ScopingHttpClient;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
@@ -16,7 +15,7 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
  * Builds bare and detached browsers on 1 shared transport.
  *
  * The transport carries the connection options the 'browserkit_http' session
- * declares, scoped to the site's own host.
+ * declares and the credentials in the base URL, scoped to the site's own host.
  *
  * @see \DrevOps\BehatSteps\Extension\ServiceContainer\Driver\BrowserKitFactory
  */
@@ -31,7 +30,9 @@ class HttpClientFactory implements HttpClientFactoryInterface {
    * Constructs an HttpClientFactory object.
    *
    * @param \Symfony\Contracts\HttpClient\HttpClientInterface $transport
-   *   The transport the detached and bare browsers send through.
+   *   The transport the detached and bare browsers send through. It carries
+   *   the credentials in the base URL, as 'createTransport()' adds them,
+   *   because a browser leaves them out of the URL of each request.
    * @param string|null $baseUrl
    *   The site's base URL. A detached browser sends its headers and
    *   credentials to this host only.
@@ -54,7 +55,7 @@ class HttpClientFactory implements HttpClientFactoryInterface {
    *   The client to apply the options to. Defaults to a new client.
    */
   public static function createTransport(array $options, ?string $base_url, ?HttpClientInterface $client = NULL): HttpClientInterface {
-    $client ??= HttpClient::create();
+    $client = static::withSiteCredentials($client ?? HttpClient::create(), $options, $base_url);
 
     if ($options === []) {
       return $client;
@@ -70,10 +71,32 @@ class HttpClientFactory implements HttpClientFactoryInterface {
   }
 
   /**
+   * Returns a client that sends the credentials in the base URL to the site.
+   *
+   * @param \Symfony\Contracts\HttpClient\HttpClientInterface $client
+   *   The client to extend.
+   * @param array<array-key, mixed> $options
+   *   Symfony HttpClient options the client is used with. Credentials among
+   *   them replace those in the base URL.
+   * @param string|null $base_url
+   *   The site's base URL.
+   */
+  public static function withSiteCredentials(HttpClientInterface $client, array $options, ?string $base_url): HttpClientInterface {
+    $credentials = SiteUrl::findCredentials((string) $base_url);
+    $pattern = static::sitePattern($base_url);
+
+    if ($credentials === NULL || $pattern === NULL || isset($options['auth_basic']) || isset($options['auth_bearer']) || isset($options['auth_ntlm'])) {
+      return $client;
+    }
+
+    return new ScopingHttpClient($client, [$pattern => ['auth_basic' => array_values($credentials)]]);
+  }
+
+  /**
    * {@inheritdoc}
    */
   public function createBare(array $options = []): AbstractBrowser {
-    $browser = new HttpBrowser($this->withOptions($this->transport, $options), NULL, new ScopedCookieJar());
+    $browser = new SiteHttpBrowser($this->withOptions($this->transport, $options), NULL, new ScopedCookieJar(), $this->baseUrl);
     $browser->setMaxRedirects(self::MAX_REDIRECTS);
 
     return $browser;
@@ -91,7 +114,7 @@ class HttpClientFactory implements HttpClientFactoryInterface {
       $transport = new ScopingHttpClient($transport, [$pattern => $site_options]);
     }
 
-    $browser = new HttpBrowser($transport, NULL, $this->cookieJar($identity));
+    $browser = new SiteHttpBrowser($transport, NULL, $this->cookieJar($identity), $this->baseUrl);
     $browser->setMaxRedirects(self::MAX_REDIRECTS);
 
     return $browser;
@@ -120,17 +143,15 @@ class HttpClientFactory implements HttpClientFactoryInterface {
    *   The pattern, or NULL when the base URL names no host.
    */
   protected static function sitePattern(?string $base_url): ?string {
-    $parts = parse_url((string) $base_url);
+    $origin = SiteUrl::findOrigin((string) $base_url);
 
-    if (!is_array($parts) || !isset($parts['host']) || $parts['host'] === '') {
+    if ($origin === NULL) {
       return NULL;
     }
 
-    $scheme = strtolower($parts['scheme'] ?? 'http');
-    $default_port = $scheme === 'https' ? 443 : 80;
-    $port = isset($parts['port']) && $parts['port'] !== $default_port ? ':' . $parts['port'] : '';
+    [$scheme, $authority] = explode('://', $origin, 2);
 
-    return preg_quote($scheme . '://', '{') . '(?:[^/?#@]*@)?' . preg_quote(strtolower($parts['host']) . $port, '{') . '(?=[/?#]|$)';
+    return preg_quote($scheme . '://', '{') . '(?:[^/?#@]*@)?' . preg_quote($authority, '{') . '(?=[/?#]|$)';
   }
 
   /**
@@ -175,6 +196,8 @@ class HttpClientFactory implements HttpClientFactoryInterface {
     // Symfony applies 'auth_basic' only to a request without one.
     if ($identity->credentials !== NULL) {
       $options['auth_basic'] = [$identity->credentials['username'], $identity->credentials['password']];
+      // Symfony rejects a request with both, and the site can declare a token.
+      $options['auth_bearer'] = NULL;
     }
 
     return $options;

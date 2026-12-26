@@ -19,6 +19,7 @@ use Behat\Step\When;
 use Behat\Testwork\Hook\Scope\AfterSuiteScope;
 use Behat\Testwork\Hook\Scope\BeforeSuiteScope;
 use DrevOps\BehatSteps\Extension\Config\Option;
+use DrevOps\BehatSteps\Extension\Http\SiteUrl;
 use DrevOps\BehatSteps\Extension\Output\OutputSanitizer;
 use DrevOps\BehatSteps\Extension\Tag;
 use DrevOps\BehatSteps\Steps\Helper\Web\LastStepTrait;
@@ -1693,11 +1694,13 @@ JS;
    * Override to keep the absolute URL or to format it differently.
    */
   public function accessibilityFormatUrl(string $url): string {
-    $base = rtrim((string) $this->getMinkParameter('base_url'), '/');
+    $base = rtrim(SiteUrl::removeCredentials((string) $this->getMinkParameter('base_url')), '/');
 
     if ($base === '') {
       return $url;
     }
+
+    $url = SiteUrl::removeCredentials($url);
 
     if ($url === $base) {
       return '/';
@@ -1707,7 +1710,7 @@ JS;
       return substr($url, strlen($base));
     }
 
-    return (string) preg_replace('~^(https?://)[^/?#]*@~i', '$1', $url);
+    return $url;
   }
 
   /**

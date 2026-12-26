@@ -243,7 +243,7 @@ A class name states the role the class plays, so a reader can tell a lookup tabl
 
 - **`<Noun>Registry`** holds things and looks them up. `BackendRegistry` registers backends and resolves one by capability; `UserRegistry` stores the users a scenario created and tracks the current one.
 - **An agent noun** performs an action. `Authenticator` logs a user in and out, `BasicAuthenticator` applies HTTP Basic credentials to a session, and `TagOverrideResolver` settles the value an option takes under a scenario's tags. A factory is named the same way, as `HttpClientFactory` is.
-- **A plain noun** names a value. `Option` declares 1 option, `Prerequisite` 1 prerequisite, and `HttpIdentity` carries the identity a detached browser sends. `Tag` and `GroupName` hold no state: each names the value its static methods read or derive.
+- **A plain noun** names a value. `Option` declares 1 option, `Prerequisite` 1 prerequisite, and `HttpIdentity` carries the identity a detached browser sends. `Tag`, `GroupName` and `SiteUrl` hold no state: each names the value its static methods read or derive.
 
 Every other class takes the name of the framework type it extends or implements. The contexts end in `Context` and the hook scopes in `Scope`, while `BehatStepsExtension`, `BackendPass`, `ClassGenerator` and `DocumentElement` follow Behat, Symfony and Mink. An interface ends in `Interface` and a trait in `Trait`.
 
@@ -453,7 +453,7 @@ The package ships 3 layers, and the dependency only runs one way: `Steps` on `Ex
   - `Context/`: the contracts the context initializer injects through, the initializer itself and the hook attribute reader.
   - `Config/`: option resolution and `ParametersTrait`, which reads the extension parameters.
   - `Browser/`: the browser capabilities with their adapters and resolver, the `DocumentElement` installed in place of Mink's own, `MinkAwareTrait`, and `AllowedHostsTrait`, which holds a visit to the hosts the `allowed_hosts` option names.
-  - `Http/`: the factory behind the detached and bare HTTP clients and the default REST session, and the cookie jar that decides which hosts a cookie goes to.
+  - `Http/`: the factory behind the detached and bare HTTP clients and the default REST session, the browser that keeps the `base_url` credentials out of its URLs, and the cookie jar that decides which hosts a cookie goes to.
   - `Output/`: the sanitizer for text that quotes the site under test. A failure message passes through it on its own, so call it only where a step prints or writes to the output itself.
   - `Prerequisite/`: the prerequisite declarations and their reader.
   - `Hook/`, `Listener/`, `Selector/` and `Generator/`: the entity and user creation hooks, the per-scenario backend selection and skip-tag check, the `region` Mink selector and the starter-class generator.
@@ -915,7 +915,7 @@ To step through a Behat run in your IDE:
 
 ## Continuous integration
 
-[.github/workflows/test.yml](.github/workflows/test.yml) runs 4 jobs. The test matrix runs the unit, kernel and Behat suites, and Lint checks the code and the generated pages. Docs builds and tests the documentation site, and Docs deploy publishes it to Netlify. [.github/workflows/audit.yml](.github/workflows/audit.yml) runs the security scans described in [Audit](#audit).
+[.github/workflows/test.yml](.github/workflows/test.yml) runs 5 jobs. The test matrix runs the unit, kernel and Behat suites, BrowserKit runs the HTTP client tests on more versions of 1 dependency, and Lint checks the code and the generated pages. Docs builds and tests the documentation site, and Docs deploy publishes it to Netlify. [.github/workflows/audit.yml](.github/workflows/audit.yml) runs the security scans described in [Audit](#audit).
 
 Every workflow sets `permissions: {}` at the top, so its token starts with no access. Give each job you add its own `permissions` block with only the scopes it uses, and a comment on each scope. Check out code with `persist-credentials: false`, and install Composer dependencies with `--no-scripts` and npm dependencies with `--ignore-scripts`.
 
@@ -939,6 +939,10 @@ The matrix runs these legs:
 The unit and kernel suites run on every leg except the `chrome_headless` legs, which a Behat profile drives. A profile changes how the Behat suite runs and not what PHPUnit covers.
 
 Coverage comes from 1 Selenium leg and 1 `chrome_headless` leg, both on Behat 3, and Codecov merges them into a single report. A failed upload fails the leg. Without the `CODECOV_TOKEN` secret, as on a pull request from a fork, the upload step is skipped. Test artifacts (`.logs`) are uploaded from every leg.
+
+### BrowserKit versions
+
+The `BrowserKit` job runs the unit tests of `src/Extension/Http` on the lowest and the newest `symfony/browser-kit` of each major that `composer.json` allows, with the `symfony/http-client` of the same release. BrowserKit versions differ in the credentials they keep on a redirect, and the test matrix resolves only some of them. The job starts only the `cli` container, installs this package's own dependencies on PHP 8.4 and runs PHPUnit without [phpunit.xml](phpunit.xml), so a test in that directory can't use the fixture site. When `composer.json` allows another major, add its 2 legs.
 
 ### Behat 4 legs
 

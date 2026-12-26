@@ -7,6 +7,7 @@ namespace DrevOps\BehatSteps\Extension\Auth;
 use Behat\Mink\Exception\UnsupportedDriverActionException;
 use Behat\Mink\Mink;
 use DrevOps\BehatSteps\Extension\Browser\MinkAwareTrait;
+use DrevOps\BehatSteps\Extension\Http\SiteUrl;
 
 /**
  * Applies webserver-level HTTP Basic authentication to the Mink session.
@@ -59,22 +60,7 @@ final class BasicAuthenticator implements BasicAuthenticatorInterface {
    * ('http://user:pass@host').
    */
   public function findCredentials(): ?array {
-    $base_url = (string) $this->getMinkParameter('base_url');
-    $name = parse_url($base_url, PHP_URL_USER);
-
-    if (!is_string($name) || $name === '') {
-      return NULL;
-    }
-
-    $pass = parse_url($base_url, PHP_URL_PASS);
-
-    return [
-      // Userinfo is RFC 3986 encoded, where '+' is a literal plus and a space
-      // is '%20'. 'urldecode()' would turn a literal '+' into a space, so
-      // 'rawurldecode()' is used.
-      'username' => rawurldecode($name),
-      'password' => is_string($pass) ? rawurldecode($pass) : '',
-    ];
+    return SiteUrl::findCredentials((string) $this->getMinkParameter('base_url'));
   }
 
 }

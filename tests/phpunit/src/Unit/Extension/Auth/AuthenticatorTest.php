@@ -284,6 +284,24 @@ class AuthenticatorTest extends UnitTestCase {
     $this->assertFalse($user_registry->getCurrentUser());
   }
 
+  public function testLogoutConfirmsWithCredentialsInBaseUrl(): void {
+    $submit = $this->createMock(NodeElement::class);
+    $submit->expects($this->once())->method('click');
+
+    $page = $this->createMock(DocumentElement::class);
+    $page->method('findButton')->willReturn($submit);
+
+    $session = $this->createSessionMock($page);
+    // @phpstan-ignore method.notFound
+    $session->method('getCurrentUrl')->willReturn('http://localhost/user/logout/confirm');
+
+    $mink = new Mink(['default' => $session]);
+    $mink->setDefaultSessionName('default');
+    $mink_parameters = ['base_url' => 'http://alice:secret@localhost'];
+
+    (new Authenticator($mink, new UserRegistry(), $this->createBackendRegistryMock(), new BasicAuthenticator($mink, $mink_parameters), $mink_parameters, static::EXTENSION_PARAMS))->logout();
+  }
+
   public function testLogoutWithConfirmationPageThrowsWhenNoButton(): void {
     $page = $this->createMock(DocumentElement::class);
     $page->method('findButton')->willReturn(NULL);

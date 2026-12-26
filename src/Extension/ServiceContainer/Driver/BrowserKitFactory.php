@@ -5,17 +5,21 @@ declare(strict_types=1);
 namespace DrevOps\BehatSteps\Extension\ServiceContainer\Driver;
 
 use Behat\MinkExtension\ServiceContainer\Driver\BrowserKitFactory as UpstreamBrowserKitFactory;
+use DrevOps\BehatSteps\Extension\Http\HttpClientFactory;
 use DrevOps\BehatSteps\Extension\Http\ScopedCookieJar;
+use DrevOps\BehatSteps\Extension\Http\SiteHttpBrowser;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\DependencyInjection\Definition;
+use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
  * Builds the 'browserkit_http' browser driver and records its connection options.
  *
  * Each session is built as Mink builds it, on a client of its own that applies
  * the session's 'http_client_parameters' to every host. Its cookie jar scopes
- * cookies as a browser does. The options are also recorded, because the
- * detached and bare browsers send with them.
+ * cookies as a browser does. The client sends the credentials in the base URL
+ * to the site as an option, so they are in the URL of no request. The options
+ * are also recorded, because the detached and bare browsers send with them.
  *
  * @see \DrevOps\BehatSteps\Extension\Http\HttpClientFactory
  */
@@ -36,14 +40,18 @@ final class BrowserKitFactory extends UpstreamBrowserKitFactory {
    */
   public function buildDriver(array $config): Definition {
     $options = $config['http_client_parameters'] ?? [];
+    $options = is_array($options) ? $options : [];
     $driver = parent::buildDriver($config);
 
     /** @var \Symfony\Component\DependencyInjection\Definition $browser */
     $browser = $driver->getArgument(0);
-    $browser->setArgument(1, NULL);
-    $browser->setArgument(2, new Definition(ScopedCookieJar::class));
+    $client = new Definition(HttpClientInterface::class, [$browser->getArgument(0), $options, '%mink.base_url%']);
+    $client->setFactory([HttpClientFactory::class, 'withSiteCredentials']);
 
-    $this->sessionOptions[] = ['driver' => $driver, 'options' => is_array($options) ? $options : []];
+    $browser->setClass(SiteHttpBrowser::class);
+    $browser->setArguments([$client, NULL, new Definition(ScopedCookieJar::class), '%mink.base_url%']);
+
+    $this->sessionOptions[] = ['driver' => $driver, 'options' => $options];
 
     return $driver;
   }

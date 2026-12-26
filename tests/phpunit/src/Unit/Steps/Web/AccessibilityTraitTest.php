@@ -69,6 +69,8 @@ class AccessibilityTraitTest extends UnitTestCase {
       'cross-origin kept absolute' => ['http://nginx:8080', 'https://example.com/page', 'https://example.com/page'],
       'similar prefix not stripped' => ['http://nginx:8080', 'http://nginx:8080extra/foo', 'http://nginx:8080extra/foo'],
       'credentials in the base url' => ['http://bob:pw@nginx:8080/site', 'http://bob:pw@nginx:8080/site/contact', '/contact'],
+      'credentials only in the base url' => ['http://bob:pw@nginx:8080/site', 'http://nginx:8080/site/contact', '/contact'],
+      'credentials only in the page url' => ['http://nginx:8080', 'http://bob:pw@nginx:8080/contact', '/contact'],
       'credentials outside the path of the base url' => ['http://bob:pw@nginx:8080/site', 'http://bob:pw@nginx:8080/other?a=b@c', 'http://nginx:8080/other?a=b@c'],
       'no base url returns input unchanged' => ['', 'http://nginx:8080/contact', 'http://nginx:8080/contact'],
     ];

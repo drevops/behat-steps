@@ -295,6 +295,63 @@ jobs:
         env:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
+  # Runs the HTTP client tests on BrowserKit versions the matrix above does not
+  # resolve - see "BrowserKit versions" in CONTRIBUTING.md.
+  browser-kit:
+    name: Test BrowserKit ${{ matrix.version }}
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read # Check out the code.
+
+    strategy:
+      fail-fast: false
+      matrix:
+        version:
+          - '6.4.0'
+          - '^6.4'
+          - '7.0.0'
+          - '^7'
+          - '8.0.0'
+          - '^8'
+
+    env:
+      TERM: xterm-256color
+      PHP_VERSION: '8.4'
+      BROWSER_KIT_VERSION: ${{ matrix.version }}
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Process the codebase to run in CI
+        run: |
+          sed -i -e "/###/d" docker-compose.yml
+          sed -i -e "s/##//" docker-compose.yml
+
+      - name: Build container
+        run: |
+          docker compose up -d --build cli
+          docker cp -L . "$(docker compose ps -q cli)":/app/
+        timeout-minutes: 30
+
+      # The screenshot extension requires a newer HTTP client than the lowest
+      # one composer.json allows, and these tests do not use it.
+      - name: Install dependencies
+        run: |
+          if [ -n "${PACKAGE_TOKEN}" ]; then
+            export COMPOSER_AUTH="{\"github-oauth\": {\"github.com\": \"${PACKAGE_TOKEN}\"}}"
+          fi
+          docker compose exec -T cli composer --ansi remove --dev --no-update --no-scripts --no-plugins drevops/behat-screenshot
+          docker compose exec -e COMPOSER_AUTH -e COMPOSER_MEMORY_LIMIT=-1 -T cli composer --ansi update --prefer-dist --no-scripts --no-plugins --with "symfony/browser-kit:${BROWSER_KIT_VERSION}" --with "symfony/http-client:${BROWSER_KIT_VERSION}"
+        env:
+          PACKAGE_TOKEN: ${{ secrets.PACKAGE_TOKEN }}
+
+      - name: Run HTTP client tests
+        run: docker compose exec -T cli vendor/bin/phpunit --no-configuration --bootstrap vendor/autoload.php tests/phpunit/src/Unit/Extension/Http
+
   docs:
     name: Docs
     runs-on: ubuntu-latest

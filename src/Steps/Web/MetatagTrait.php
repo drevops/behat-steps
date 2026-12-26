@@ -10,6 +10,7 @@ use Behat\Mink\Exception\ElementNotFoundException;
 use Behat\Mink\Exception\ExpectationException;
 use Behat\Mink\Selector\Xpath\Escaper;
 use Behat\Step\Then;
+use DrevOps\BehatSteps\Extension\Http\SiteUrl;
 use DrevOps\BehatSteps\Steps\Helper\Web\StringTrait;
 use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 
@@ -862,7 +863,7 @@ trait MetatagTrait {
       return $url;
     }
 
-    $base ??= (string) $this->getMinkParameter('base_url');
+    $base = SiteUrl::removeCredentials($base ?? (string) $this->getMinkParameter('base_url'));
 
     $origin = (string) preg_replace('#^(https?://[^/]+).*$#i', '$1', $base);
 

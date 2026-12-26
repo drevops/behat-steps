@@ -36,7 +36,7 @@ Each client starts from a different state, and its response goes to a different 
 | REST | `httpRestSession()` | A Mink session of its own, with no cookies and the `base_url` basic-auth credentials, or its own options when declared | Stays in the REST session for the REST, JSON and XML steps | `RestTrait`, `JsonTrait`, `XmlTrait` |
 | Page | `httpPageClient()` | The Mink session's own browser, with its cookies, history and credentials | Becomes the page | None |
 | Detached | `httpDetachedClient()` | A fresh browser holding the scenario's identity: the session's cookies, the headers steps set, the basic-auth credentials | Stays inside the step | `AccessTrait`, `FileDownloadTrait`, `PageHealthTrait`, the hreflang return-link check in `MetatagTrait` and the sitemap fetch in `AccessibilityTrait` |
-| Bare | `httpBareClient()` | A fresh browser with an empty cookie jar | Stays inside the step | The engine fetch in `AccessibilityTrait` |
+| Bare | `httpBareClient()` | A fresh browser with an empty cookie jar and the `base_url` basic-auth credentials | Stays inside the step | The engine fetch in `AccessibilityTrait` |
 
 `httpRestSession()` returns a Mink session, and the other 3 return BrowserKit's `AbstractBrowser`. Each one sends a request with the same `request()` call, from a different starting state:
 
@@ -53,7 +53,7 @@ $browser = $this->httpDetachedClient();
 $browser->request('GET', $url);
 $content = $browser->getInternalResponse()->getContent();
 
-// Bare: a blank instance with the site settings only.
+// Bare: a blank instance with the site settings and no cookies.
 $browser = $this->httpBareClient(['timeout' => $timeout]);
 $browser->request('GET', $engine_url);
 ```
@@ -74,11 +74,11 @@ Connection settings come from the `browserkit_http` sessions, and per-trait sett
 [![Where HTTP client settings come from: the browserkit_http session's options reach the page client through Mink and the detached and bare clients and the REST session through 1 shared transport, a declared rest session keeps its own options, and the steps options reach the detached and bare clients per request](http-client-settings.svg#gh-light-mode-only)](http-client-settings.svg)
 [![Where HTTP client settings come from: the browserkit_http session's options reach the page client through Mink and the detached and bare clients and the REST session through 1 shared transport, a declared rest session keeps its own options, and the steps options reach the detached and bare clients per request](http-client-settings.dark.svg#gh-dark-mode-only)](http-client-settings.dark.svg)
 
-Connection settings are `http_client_parameters` on a `browserkit_http` session. They're the Symfony HttpClient options Mink documents, such as `verify_peer`, `proxy`, `resolve`, `headers` and `timeout`. `BehatStepsExtension` registers its own factory for the `browserkit_http` browser driver with Mink's extension. The factory extends Mink's own and keeps its configuration tree. It receives each session's options when Mink builds that session. The factory builds the session exactly as Mink does, so the page client applies the options to every host.
+Connection settings are `http_client_parameters` on a `browserkit_http` session. They're the Symfony HttpClient options Mink documents, such as `verify_peer`, `proxy`, `resolve`, `headers` and `timeout`. `BehatStepsExtension` registers its own factory for the `browserkit_http` browser driver with Mink's extension. The factory extends Mink's own and keeps its configuration tree. It receives each session's options when Mink builds that session. The factory builds the session on a client of its own, as Mink does, so the page client applies the options to every host.
 
 The factory also records the options. `BehatStepsExtension` turns them into 1 shared transport, the `behat_steps.http_client` service. The REST session and the detached and bare clients send through it. So a setting that lets the page load also lets the download and the API request through.
 
-To give the REST session settings of its own, such as for an API on another host, declare a Mink session named `rest`. Give `rest` a BrowserKit browser driver such as `browserkit_http`, even when the browser runs on Selenium or Chrome. A step that sends a REST request fails when `rest` runs on any other browser driver. The REST, JSON and XML steps then use the session as declared, with its own options in place of the shared transport:
+To give the REST session settings of its own, such as for an API on another host, declare a Mink session named `rest`. Give `rest` a BrowserKit browser driver such as `browserkit_http`, even when the browser runs on Selenium or Chrome. A step that sends a REST request fails when `rest` runs on any other browser driver. The REST, JSON and XML steps then use that session, with its own options in place of the shared transport:
 
 ```php
 'default_session' => 'default',
@@ -95,7 +95,7 @@ To give the REST session settings of its own, such as for an API on another host
 ],
 ```
 
-Set `default_session`, because Mink otherwise picks the first session as the browser's. A declared `rest` session gets nothing from `base_url` credentials, so put any basic-auth credentials it needs in its own options.
+Set `default_session`, because Mink otherwise picks the first session as the browser's. A declared `rest` session sends the `base_url` credentials to the site's own host only, and its own `auth_basic` or `auth_bearer` option replaces them. Put any credentials another host needs in its options.
 
 As with stock Mink, you register only Mink's own extension and `BehatStepsExtension`. `BehatStepsExtension` registers the factory.
 
@@ -141,6 +141,19 @@ Both timeouts are idle timeouts: a slow download that keeps receiving data never
   "rest".
   ```
 
+## How the `base_url` credentials are sent
+
+A `base_url` can hold a user name and a password, as in `https://user:pass@staging.example.com`. The 4 clients and every `browserkit_http` session send them as Symfony's `auth_basic` option, which becomes an `Authorization` header. The URL of each request leaves them out, so they aren't in the current URL, the browser's history or a `Referer` header either. Encode a special character in them, such as `%40` for `@`.
+
+- They go to the scheme, host and port of `base_url` only. That covers a path, an absolute URL a step names, a link and a redirect, including a redirect that comes back from another host such as a single sign-on provider.
+- An `auth_basic` or `auth_bearer` option under `http_client_parameters` replaces them, except on the detached client and the default REST session. An `Authorization` header a step set comes before both.
+- Other credentials stay in the URL as you wrote them: those of another user, or for another host.
+- An `Authorization` header doesn't follow a redirect to another scheme, host or port.
+
+The result is the same with every `symfony/browser-kit` version Behat Steps allows.
+
+A JavaScript browser has no such option, so Selenium and Chrome open `base_url` with the credentials in it.
+
 ## What the detached client carries
 
 The detached client sends what makes the site recognize the scenario's visitor:
@@ -169,7 +182,7 @@ The REST session calls an API, so it carries no browser cookies. The browser kee
 
 1. The headers from `the REST header :name has the value :value` and its JSON path variants, sent with REST requests only.
 2. The headers the other steps set, such as the `Authorization` header the credentials step records and the `X-Config-No-Override` header.
-3. The basic-auth credentials from the `base_url` userinfo, sent to the site's own host only. In place of these credentials, a declared `rest` session sends its own `auth_basic` option.
+3. The basic-auth credentials from the `base_url` userinfo, sent to the site's own host only. In place of these credentials, a declared `rest` session sends its own `auth_basic` or `auth_bearer` option.
 
 A request follows up to 20 redirects, and 1 more fails the step. A redirect to another site, or from HTTPS to HTTP, gets no request body and only the `Accept` and `Accept-Language` headers. The site's own host, with or without `www.`, and its subdomains count as the same site.
 

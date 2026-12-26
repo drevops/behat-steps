@@ -37,6 +37,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\BrowserKit\HttpBrowser;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
+use Symfony\Component\HttpClient\ScopingHttpClient;
+use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
  * Tests the plumbing every shipped context inherits.
@@ -124,6 +126,24 @@ class WebRawContextTest extends UnitTestCase {
 
     $this->assertInstanceOf(HttpClientFactory::class, $factory);
     $this->assertSame($factory, $context->getHttpClientFactory());
+  }
+
+  public function testStandaloneHttpClientFactoryKeepsCredentialsOutOfTheUrl(): void {
+    $context = new WebRawContext();
+    $context->setMinkParameters(['base_url' => 'http://bob:pw@example.com']);
+    $received = NULL;
+    $factory = $context->getHttpClientFactory();
+    $this->assertInstanceOf(HttpClientFactory::class, $factory);
+
+    $browser = $factory->withTransport(static function (HttpClientInterface $transport) use (&$received): HttpClientInterface {
+      $received = $transport;
+
+      return new MockHttpClient(new MockResponse('Page'));
+    })->createBare();
+    $browser->request('GET', 'http://bob:pw@example.com/page');
+
+    $this->assertInstanceOf(ScopingHttpClient::class, $received);
+    $this->assertSame('http://example.com/page', $browser->getInternalRequest()->getUri());
   }
 
   public function testHttpPageClientIsTheSessionBrowser(): void {
