@@ -789,7 +789,9 @@ class DrupalBackendProviderTest extends UnitTestCase {
    *   The 'drush.creation_aliases' setting.
    */
   protected function buildDrushBackend(array $creation_aliases): DrushBackend {
-    $container = $this->load(['drush' => ['alias' => '@self', 'creation_aliases' => $creation_aliases]]);
+    $binary = $this->writeFixture('bin/drush', "#!/bin/sh\necho '{\"drush-version\":\"13.8.1\"}'\n");
+    chmod($binary, 0755);
+    $container = $this->load(['drush' => ['alias' => '@self', 'binary' => $binary, 'creation_aliases' => $creation_aliases]]);
 
     (new DrupalBackendProvider())->process($container);
 

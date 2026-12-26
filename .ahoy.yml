@@ -27,7 +27,7 @@ commands:
       echo "  Selenium VNC URL on host : http://localhost:$(docker compose port chrome 7900 2>/dev/null | cut -d : -f 2)/?autoconnect=1&password=secret"
 
       if [ -n "$1" ]; then
-        echo "  One-time login           : " $(ahoy login -- --no-browser)
+        echo "  One-time login           : " $(ahoy login)
       fi
 
   db:
@@ -80,7 +80,8 @@ commands:
 
   drush:
     usage: Run Drush commands in the CLI service container.
-    cmd: docker compose exec -T cli bash -c "/app/build/vendor/bin/drush -r /app/build/web -l \${LOCALDEV_URL} $*"
+    # Drush 15 has no binary of its own and runs through Drupal's 'dr'.
+    cmd: docker compose exec -T cli bash -c "if [ -d /app/build/vendor/drush/drush/src/Doctor ]; then /app/build/vendor/bin/dr --url=\${LOCALDEV_URL} $*; else /app/build/vendor/bin/drush -r /app/build/web -l \${LOCALDEV_URL} $*; fi"
 
   # ----------------------------------------------------------------------------
   # Application commands.

@@ -239,6 +239,27 @@ Repeated tags promote their names in the configured order: `@backend:blackbox @b
 
 The backends also take classes of your own through the `drupal.field_handlers`, `drupal.creation_aliases`, `drush.creation_aliases`, `drupal.core` and `drush.commands` options, which [Extending the backend layer](../extending/backend.md) covers.
 
+### Drush 15
+
+Drush 15 runs through Drupal's own console, `vendor/bin/dr`. The `drush` backend switches to it when your site has Drush 15, so the default `drush.binary` keeps working. Set up the backend with `drush.root`:
+
+```php
+$profile->withExtension(new Extension(BehatStepsExtension::class, [
+  'drush' => [
+    'root' => 'web',
+    'global_options' => '--uri=http://your-site.local',
+  ],
+]));
+```
+
+3 things differ from Drush 13:
+
+- Drush 15 has no site aliases. A backend with `drush.alias` fails with a `BootstrapException`.
+- `dr` runs against the site it's installed in. If that isn't the site in `drush.root`, point `drush.binary` at that site's `vendor/bin/dr`.
+- `dr` names the site URL option `--url`. The backend passes your `--uri` or `-l` as `--url`.
+
+A command you run with `When I run the drush command :command` goes to `dr` as you wrote it, so use the options `dr` accepts.
+
 ### Trait options
 
 Every configurable trait declares its own options, and the `steps` section holds their profile-wide defaults. A group is named after the trait that declares it, in snake case: `JavascriptTrait` reads `javascript`, `BigPipeTrait` reads `big_pipe` and `FileDownloadTrait` reads `file_download`. A trait's page under [Web steps](../web-steps/README.md) or [Drupal steps](../drupal-steps/README.md) lists its options beside its steps. This profile sets defaults for 5 groups:

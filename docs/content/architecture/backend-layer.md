@@ -26,7 +26,7 @@ So the same step runs in-process under `backends: [drupal, drush]` and over Drus
 ## The 3 backends
 
 - `drupal` is `Backend\Drupal\DrupalBackend`. It bootstraps Drupal inside the Behat process, calls Drupal's API through `Core` and provides 35 of the 36 capabilities.
-- `drush` is `Backend\Drupal\DrushBackend`. It runs `drush` commands against the site and provides 14. It detects the Drush major and hands each capability to the commands for that major: `Drush\Commands` for Drush 13 and `Drush14\Commands` for Drush 14 and later. The `drush.commands` option replaces them.
+- `drush` is `Backend\Drupal\DrushBackend`. It runs `drush` commands against the site and provides 14. It detects the Drush major and hands each capability to the commands for that major: `Drush\Commands` for Drush 13, `Drush14\Commands` for Drush 14 and `Drush15\Commands` for Drush 15 and later. The `drush.commands` option replaces them. Drush 15 has no binary of its own, so the backend runs its commands through Drupal's `dr`.
 - `blackbox` is `Backend\BlackboxBackend`. It doesn't reach the site at all: it stands for a site you can only browse, and provides none.
 
 The `drupal` backend exists when your `behat.php` sets the `drupal` key, and `drush` when it sets the `drush` key. `blackbox` always exists.

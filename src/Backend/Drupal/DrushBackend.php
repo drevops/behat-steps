@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace DrevOps\BehatSteps\Backend\Drupal;
 
+use Composer\InstalledVersions;
 use DrevOps\BehatSteps\Backend\Alias\CreationAliasInterface;
 use DrevOps\BehatSteps\Backend\Capability\CreationAliasCapabilityInterface;
 use DrevOps\BehatSteps\Backend\Drupal\Drush\Commands;
@@ -15,6 +16,7 @@ use DrevOps\BehatSteps\Backend\Experimental\ExperimentalAwareInterface;
 use DrevOps\BehatSteps\Backend\Experimental\ExperimentalRegistryInterface;
 use DrevOps\BehatSteps\Backend\Random\RandomGenerator;
 use DrevOps\BehatSteps\Backend\Random\RandomGeneratorInterface;
+use Symfony\Component\Process\ExecutableFinder;
 use Symfony\Component\Process\Process;
 
 /**
@@ -34,6 +36,16 @@ class DrushBackend implements DrushBackendInterface, CreationAliasCapabilityInte
    * Class name of the commands for a Drush major, as a sprintf() format.
    */
   protected const string VERSION_COMMANDS_CLASS = 'DrevOps\\BehatSteps\\Backend\\Drupal\\Drush%d\\Commands';
+
+  /**
+   * File name of Drupal's own console, which runs the commands of Drush 15.
+   */
+  protected const string DOCTOR_BINARY = 'dr';
+
+  /**
+   * What the 'drush' binary of Drush 15 prints before it exits with 1.
+   */
+  protected const string DOCTOR_NOTICE = 'Instead of calling drush, call dr.';
 
   /**
    * The drush alias.
@@ -567,15 +579,45 @@ class DrushBackend implements DrushBackendInterface, CreationAliasCapabilityInte
    *
    * @return \DrevOps\BehatSteps\Backend\Drupal\Drush\DrushResult
    *   The exit code together with the captured stdout and stderr.
+   *
+   * @throws \DrevOps\BehatSteps\Backend\Exception\BootstrapException
+   *   When Drush runs through 'dr' and the backend has an alias, or 'dr' does
+   *   not exist.
    */
   public function drushResult(string $command, array $arguments = [], array $options = []): DrushResult {
+    $result = $this->executeCommand($command, $arguments, $options);
+
+    // The 'drush' binary of Drush 15 prints only the notice and runs no
+    // command, so running the command again through 'dr' repeats nothing.
+    if ($result->exitCode !== 0 && !$this->isDoctor() && $result->output === '' && str_starts_with($result->errorOutput, static::DOCTOR_NOTICE)) {
+      $this->binary = $this->resolveDoctorBinary();
+      $result = $this->executeCommand($command, $arguments, $options);
+    }
+
+    return $result;
+  }
+
+  /**
+   * Runs a command through the current binary.
+   *
+   * @param string $command
+   *   The Drush command to execute.
+   * @param array<int, string> $arguments
+   *   Positional arguments to pass to Drush.
+   * @param array<string, string|bool|null> $options
+   *   Options to pass to Drush.
+   *
+   * @return \DrevOps\BehatSteps\Backend\Drupal\Drush\DrushResult
+   *   The exit code together with the captured stdout and stderr.
+   */
+  protected function executeCommand(string $command, array $arguments, array $options): DrushResult {
     $options['no-ansi'] = NULL;
 
     $argv = [
       $this->binary,
-      isset($this->alias) ? '@' . $this->alias : '--root=' . $this->root,
+      ...$this->getSiteArguments(),
       ...static::parseArguments($options),
-      ...$this->getArgumentList(),
+      ...$this->getGlobalArguments(),
       $command,
       ...$arguments,
     ];
@@ -585,6 +627,74 @@ class DrushBackend implements DrushBackendInterface, CreationAliasCapabilityInte
     // A signaled process yields a NULL exit code, so it is classified as a
     // failure.
     return new DrushResult($process->getExitCode() ?? 1, $process->getOutput(), $process->getErrorOutput());
+  }
+
+  /**
+   * Whether the binary is Drupal's 'dr' rather than Drush's own.
+   *
+   * @phpstan-impure
+   */
+  protected function isDoctor(): bool {
+    return basename($this->binary) === static::DOCTOR_BINARY;
+  }
+
+  /**
+   * Resolves the 'dr' installed beside the 'drush' binary.
+   *
+   * @return string
+   *   The path to 'dr'.
+   *
+   * @throws \DrevOps\BehatSteps\Backend\Exception\BootstrapException
+   *   When there is no 'dr' beside the 'drush' binary.
+   */
+  protected function resolveDoctorBinary(): string {
+    // The first 'dr' on the PATH can belong to another codebase than 'drush'.
+    $drush = str_contains($this->binary, '/') ? $this->binary : (string) (new ExecutableFinder())->find($this->binary, $this->binary);
+    $binary = dirname($drush) . '/' . static::DOCTOR_BINARY;
+
+    if (!file_exists($binary)) {
+      throw new BootstrapException(sprintf('Drush 15 and later run through Drupal\'s "dr", and "%s" does not exist. Set the "drush.binary" option to the path of "dr".', $binary));
+    }
+
+    return $binary;
+  }
+
+  /**
+   * Returns the arguments that select the site.
+   *
+   * @return array<int, string>
+   *   The alias or the root option, or none for 'dr', which runs against the
+   *   codebase it is installed in.
+   *
+   * @throws \DrevOps\BehatSteps\Backend\Exception\BootstrapException
+   *   When the backend has an alias and runs 'dr'.
+   */
+  protected function getSiteArguments(): array {
+    if (!$this->isDoctor()) {
+      return [isset($this->alias) ? '@' . $this->alias : '--root=' . $this->root];
+    }
+
+    if (isset($this->alias)) {
+      throw new BootstrapException(sprintf('Drush 15 and later have no site aliases, so the alias "%s" cannot be used. Set the "drush.root" option in place of "drush.alias".', $this->alias));
+    }
+
+    return [];
+  }
+
+  /**
+   * Returns the common drush arguments in the form the binary takes.
+   *
+   * @return array<int, string>
+   *   1 entry per argument. For 'dr', Drush's 'uri' option is named 'url'.
+   */
+  protected function getGlobalArguments(): array {
+    $arguments = $this->getArgumentList();
+
+    if (!$this->isDoctor()) {
+      return $arguments;
+    }
+
+    return array_map(static fn(string $argument): string => (string) preg_replace('/^(?:--uri(?==|$)|-l$)/', '--url', $argument), $arguments);
   }
 
   /**
@@ -732,9 +842,9 @@ class DrushBackend implements DrushBackendInterface, CreationAliasCapabilityInte
    *   When Drush does not print its version.
    */
   protected function detectMajorVersion(): int {
-    $output = trim($this->drush('version', [], ['format' => 'json']));
+    $output = $this->readVersion();
     $data = json_decode($output, TRUE);
-    $version = is_array($data) ? ($data['drush-version'] ?? NULL) : NULL;
+    $version = is_array($data) ? ($data['drush-version'] ?? NULL) : $data;
 
     if (!is_string($version) || preg_match('/^(\d+)\./', $version, $matches) !== 1) {
       throw new \RuntimeException(sprintf('Drush did not print its version. Output: %s', $output));
@@ -748,11 +858,42 @@ class DrushBackend implements DrushBackendInterface, CreationAliasCapabilityInte
   }
 
   /**
+   * Reads what Drush prints for its own version.
+   *
+   * 'dr' has no command for it, so the version of the installed Drush package
+   * is read from Composer.
+   *
+   * @return string
+   *   The JSON output: an object holding a 'drush-version' key, or a string
+   *   when Drush runs through 'dr'.
+   *
+   * @throws \RuntimeException
+   *   When the command exits with a non-zero status.
+   */
+  protected function readVersion(): string {
+    if (!$this->isDoctor()) {
+      try {
+        return trim($this->drush('version', [], ['format' => 'json']));
+      }
+      catch (\RuntimeException $exception) {
+        // The call switches to 'dr' when it meets the binary of Drush 15.
+        if (!$this->isDoctor()) {
+          throw $exception;
+        }
+      }
+    }
+
+    $code = sprintf('return %s::getPrettyVersion("drush/drush");', InstalledVersions::class);
+
+    return trim($this->drush('php:eval', [$code], ['format' => 'json']));
+  }
+
+  /**
    * Gets the commands class this package ships for the detected major.
    *
    * Takes the commands of the newest major at or below the detected one, or
-   * the base 'Commands' when there are none. Drush 15 gets 'Drush14\Commands'
-   * when that class exists and 'Drush15\Commands' does not.
+   * the base 'Commands' when there are none. Drush 16 gets 'Drush15\Commands'
+   * when that class exists and 'Drush16\Commands' does not.
    *
    * @return class-string
    *   The commands class.

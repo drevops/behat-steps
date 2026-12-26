@@ -72,6 +72,8 @@ GitHub Actions tests every pull request and publishes the documentation site. Pa
   - I16 A cache tag, which can hold a saved value, can't add an option to `drush cache:tags`. Enforced: `src/Backend/Drupal/Drush/Commands.php` `cacheInvalidateTags`.
   - I23 A saved value in a field cell adds no value, column or reference syntax. Enforced: `src/Steps/Helper/Drupal/EntityLifecycleTrait.php` `entityLifecycleParseFields`.
   - I24 A Drush user command selects the account by its ID when the stub holds one, and rejects a name with a comma otherwise. Enforced: `src/Backend/Drupal/Drush/Commands.php` `buildUserLookup`.
+  - I29 On Drush 15, some operations send generated PHP to `php:eval` on the site under test. A module name enters that code only through `var_export()` and a limit only as an integer, so a saved value adds no code. Enforced: `src/Backend/Drupal/Drush15/Commands.php` `moduleIsEnabled`, `moduleIsPresent`, `searchIndexItems`.
+  - I30 The Drush backend changes its binary only to the `dr` beside it, and only after the binary printed nothing but the Drush 15 notice. `dr` runs against the codebase it's installed in, and a site alias fails. Enforced: `src/Backend/Drupal/DrushBackend.php` `drushResult`, `resolveDoctorBinary`, `getSiteArguments`.
   - I14 A saved value isn't scanned again for `{{ name }}` tokens. Enforced: `src/Extension/Registry/SavedValueRegistry.php` `split`.
   - I15 Saved values are cleared before each scenario. Enforced: `src/Extension/Listener/BackendListener.php` `prepareScenarioBackends`.
 - sinks:
@@ -100,7 +102,7 @@ GitHub Actions tests every pull request and publishes the documentation site. Pa
   - I10 No workflow runs on `pull_request_target`, so a pull request from a fork gets no repository secret. Enforced: `.github/workflows/test.yml` `on`.
   - I26 Composer plugins run without the package token, and the Ahoy binary is checked against a pinned checksum. Enforced: `.github/workflows/test.yml` `lint`, `test`.
   - I27 A job that runs npm package code holds no write permission and no secret, and a job that deploys the documentation site runs actions only. Enforced: `.github/workflows/test.yml` `docs`, `docs-deploy`, `.github/workflows/release-docs.yml` `build`, `deploy`.
-- sinks: repository secrets, the Netlify and GitHub Pages deployments, the draft release
+- sinks: `scripts/install-site.php`, which drops every table of the fixture database that `scripts/provision.php` names, repository secrets, the Netlify and GitHub Pages deployments, the draft release
 
 ### S6 Test servers of the suite
 - paths: `behat.php`, `docker-compose.yml`
