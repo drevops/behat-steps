@@ -6,7 +6,6 @@ namespace DrevOps\BehatSteps\Extension\Http;
 
 use Symfony\Component\BrowserKit\CookieJar;
 use Symfony\Component\BrowserKit\History;
-use Symfony\Component\BrowserKit\HttpBrowser;
 use Symfony\Component\BrowserKit\Request;
 use Symfony\Component\BrowserKit\Response;
 use Symfony\Component\DomCrawler\Crawler;
@@ -16,13 +15,13 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
  * Browser that sends the headers of its requests to the covered hosts only.
  *
  * A request to any other host carries only the headers that the browser sets
- * itself. The history keeps every header, so a redirect chain or a history
- * step that returns to a covered host sends them there again.
+ * itself. A redirect chain or a history step that returns to a covered host
+ * sends them there again.
  *
- * BrowserKit versions differ in the headers they drop on a redirect to another
- * host, so this class does not rely on the parent for it.
+ * The parent class drops the 'Authorization' and 'Cookie' headers on a redirect
+ * to another origin. This class adds them back when that origin is covered.
  */
-final class ScopedHttpBrowser extends HttpBrowser {
+final class ScopedHttpBrowser extends SiteHttpBrowser {
 
   /**
    * Server parameters that describe the body of a request.
@@ -44,73 +43,37 @@ final class ScopedHttpBrowser extends HttpBrowser {
   /**
    * The headers of the last request that was not a redirect.
    *
-   * @var array<string, mixed>
+   * @var array<array-key, mixed>
    */
   protected array $callerParameters = [];
 
   /**
-   * Whether the browser is following a redirect.
-   */
-  protected bool $isFollowing = FALSE;
-
-  /**
    * Constructs a ScopedHttpBrowser object.
    *
-   * @param \Symfony\Contracts\HttpClient\HttpClientInterface|null $client
-   *   The client to send through, or NULL for a new one.
+   * @param \Symfony\Contracts\HttpClient\HttpClientInterface $client
+   *   The client to send through.
    * @param \Symfony\Component\BrowserKit\History|null $history
    *   The history, or NULL for an empty one.
    * @param \Symfony\Component\BrowserKit\CookieJar|null $cookie_jar
    *   The cookie jar, or NULL for an empty one.
+   * @param string|null $base_url
+   *   The site's base URL.
    * @param \DrevOps\BehatSteps\Extension\Http\CredentialScope $scope
    *   The hosts to send the headers to.
    */
-  public function __construct(?HttpClientInterface $client, ?History $history, ?CookieJar $cookie_jar, protected readonly CredentialScope $scope) {
-    parent::__construct($client, $history, $cookie_jar);
-  }
-
-  /**
-   * {@inheritdoc}
-   *
-   * @param string $method
-   *   The request method.
-   * @param string $uri
-   *   The URL to request.
-   * @param array<array-key, mixed> $parameters
-   *   The request parameters.
-   * @param array<array-key, mixed> $files
-   *   The files to send.
-   * @param array<string, mixed> $server
-   *   The server parameters, which hold the headers.
-   * @param string|null $content
-   *   The raw body.
-   * @param bool $changeHistory
-   *   Whether the request becomes a history entry.
-   */
-  public function request(string $method, string $uri, array $parameters = [], array $files = [], array $server = [], ?string $content = NULL, bool $changeHistory = TRUE): Crawler {
-    if ($this->isFollowing) {
-      $server += $this->callerParameters;
-    }
-    else {
-      $this->callerParameters = array_diff_key($server, self::REQUEST_PARAMETERS);
-    }
-
-    return parent::request($method, $uri, $parameters, $files, $server, $content, $changeHistory);
+  public function __construct(HttpClientInterface $client, ?History $history, ?CookieJar $cookie_jar, ?string $base_url, protected readonly CredentialScope $scope) {
+    parent::__construct($client, $history, $cookie_jar, $base_url);
   }
 
   /**
    * {@inheritdoc}
    */
-  public function followRedirect(): Crawler {
-    $original = $this->isFollowing;
-    $this->isFollowing = TRUE;
+  public function request(string $method, string $uri, array $parameters = [], array $files = [], array $server = [], ?string $content = NULL, bool $change_history = TRUE): Crawler {
+    if ($this->redirectingOrigin === NULL) {
+      $this->callerParameters = array_diff_key($server + $this->server, self::REQUEST_PARAMETERS);
+    }
 
-    try {
-      return parent::followRedirect();
-    }
-    finally {
-      $this->isFollowing = $original;
-    }
+    return parent::request($method, $uri, $parameters, $files, $server, $content, $change_history);
   }
 
   /**
@@ -120,7 +83,19 @@ final class ScopedHttpBrowser extends HttpBrowser {
    *   The request to send.
    */
   protected function doRequest(object $request): Response {
-    return parent::doRequest($this->scope->covers($request->getUri()) ? $request : $this->withoutCallerHeaders($request));
+    return parent::doRequest($this->scope->covers($request->getUri()) ? $this->withCallerHeaders($request) : $this->withoutCallerHeaders($request));
+  }
+
+  /**
+   * Returns a copy of a request with the headers its redirect chain began with.
+   *
+   * @param \Symfony\Component\BrowserKit\Request $request
+   *   The request.
+   */
+  protected function withCallerHeaders(Request $request): Request {
+    $server = array_merge($request->getServer(), $this->callerParameters);
+
+    return new Request($request->getUri(), $request->getMethod(), $request->getParameters(), $request->getFiles(), $request->getCookies(), $server, $request->getContent());
   }
 
   /**

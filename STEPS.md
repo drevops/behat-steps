@@ -392,8 +392,8 @@ Then I should see the suggestion "Launch" in the autocomplete field "Related art
 >  <br/><br/>
 >  The hooks are a no-op when no credentials are configured.
 >  <br/><br/>
->  BrowserKit and Chrome send the credentials to every host, unless the
->  `credential_hosts` extension option limits them. Selenium2 sends only the
+>  BrowserKit and Chrome send the credentials to every host a scenario visits,
+>  unless the `credential_hosts` extension option limits them. Selenium2 sends only the
 >  credentials in `base_url`, and only to that site.
 >  <br/><br/>
 >  Skip with tag: `@behat-steps-skip:BasicAuthTrait`.

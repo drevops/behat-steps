@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace DrevOps\BehatSteps\Tests\Unit\Extension\Http;
 
 use DrevOps\BehatSteps\Extension\Http\CredentialScope;
+use DrevOps\BehatSteps\Extension\Http\HttpClientFactory;
 use DrevOps\BehatSteps\Extension\Http\ScopedHttpBrowser;
 use DrevOps\BehatSteps\Tests\UnitTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -62,6 +63,38 @@ class ScopedHttpBrowserTest extends UnitTestCase {
     yield 'from the site to another port' => [['http://example.com/', 'http://example.com:8080/'], [TRUE, FALSE]];
     yield 'to another host and back' => [['http://example.com/', 'http://other.test/', 'http://other.test/next', 'http://example.com/page'], [TRUE, FALSE, FALSE, TRUE]];
     yield 'from another host to the site' => [['http://other.test/', 'http://example.com/'], [FALSE, TRUE]];
+  }
+
+  /**
+   * Tests a base URL that holds credentials of its own.
+   *
+   * @param array<string, string> $server
+   *   The server parameters of the first request.
+   * @param string $expected
+   *   The 'Authorization' header expected on the site.
+   */
+  #[DataProvider('dataProviderBaseUrlCredentialsStayOnTheSite')]
+  public function testBaseUrlCredentialsStayOnTheSite(array $server, string $expected): void {
+    $browser = $this->createBrowser(['http://example.com/' => 'http://other.test/', 'http://other.test/' => 'http://example.com/page'], 'http://site:pw@example.com');
+
+    $browser->request('GET', 'http://site:pw@example.com/', [], [], $server);
+
+    $this->assertSame(['http://example.com/', 'http://other.test/', 'http://example.com/page'], array_column($this->requests, 'url'));
+    $this->assertSame([$expected, NULL, $expected], array_map(fn(int $index): ?string => $this->readRequestHeader($index, 'Authorization'), array_keys($this->requests)));
+  }
+
+  public static function dataProviderBaseUrlCredentialsStayOnTheSite(): \Iterator {
+    yield 'without a header' => [[], 'Basic ' . base64_encode('site:pw')];
+    yield 'with the header of a step' => [static::SERVER, static::SERVER['HTTP_AUTHORIZATION']];
+  }
+
+  public function testPersistentHeadersFollowTheScope(): void {
+    $browser = $this->createBrowser(['http://example.com/' => 'http://other.test/', 'http://other.test/' => 'http://files.test/']);
+    $browser->setServerParameter('HTTP_AUTHORIZATION', 'Bearer t2');
+
+    $browser->request('GET', 'http://example.com/');
+
+    $this->assertSame(['Bearer t2', NULL, 'Bearer t2'], array_map(fn(int $index): ?string => $this->readRequestHeader($index, 'Authorization'), array_keys($this->requests)));
   }
 
   public function testHistoryKeepsTheHeaders(): void {
@@ -159,15 +192,17 @@ class ScopedHttpBrowserTest extends UnitTestCase {
    *
    * @param array<string, string> $redirects
    *   The URL each URL redirects to.
+   * @param string $base_url
+   *   The site's base URL.
    */
-  protected function createBrowser(array $redirects = []): ScopedHttpBrowser {
+  protected function createBrowser(array $redirects = [], string $base_url = 'http://example.com'): ScopedHttpBrowser {
     $client = new MockHttpClient(function (string $method, string $url, array $options) use ($redirects): MockResponse {
       $this->requests[] = ['method' => $method, 'url' => $url, 'options' => $options];
 
       return isset($redirects[$url]) ? new MockResponse('', ['http_code' => 302, 'response_headers' => ['Location: ' . $redirects[$url]]]) : new MockResponse('Response body');
     });
 
-    return new ScopedHttpBrowser($client, NULL, NULL, new CredentialScope('http://example.com', ['files.test']));
+    return new ScopedHttpBrowser(HttpClientFactory::withSiteCredentials($client, [], $base_url), NULL, NULL, $base_url, new CredentialScope($base_url, ['files.test']));
   }
 
   /**

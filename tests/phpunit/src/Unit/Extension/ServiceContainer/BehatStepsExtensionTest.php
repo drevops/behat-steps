@@ -220,14 +220,14 @@ class BehatStepsExtensionTest extends UnitTestCase {
     $this->assertInstanceOf(Definition::class, $rest_browser);
     $this->assertSame($expected_browser, $browser->getClass());
     $this->assertSame($expected_chrome, $drivers['chrome']->getClass());
-    $this->assertSame(HttpBrowser::class, $rest_browser->getClass());
+    $this->assertSame(SiteHttpBrowser::class, $rest_browser->getClass());
     $this->assertSame(Selenium2Driver::class, $drivers['selenium2']->getClass());
 
     if ($hosts === NULL) {
       return;
     }
 
-    $scope = $browser->getArgument(3);
+    $scope = $browser->getArgument(4);
     $this->assertInstanceOf(Definition::class, $scope);
     $this->assertSame($scope, $drivers['chrome']->getArgument(4));
     $this->assertSame(CredentialScope::class, $scope->getClass());
@@ -235,7 +235,7 @@ class BehatStepsExtensionTest extends UnitTestCase {
   }
 
   public static function dataProviderProcessLimitsTheSessions(): \Iterator {
-    yield 'no list' => [NULL, HttpBrowser::class, ChromeDriver::class];
+    yield 'no list' => [NULL, SiteHttpBrowser::class, ChromeDriver::class];
     yield 'an empty list' => [[], ScopedHttpBrowser::class, ScopedChromeDriver::class];
     yield 'a listed host' => [['files.example.com'], ScopedHttpBrowser::class, ScopedChromeDriver::class];
   }

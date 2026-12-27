@@ -21,8 +21,8 @@ use DrevOps\BehatSteps\Extension\Generator\ClassGenerator;
 use DrevOps\BehatSteps\Extension\Http\CredentialScope;
 use DrevOps\BehatSteps\Extension\Http\HttpClientFactory;
 use DrevOps\BehatSteps\Extension\Http\ScopedHttpBrowser;
+use DrevOps\BehatSteps\Extension\Http\SiteHttpBrowser;
 use DrevOps\BehatSteps\Extension\ServiceContainer\Driver\BrowserKitFactory;
-use Symfony\Component\BrowserKit\HttpBrowser;
 use Symfony\Component\Config\Definition\Builder\ArrayNodeDefinition;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\Config\FileLocator;
@@ -232,7 +232,7 @@ final class BehatStepsExtension implements ExtensionInterface {
       ->end()
       ->variableNode('credential_hosts')
         ->defaultNull()
-        ->info('The hosts, besides the one of Mink\'s "base_url", that the browser session sends its basic-auth credentials and the headers the steps set to. Without a list, the default, BrowserKit and Chrome send both to every host the browser visits, after a redirect too. With one, a request to any other host gets neither. An empty list sends them to the site only, which matches by the scheme, host and port of "base_url". An entry is a whole host name, without a scheme, a port, a path or a wildcard, and it matches every scheme and port of that host. Selenium2 sends no headers, and its browser sends the credentials in "base_url" to that site only, so a list changes nothing there. The "http_client_parameters" of a session still apply to every host, and a session named "rest" isn\'t limited. The Chrome session needs "dmore/chrome-mink-driver" 2.11.2 or newer.' . PHP_EOL
+        ->info('The hosts, besides the one of Mink\'s "base_url", that the browser session sends its basic-auth credentials and the headers the steps set to. Without a list, the default, BrowserKit and Chrome send both to every host a scenario visits, and the step headers to every host it is redirected to. With one, a request to any other host gets neither. An empty list sends them to the site only, which matches by the scheme, host and port of "base_url". An entry is a whole host name, without a scheme, a port, a path or a wildcard, and it matches every scheme and port of that host. Selenium2 sends no headers, and its browser sends the credentials in "base_url" to that site only, so a list changes nothing there. The "http_client_parameters" of a session still apply to every host, and a session named "rest" isn\'t limited. The Chrome session needs "dmore/chrome-mink-driver" 2.11.2 or newer.' . PHP_EOL
           . '  - www.example.com' . PHP_EOL
           . '  - files.example.com' . PHP_EOL)
         ->validate()
@@ -656,8 +656,8 @@ final class BehatStepsExtension implements ExtensionInterface {
     $class = (string) $driver->getClass();
     $browser = $class === BrowserKitDriver::class ? $driver->getArgument(0) : NULL;
 
-    if ($browser instanceof Definition && $browser->getClass() === HttpBrowser::class) {
-      $browser->setClass(ScopedHttpBrowser::class)->setArgument(3, $scope);
+    if ($browser instanceof Definition && $browser->getClass() === SiteHttpBrowser::class) {
+      $browser->setClass(ScopedHttpBrowser::class)->setArgument(4, $scope);
 
       return;
     }

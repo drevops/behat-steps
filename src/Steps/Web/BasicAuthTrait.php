@@ -22,8 +22,8 @@ use DrevOps\BehatSteps\Extension\Config\Option;
  *
  * The hooks are a no-op when no credentials are configured.
  *
- * BrowserKit and Chrome send the credentials to every host, unless the
- * `credential_hosts` extension option limits them. Selenium2 sends only the
+ * BrowserKit and Chrome send the credentials to every host a scenario visits,
+ * unless the `credential_hosts` extension option limits them. Selenium2 sends only the
  * credentials in `base_url`, and only to that site.
  *
  * Skip with tag: `@behat-steps-skip:BasicAuthTrait`.
