@@ -38,8 +38,8 @@ final class OutputSanitizer {
 
     // PHP and Mink end a shortened text with an ellipsis, which can remove the
     // '@' after the credentials. A bracket opens an IPv6 host. Digits up to the
-    // ellipsis or to the end of the URL are a port.
-    $text = (string) preg_replace('~(https?:(?:\\\\*+/){2})(?!\[)(?![^/?#\s"\'<>\\\\@:]*+:\d*+(?:\.\.\.|[\'),;\]]))[^/?#\s"\'<>\\\\@:]*+:(?:(?!\.\.\.)[^/?#\s"<>@])*+(?=\.\.\.)~i', '$1' . self::REDACTED, $text);
+    // end of the URL are a port. Digits up to the ellipsis can be a password.
+    $text = (string) preg_replace('~(https?:(?:\\\\*+/){2})(?!\[)(?![^/?#\s"\'<>\\\\@:]*+:\d*+[\'),;\]])[^/?#\s"\'<>\\\\@:]*+:(?:(?!\.\.\.)[^/?#\s"<>@])*+(?=\.\.\.)~i', '$1' . self::REDACTED, $text);
 
     return (string) preg_replace('~(/user\\\\*+/reset\\\\*+/\d+\\\\*+/\d+\\\\*+/)[^/?#\s"<>\\\\]++~', '$1' . self::REDACTED, $text);
   }

@@ -52,7 +52,7 @@ class OutputSanitizerTest extends UnitTestCase {
     yield 'credentials behind slashes escaped twice' => ['https:\\\\\/\\\\\/bob:pw@example.com\\\\\/a', 'https:\\\\\/\\\\\/example.com\\\\\/a'];
     yield 'at sign behind escaped slashes' => ['http:\/\/example.com\/@bob', 'http:\/\/example.com\/@bob'];
     yield 'credentials cut short' => ["visit('https://bob:sec...') http:\/\/bob:p...", "visit('https://***...') http:\/\/***..."];
-    yield 'port before an ellipsis' => ['Loading http://nginx:8080...', 'Loading http://nginx:8080...'];
+    yield 'digits cut short' => ['http://bob:12345... http://nginx:8080...', 'http://***... http://***...'];
     yield 'quoted port ahead of an ellipsis' => ["fetch('http://nginx:8080').then(...)", "fetch('http://nginx:8080').then(...)"];
     yield 'quoted host ahead of an ellipsis' => ["fetch('http://nginx').then({a:b...})", "fetch('http://nginx').then({a:b...})"];
     yield 'credentials with a quote cut short' => ["https://bob:it's...", 'https://***...'];
