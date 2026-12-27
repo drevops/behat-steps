@@ -11,13 +11,13 @@ use Behat\Testwork\ServiceContainer\ExtensionManager;
 use DrevOps\BehatSteps\Extension\Drupal\ServiceContainer\DrupalBackendProvider;
 use DrevOps\BehatSteps\Extension\Generator\ClassGenerator;
 use DrevOps\BehatSteps\Extension\Http\HttpClientFactory;
+use DrevOps\BehatSteps\Extension\Http\SiteHttpBrowser;
 use DrevOps\BehatSteps\Extension\ServiceContainer\BehatStepsExtension;
 use DrevOps\BehatSteps\Extension\ServiceContainer\Driver\BrowserKitFactory;
 use DrevOps\BehatSteps\Tests\Unit\Extension\Fixtures\ForeignMinkExtension;
 use DrevOps\BehatSteps\Tests\UnitTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
-use Symfony\Component\BrowserKit\HttpBrowser;
 use Symfony\Component\Config\Definition\Builder\ArrayNodeDefinition;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -77,11 +77,14 @@ class BehatStepsExtensionTest extends UnitTestCase {
     $this->assertInstanceOf(Definition::class, $driver);
     $browser = $driver->getArgument(0);
     $this->assertInstanceOf(Definition::class, $browser);
-    $client = $browser->getArgument(0);
+    $site_client = $browser->getArgument(0);
+    $this->assertInstanceOf(Definition::class, $site_client);
+    $client = $site_client->getArgument(0);
     $this->assertInstanceOf(Definition::class, $client);
 
     $this->assertSame(BrowserKitDriver::class, $driver->getClass());
-    $this->assertSame(HttpBrowser::class, $browser->getClass());
+    $this->assertSame(SiteHttpBrowser::class, $browser->getClass());
+    $this->assertSame([HttpClientFactory::class, 'withSiteCredentials'], $site_client->getFactory());
     $this->assertSame([HttpClient::class, 'create'], $client->getFactory());
     $this->assertSame([['verify_peer' => FALSE]], $client->getArguments());
   }

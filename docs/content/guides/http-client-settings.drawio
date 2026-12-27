@@ -8,7 +8,7 @@
         <mxCell id="title" value="Behat Steps: where HTTP client settings come from" style="text;html=1;whiteSpace=nowrap;align=left;verticalAlign=middle;spacing=0;fontFamily=Helvetica;fontColor=#263238;fontSize=22;fontStyle=1;" vertex="1" parent="1">
           <mxGeometry x="16" y="16" width="900" height="34" as="geometry" />
         </mxCell>
-        <mxCell id="subtitle" value="Connection settings come from the browserkit_http sessions, and per-trait settings from the steps options. Arrows point the way the settings travel." style="text;html=1;whiteSpace=nowrap;align=left;verticalAlign=middle;spacing=0;fontFamily=Helvetica;fontColor=#263238;fontSize=13;fontColor=#546E7A;" vertex="1" parent="1">
+        <mxCell id="subtitle" value="Connection settings come from the browserkit_http sessions, credentials from base_url, and per-trait settings from the steps options. Arrows point the way the settings travel." style="text;html=1;whiteSpace=nowrap;align=left;verticalAlign=middle;spacing=0;fontFamily=Helvetica;fontColor=#263238;fontSize=13;fontColor=#546E7A;" vertex="1" parent="1">
           <mxGeometry x="16" y="54" width="1400" height="22" as="geometry" />
         </mxCell>
         <mxCell id="src-mink" value="&lt;b&gt;Mink: sessions.NAME.browserkit_http&lt;/b&gt;&lt;br&gt;http_client_parameters:&lt;br&gt;verify_peer, proxy, resolve, headers, timeout" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;strokeWidth=1.5;fontFamily=Helvetica;fontSize=13;fontColor=#263238;spacing=8;fillColor=#FFF3E0;strokeColor=#EF6C00;" vertex="1" parent="1">
@@ -17,13 +17,13 @@
         <mxCell id="src-steps" value="&lt;b&gt;behat_steps: steps&lt;/b&gt;&lt;br&gt;file_download.timeout, accessibility.fetch_timeout" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;strokeWidth=1.5;fontFamily=Helvetica;fontSize=13;fontColor=#263238;spacing=8;fillColor=#FFF3E0;strokeColor=#EF6C00;" vertex="1" parent="1">
           <mxGeometry x="1000" y="120" width="380" height="90" as="geometry" />
         </mxCell>
-        <mxCell id="factory" value="&lt;b&gt;BrowserKitFactory::buildDriver()&lt;/b&gt;&lt;br&gt;builds the session as Mink does,&lt;br&gt;and records its options" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;strokeWidth=1.5;fontFamily=Helvetica;fontSize=13;fontColor=#263238;spacing=8;fillColor=#F3E5F5;strokeColor=#6A1B9A;" vertex="1" parent="1">
+        <mxCell id="factory" value="&lt;b&gt;BrowserKitFactory::buildDriver()&lt;/b&gt;&lt;br&gt;builds the session,&lt;br&gt;and records its options" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;strokeWidth=1.5;fontFamily=Helvetica;fontSize=13;fontColor=#263238;spacing=8;fillColor=#F3E5F5;strokeColor=#6A1B9A;" vertex="1" parent="1">
           <mxGeometry x="40" y="280" width="380" height="90" as="geometry" />
         </mxCell>
-        <mxCell id="mink-client" value="&lt;b&gt;Mink's own client&lt;/b&gt;&lt;br&gt;applies the settings to every host" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;strokeWidth=1.5;fontFamily=Helvetica;fontSize=13;fontColor=#263238;spacing=8;fillColor=#ECEFF1;strokeColor=#546E7A;dashed=1;" vertex="1" parent="1">
+        <mxCell id="mink-client" value="&lt;b&gt;The session's own client&lt;/b&gt;&lt;br&gt;applies the settings to every host,&lt;br&gt;and the base_url credentials to base_url only" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;strokeWidth=1.5;fontFamily=Helvetica;fontSize=13;fontColor=#263238;spacing=8;fillColor=#ECEFF1;strokeColor=#546E7A;dashed=1;" vertex="1" parent="1">
           <mxGeometry x="40" y="440" width="380" height="90" as="geometry" />
         </mxCell>
-        <mxCell id="transport" value="&lt;b&gt;behat_steps.http_client&lt;/b&gt;&lt;br&gt;1 shared transport;&lt;br&gt;applies the settings to base_url only" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;strokeWidth=1.5;fontFamily=Helvetica;fontSize=13;fontColor=#263238;spacing=8;fillColor=#F3E5F5;strokeColor=#6A1B9A;" vertex="1" parent="1">
+        <mxCell id="transport" value="&lt;b&gt;behat_steps.http_client&lt;/b&gt;&lt;br&gt;1 shared transport; applies the settings and&lt;br&gt;the base_url credentials to base_url only" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;strokeWidth=1.5;fontFamily=Helvetica;fontSize=13;fontColor=#263238;spacing=8;fillColor=#F3E5F5;strokeColor=#6A1B9A;" vertex="1" parent="1">
           <mxGeometry x="520" y="440" width="380" height="90" as="geometry" />
         </mxCell>
         <mxCell id="c-page" value="&lt;b&gt;Page client&lt;/b&gt;&lt;br&gt;the HttpBrowser in the session:&lt;br&gt;its response becomes the page" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;strokeWidth=1.5;fontFamily=Helvetica;fontSize=13;fontColor=#263238;spacing=8;fillColor=#ECEFF1;strokeColor=#546E7A;dashed=1;" vertex="1" parent="1">
@@ -32,7 +32,7 @@
         <mxCell id="c-detached" value="&lt;b&gt;Detached client&lt;/b&gt;&lt;br&gt;a fresh HttpBrowser holding the scenario's identity" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;strokeWidth=1.5;fontFamily=Helvetica;fontSize=13;fontColor=#263238;spacing=8;fillColor=#F3E5F5;strokeColor=#6A1B9A;" vertex="1" parent="1">
           <mxGeometry x="520" y="600" width="380" height="90" as="geometry" />
         </mxCell>
-        <mxCell id="c-bare" value="&lt;b&gt;Bare client&lt;/b&gt;&lt;br&gt;a fresh HttpBrowser with the settings only" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;strokeWidth=1.5;fontFamily=Helvetica;fontSize=13;fontColor=#263238;spacing=8;fillColor=#F3E5F5;strokeColor=#6A1B9A;" vertex="1" parent="1">
+        <mxCell id="c-bare" value="&lt;b&gt;Bare client&lt;/b&gt;&lt;br&gt;a fresh HttpBrowser with no cookies" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;strokeWidth=1.5;fontFamily=Helvetica;fontSize=13;fontColor=#263238;spacing=8;fillColor=#F3E5F5;strokeColor=#6A1B9A;" vertex="1" parent="1">
           <mxGeometry x="1000" y="600" width="380" height="90" as="geometry" />
         </mxCell>
         <mxCell id="src-rest" value="&lt;b&gt;Mink: sessions.rest&lt;/b&gt;&lt;br&gt;optional; its own http_client_parameters" style="rounded=1;arcSize=12;whiteSpace=wrap;html=1;strokeWidth=1.5;fontFamily=Helvetica;fontSize=13;fontColor=#263238;spacing=8;fillColor=#FFF3E0;strokeColor=#EF6C00;" vertex="1" parent="1">
@@ -95,7 +95,7 @@
         <mxCell id="e-rest" value="when no rest session is declared" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#455A64;strokeWidth=1.5;endArrow=block;endFill=1;endSize=8;fontFamily=Helvetica;fontSize=11;fontColor=#37474F;labelBackgroundColor=#ffffff;exitX=1;exitY=0.2;exitDx=0;exitDy=0;entryX=0.3;entryY=0;entryDx=0;entryDy=0;jumpStyle=arc;jumpSize=10;" edge="1" parent="1" source="transport" target="c-rest">
           <mxGeometry x="0.42" relative="1" as="geometry"><Array as="points"><mxPoint x="1594" y="458" /></Array><mxPoint y="-12" as="offset" /></mxGeometry>
         </mxCell>
-        <mxCell id="e-rest-own" value="when declared, used as is" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#455A64;strokeWidth=1.5;endArrow=block;endFill=1;endSize=8;fontFamily=Helvetica;fontSize=11;fontColor=#37474F;labelBackgroundColor=#ffffff;exitX=0.8;exitY=1;exitDx=0;exitDy=0;entryX=0.8;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="src-rest" target="c-rest">
+        <mxCell id="e-rest-own" value="when declared, with its own settings" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#455A64;strokeWidth=1.5;endArrow=block;endFill=1;endSize=8;fontFamily=Helvetica;fontSize=11;fontColor=#37474F;labelBackgroundColor=#ffffff;exitX=0.8;exitY=1;exitDx=0;exitDy=0;entryX=0.8;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="src-rest" target="c-rest">
           <mxGeometry relative="1" as="geometry"></mxGeometry>
         </mxCell>
       </root>

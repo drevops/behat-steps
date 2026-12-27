@@ -43,7 +43,6 @@ use DrevOps\BehatSteps\Steps\Helper\Web\RequestHeadersTrait;
 use DrevOps\BehatSteps\Steps\Helper\Web\SavedValueTrait;
 use DrevOps\BehatSteps\Steps\Helper\Web\StringTrait;
 use Symfony\Component\BrowserKit\AbstractBrowser;
-use Symfony\Component\HttpClient\HttpClient;
 
 /**
  * Root context carrying the plumbing every suite needs.
@@ -202,7 +201,8 @@ class WebRawContext extends RawMinkContext implements BackendAwareInterface, Exp
   public function getHttpClientFactory(): HttpClientFactoryInterface {
     if (!$this->httpClientFactory instanceof HttpClientFactoryInterface) {
       $base_url = $this->getMinkParameter('base_url');
-      $this->httpClientFactory = new HttpClientFactory(HttpClient::create(), is_string($base_url) ? $base_url : NULL);
+      $base_url = is_string($base_url) ? $base_url : NULL;
+      $this->httpClientFactory = new HttpClientFactory(HttpClientFactory::createTransport([], $base_url), $base_url);
     }
 
     return $this->httpClientFactory;

@@ -6,17 +6,20 @@ namespace DrevOps\BehatSteps\Tests\Unit\Extension\ServiceContainer\Driver;
 
 use Behat\Mink\Driver\BrowserKitDriver;
 use Behat\MinkExtension\ServiceContainer\Driver\BrowserKitFactory as UpstreamBrowserKitFactory;
+use DrevOps\BehatSteps\Extension\Http\HttpClientFactory;
 use DrevOps\BehatSteps\Extension\Http\ScopedCookieJar;
+use DrevOps\BehatSteps\Extension\Http\SiteHttpBrowser;
 use DrevOps\BehatSteps\Extension\ServiceContainer\Driver\BrowserKitFactory;
 use DrevOps\BehatSteps\Tests\UnitTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
-use Symfony\Component\BrowserKit\HttpBrowser;
 use Symfony\Component\Config\Definition\ArrayNode;
 use Symfony\Component\Config\Definition\Builder\ArrayNodeDefinition;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
+use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\HttpClient\HttpClient;
+use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
  * Tests the 'browserkit_http' driver and the options it records.
@@ -39,7 +42,7 @@ class BrowserKitFactoryTest extends UnitTestCase {
   }
 
   /**
-   * Tests that only the cookie jar differs from the session Mink builds.
+   * Tests that only the browser differs from the session Mink builds.
    *
    * @param array<string, mixed> $config
    *   The driver configuration of the session.
@@ -49,7 +52,10 @@ class BrowserKitFactoryTest extends UnitTestCase {
     $expected = (new UpstreamBrowserKitFactory())->buildDriver($config);
     $browser = $expected->getArgument(0);
     $this->assertInstanceOf(Definition::class, $browser);
-    $browser->setArguments([...$browser->getArguments(), NULL, new Definition(ScopedCookieJar::class)]);
+    $client = new Definition(HttpClientInterface::class, [$browser->getArgument(0), $config['http_client_parameters'] ?? [], '%mink.base_url%']);
+    $client->setFactory([HttpClientFactory::class, 'withSiteCredentials']);
+    $browser->setClass(SiteHttpBrowser::class);
+    $browser->setArguments([$client, NULL, new Definition(ScopedCookieJar::class), '%mink.base_url%']);
 
     $this->assertEquals($expected, (new BrowserKitFactory())->buildDriver($config));
   }
@@ -67,12 +73,40 @@ class BrowserKitFactoryTest extends UnitTestCase {
 
     $browser = $driver->getArgument(0);
     $this->assertInstanceOf(Definition::class, $browser);
-    $this->assertSame(HttpBrowser::class, $browser->getClass());
+    $this->assertSame(SiteHttpBrowser::class, $browser->getClass());
 
-    $client = $browser->getArgument(0);
+    $site_client = $browser->getArgument(0);
+    $this->assertInstanceOf(Definition::class, $site_client);
+
+    $client = $site_client->getArgument(0);
     $this->assertInstanceOf(Definition::class, $client);
     $this->assertSame([HttpClient::class, 'create'], $client->getFactory());
     $this->assertSame([['verify_peer' => FALSE]], $client->getArguments());
+  }
+
+  /**
+   * Tests that the container builds a session from the definition.
+   *
+   * @param string $base_url
+   *   The base URL Mink holds, which is empty when the suite sets none.
+   */
+  #[DataProvider('dataProviderTheContainerBuildsTheSession')]
+  public function testTheContainerBuildsTheSession(string $base_url): void {
+    $container = new ContainerBuilder();
+    $container->setParameter('mink.base_url', $base_url);
+    $container->setDefinition('driver', (new BrowserKitFactory())->buildDriver([])->setPublic(TRUE));
+    $container->compile();
+
+    $driver = $container->get('driver');
+
+    $this->assertInstanceOf(BrowserKitDriver::class, $driver);
+    $this->assertInstanceOf(SiteHttpBrowser::class, $driver->getClient());
+  }
+
+  public static function dataProviderTheContainerBuildsTheSession(): \Iterator {
+    yield 'a base URL with credentials' => ['https://bob:pw@example.com'];
+    yield 'a base URL without credentials' => ['https://example.com'];
+    yield 'no base URL' => [''];
   }
 
   /**

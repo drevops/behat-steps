@@ -58,6 +58,21 @@ class MetatagTraitTest extends UnitTestCase {
     yield 'an unreachable host' => [new MockResponse('', ['error' => 'Could not resolve host']), 'Failed to fetch the hreflang alternate page "http://example.com/de": Could not resolve host.'];
   }
 
+  #[DataProvider('dataProviderResolveUrl')]
+  public function testResolveUrl(string $mink_base_url, string $url, ?string $base, string $expected): void {
+    $object = new MetatagTraitTestImplementation(new MockResponse(''));
+    $object->setMinkParameters(['base_url' => $mink_base_url]);
+
+    $this->assertSame($expected, $object->metatagResolveUrl($url, $base));
+  }
+
+  public static function dataProviderResolveUrl(): \Iterator {
+    yield 'absolute' => ['http://nginx', 'https://example.com/de', NULL, 'https://example.com/de'];
+    yield 'relative to the base URL' => ['http://nginx/site', '/de', NULL, 'http://nginx/de'];
+    yield 'relative to a page' => ['http://nginx', '/de', 'https://example.com/en', 'https://example.com/de'];
+    yield 'credentials in the base URL' => ['http://bob:pw@nginx', '/de', NULL, 'http://nginx/de'];
+  }
+
   /**
    * Tests extracting the top-level schema.org items of a JSON-LD block.
    *
@@ -339,6 +354,7 @@ class MetatagTraitTestImplementation extends WebRawContext {
 
   use MetatagTrait {
     metatagFetchUrl as public;
+    metatagResolveUrl as public;
     metatagExtractJsonLdItems as public;
     metatagIsSchemaOrgContext as public;
     metatagGetJsonLdItemTypes as public;
