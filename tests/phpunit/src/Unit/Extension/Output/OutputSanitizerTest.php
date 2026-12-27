@@ -57,6 +57,7 @@ class OutputSanitizerTest extends UnitTestCase {
     yield 'quoted host ahead of an ellipsis' => ["fetch('http://nginx').then({a:b...})", "fetch('http://nginx').then({a:b...})"];
     yield 'credentials with a quote cut short' => ["https://bob:it's...", 'https://***...'];
     yield 'host before an ellipsis' => ['Loading http://nginx...', 'Loading http://nginx...'];
+    yield 'IPv6 host before an ellipsis' => ['Loading http://[::1]... http://[::1]:8080...', 'Loading http://[::1]... http://[::1]:8080...'];
     yield 'long credentials' => ['http://' . str_repeat('a\b@', 50000) . 'example.com', 'http://example.com'];
     yield 'long text without credentials' => ['http://' . str_repeat('a\b', 50000), 'http://' . str_repeat('a\b', 50000)];
     yield 'one-time login link behind escaped slashes' => ['http:\/\/example.com\/user\/reset\/1\/1700000000\/aB-c_d\/login', 'http:\/\/example.com\/user\/reset\/1\/1700000000\/***\/login'];
