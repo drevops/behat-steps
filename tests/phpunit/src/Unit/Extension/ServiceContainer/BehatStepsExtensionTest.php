@@ -240,6 +240,35 @@ class BehatStepsExtensionTest extends UnitTestCase {
     yield 'a listed host' => [['files.example.com'], ScopedHttpBrowser::class, ScopedChromeDriver::class];
   }
 
+  public function testProcessLimitsSessionWithNumericName(): void {
+    $drivers = $this->processSessions(['credential_hosts' => []], ['123' => ['browserkit_http' => NULL], 'default' => ['browserkit_http' => NULL]]);
+    $browser = $drivers['123']->getArgument(0);
+
+    $this->assertInstanceOf(Definition::class, $browser);
+    $this->assertSame(ScopedHttpBrowser::class, $browser->getClass());
+  }
+
+  /**
+   * Tests that a host with characters outside ASCII is rejected.
+   *
+   * @param string $base_url
+   *   The site's base URL.
+   * @param array<int, string> $hosts
+   *   The 'credential_hosts' option.
+   */
+  #[DataProvider('dataProviderProcessRejectsHostThatIsNotEncoded')]
+  public function testProcessRejectsHostThatIsNotEncoded(string $base_url, array $hosts): void {
+    $this->expectException(InvalidConfigurationException::class);
+    $this->expectExceptionMessage('The "credential_hosts" setting under "behat_steps" cannot match the host "bücher.test", because it has characters outside ASCII. Write the host in its encoded form, which starts with "xn--".');
+
+    $this->processSessions(['credential_hosts' => $hosts], ['default' => ['browserkit_http' => NULL]], NULL, $base_url);
+  }
+
+  public static function dataProviderProcessRejectsHostThatIsNotEncoded(): \Iterator {
+    yield 'in the list' => ['http://example.com', ['xn--bcher-kva.test', 'bücher.test']];
+    yield 'in the base URL' => ['http://bob:pw@bücher.test:8080', []];
+  }
+
   public function testProcessRejectsDriverItCannotLimit(): void {
     $this->expectException(InvalidConfigurationException::class);
     $this->expectExceptionMessage(sprintf('The "credential_hosts" setting under "behat_steps" cannot limit the session "default", because its browser driver "%s" is not one that Behat Steps can limit.', HeaderSendingDriver::class));
@@ -735,20 +764,22 @@ class BehatStepsExtensionTest extends UnitTestCase {
    *
    * @param array<string, mixed> $config
    *   The extension configuration.
-   * @param array<string, mixed> $sessions
+   * @param array<array-key, mixed> $sessions
    *   The Mink sessions, before schema normalization.
    * @param class-string|null $driver_class
    *   The driver class to give every session first, or NULL to keep Mink's.
+   * @param string $base_url
+   *   The site's base URL.
    *
-   * @return array<string, \Symfony\Component\DependencyInjection\Definition>
+   * @return array<array-key, \Symfony\Component\DependencyInjection\Definition>
    *   The driver definitions, keyed by session name.
    */
-  protected function processSessions(array $config, array $sessions, ?string $driver_class = NULL): array {
+  protected function processSessions(array $config, array $sessions, ?string $driver_class = NULL, string $base_url = 'http://example.com'): array {
     $extension = new BehatStepsExtension();
     $mink = $this->initializeMink($extension);
     $mink->registerDriverFactory(new ChromeFactory());
     $container = $this->load($config, $extension);
-    $mink->load($container, $this->processMinkConfig($mink, ['base_url' => 'http://example.com', 'sessions' => $sessions]));
+    $mink->load($container, $this->processMinkConfig($mink, ['base_url' => $base_url, 'sessions' => $sessions]));
 
     $drivers = [];
 

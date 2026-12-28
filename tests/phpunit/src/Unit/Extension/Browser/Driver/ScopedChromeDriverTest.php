@@ -66,6 +66,19 @@ class ScopedChromeDriverTest extends UnitTestCase {
     ], $this->sent);
   }
 
+  public function testHeadersPauseTheRequestsToEverySpellingOfAnAddress(): void {
+    $driver = $this->createDriver('http://[::ffff:127.0.0.1]:8080');
+    $driver->setRequestHeader('X-Token', 't1');
+
+    $this->pending[] = ['method' => 'Fetch.requestPaused', 'params' => ['requestId' => 'r1', 'request' => ['url' => 'http://[::ffff:7f00:1]:8080/style.css', 'headers' => []]]];
+    $this->pending[] = ['method' => 'Fetch.requestPaused', 'params' => ['requestId' => 'r2', 'request' => ['url' => 'http://[::1]:8080/style.css', 'headers' => []]]];
+    $this->readPage($driver)->send('Page.reload');
+
+    $this->assertContains(['urlPattern' => '*://[*'], $this->sent[0]['params']['patterns']);
+    $this->assertSame(['requestId' => 'r1', 'headers' => [['name' => 'X-Token', 'value' => 't1']]], $this->sent[2]['params']);
+    $this->assertSame(['requestId' => 'r2'], $this->sent[3]['params']);
+  }
+
   /**
    * Tests the headers a paused request continues with.
    *
@@ -134,9 +147,12 @@ class ScopedChromeDriverTest extends UnitTestCase {
 
   /**
    * Creates a started driver whose page talks to a scripted browser.
+   *
+   * @param string $base_url
+   *   The site's base URL.
    */
-  protected function createDriver(): ScopedChromeDriver {
-    $scope = new CredentialScope('http://example.com', ['files.test']);
+  protected function createDriver(string $base_url = 'http://example.com'): ScopedChromeDriver {
+    $scope = new CredentialScope($base_url, ['files.test']);
     $client = $this->createStub(Client::class);
     $client->method('text')->willReturnCallback(function (string $message): Text {
       $payload = json_decode($message, TRUE);
@@ -151,7 +167,7 @@ class ScopedChromeDriverTest extends UnitTestCase {
     $page = new ScopedChromePage('ws://chrome.test/page', NULL, $scope);
     (new \ReflectionProperty(DevToolsConnection::class, 'client'))->setValue($page, $client);
 
-    $driver = new ScopedChromeDriver('http://chrome.test', NULL, 'http://example.com', [], $scope);
+    $driver = new ScopedChromeDriver('http://chrome.test', NULL, $base_url, [], $scope);
     (new \ReflectionProperty(ChromeDriver::class, ChromeAdapter::PAGE_PROPERTY))->setValue($driver, $page);
     (new \ReflectionProperty(ChromeDriver::class, 'is_started'))->setValue($driver, TRUE);
 

@@ -586,8 +586,9 @@ final class BehatStepsExtension implements ExtensionInterface {
    * @param \Symfony\Component\DependencyInjection\ContainerBuilder $container
    *   The container holding Mink's service.
    *
-   * @return array<string, \Symfony\Component\DependencyInjection\Definition>
-   *   The definitions, keyed by session name in lowercase.
+   * @return array<array-key, \Symfony\Component\DependencyInjection\Definition>
+   *   The definitions, keyed by session name in lowercase. PHP turns a numeric
+   *   name into an integer key.
    */
   protected function collectSessionDrivers(ContainerBuilder $container): array {
     if (!$container->hasDefinition(MinkExtension::MINK_ID)) {
@@ -599,14 +600,14 @@ final class BehatStepsExtension implements ExtensionInterface {
     foreach ($container->getDefinition(MinkExtension::MINK_ID)->getMethodCalls() as [$method, $arguments]) {
       $session = $arguments[1] ?? NULL;
 
-      if ($method !== 'registerSession' || !is_string($arguments[0] ?? NULL) || !$session instanceof Definition) {
+      if ($method !== 'registerSession' || !is_scalar($arguments[0] ?? NULL) || !$session instanceof Definition) {
         continue;
       }
 
       $driver = $session->getArgument(0);
 
       if ($driver instanceof Definition) {
-        $drivers[strtolower($arguments[0])] = $driver;
+        $drivers[strtolower((string) $arguments[0])] = $driver;
       }
     }
 
@@ -620,7 +621,8 @@ final class BehatStepsExtension implements ExtensionInterface {
    * host.
    *
    * @throws \Symfony\Component\Config\Definition\Exception\InvalidConfigurationException
-   *   When a session sends headers through a driver that cannot be limited.
+   *   When a host is not in its encoded form, or a session sends headers
+   *   through a driver that cannot be limited.
    */
   protected function processCredentialScope(ContainerBuilder $container): void {
     $hosts = $container->hasParameter(self::CREDENTIAL_HOSTS_PARAMETER) ? $container->getParameter(self::CREDENTIAL_HOSTS_PARAMETER) : NULL;
@@ -630,11 +632,20 @@ final class BehatStepsExtension implements ExtensionInterface {
     }
 
     $base_url = $container->hasParameter('mink.base_url') ? $container->getParameter('mink.base_url') : NULL;
-    $scope = new Definition(CredentialScope::class, [is_string($base_url) ? $base_url : NULL, $hosts]);
+    $base_url = is_string($base_url) ? $base_url : NULL;
+
+    // A browser reports the encoded form of a host.
+    foreach ([(string) parse_url((string) $base_url, PHP_URL_HOST), ...$hosts] as $host) {
+      if (preg_match('/[^\x21-\x7E]/', (string) $host) === 1) {
+        throw new InvalidConfigurationException(sprintf('The "credential_hosts" setting under "%s" cannot match the host "%s", because it has characters outside ASCII. Write the host in its encoded form, which starts with "xn--".', self::CONFIG_KEY, $host));
+      }
+    }
+
+    $scope = new Definition(CredentialScope::class, [$base_url, $hosts]);
 
     foreach ($this->collectSessionDrivers($container) as $name => $driver) {
       if ($name !== self::REST_SESSION) {
-        $this->limitSessionDriver($name, $driver, $scope);
+        $this->limitSessionDriver((string) $name, $driver, $scope);
       }
     }
   }

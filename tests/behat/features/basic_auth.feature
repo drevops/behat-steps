@@ -33,20 +33,23 @@ Feature: Check that BasicAuthTrait works
     And scenario steps tagged with "<tag> @phpserver @disable-config-override:system.site":
       """
       Given I am using basic authentication with the username "bob" and the password "pw"
-      When I visit "/identity.php?target=http://nginx:8080/mysite_core/test-config-no-override-header"
+      When I visit "/identity.php?target=http://nginx:8080/mysite_core/test-request-echo"
       Then I should see "Authorization: Basic Ym9iOnB3"
       And I should see "Step header: system.site"
       When I follow "Open the target"
-      Then the path should be "/mysite_core/test-config-no-override-header"
+      Then the path should be "/mysite_core/test-request-echo"
       And the response status code should be 200
-      And the response should not contain "system.site"
-      When I visit "http://nginx:8080/mysite_core/test-config-no-override-header"
+      And the response should not contain "authorization:"
+      And the response should not contain "x-config-no-override:"
+      When I visit "http://nginx:8080/mysite_core/test-request-echo"
       Then the response status code should be 200
-      And the response should not contain "system.site"
-      When I visit "/identity.php?redirect=http://nginx:8080/mysite_core/test-config-no-override-header"
-      Then the path should be "/mysite_core/test-config-no-override-header"
+      And the response should not contain "authorization:"
+      And the response should not contain "x-config-no-override:"
+      When I visit "/identity.php?redirect=http://nginx:8080/mysite_core/test-request-echo"
+      Then the path should be "/mysite_core/test-request-echo"
       And the response status code should be 200
-      And the response should not contain "system.site"
+      And the response should not contain "authorization:"
+      And the response should not contain "x-config-no-override:"
       When I visit "/identity.php?target=http://nginx:8080/mysite_core/test-request-echo"
       And I press "Send to the target"
       Then the response should contain "field=sent"
@@ -69,7 +72,7 @@ Feature: Check that BasicAuthTrait works
       | headless Chrome | chrome  | @javascript |
 
   @test-trait:BasicAuthTrait,Drupal\\ConfigOverrideTrait
-  Scenario Outline: Assert that a listed host receives the step headers in <browser>
+  Scenario Outline: Assert that a listed host receives the credentials and step headers in <browser>
     Given a configuration with the base URL "http://cli:8888"
     And a configuration with the JavaScript session "<session>"
     And a configuration with the extension options:
@@ -79,15 +82,19 @@ Feature: Check that BasicAuthTrait works
     And some behat configuration
     And scenario steps tagged with "<tag> @phpserver @disable-config-override:system.site":
       """
-      When I visit "http://nginx:8080/mysite_core/test-config-no-override-header"
-      Then the response should contain "system.site"
-      When I visit "/identity.php?redirect=http://nginx:8080/mysite_core/test-config-no-override-header"
-      Then the path should be "/mysite_core/test-config-no-override-header"
-      And the response should contain "system.site"
+      Given I am using basic authentication with the username "bob" and the password "pw"
+      When I visit "http://nginx:8080/mysite_core/test-request-echo"
+      Then the response should contain "x-config-no-override: system.site"
+      And the response should contain "authorization: Basic Ym9iOnB3"
+      When I visit "/identity.php?redirect=http://nginx:8080/mysite_core/test-request-echo"
+      Then the path should be "/mysite_core/test-request-echo"
+      And the response should contain "x-config-no-override: system.site"
+      And the response should contain "authorization: Basic Ym9iOnB3"
       When I visit "/identity.php?target=http://nginx:8080/mysite_core/test-request-echo"
       And I press "Send to the target"
       Then the response should contain "field=sent"
       And the response should contain "x-config-no-override: system.site"
+      And the response should contain "authorization: Basic Ym9iOnB3"
       """
     When I run "behat --no-colors"
     Then it should pass

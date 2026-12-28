@@ -148,7 +148,7 @@ A `base_url` can hold a user name and a password, as in `https://user:pass@stagi
 The credentials reach every request to the scheme, host and port of `base_url`. That includes an absolute URL in a step, a link and a redirect that comes back from another host. These cases differ:
 
 - An `auth_basic` or `auth_bearer` option under `http_client_parameters` replaces them, except on the detached client and the default REST session.
-- An `Authorization` header set by a step replaces both. The header stops at a redirect to another scheme, host or port, unless the [`credential_hosts` option](#what-the-browser-session-carries) lists that host.
+- An `Authorization` header set by a step replaces both. In a `browserkit_http` session, the header stops at a redirect to another scheme, host or port, unless the [`credential_hosts` option](#what-the-browser-session-carries) lists that host. The detached client sends the header to the site's own host only, whatever the list holds.
 - A URL with the credentials of another user keeps them, and the request sends those instead.
 - A host with characters outside ASCII keeps the credentials in the URL. To send them as an option, write the host in its encoded form, which starts with `xn--`.
 
@@ -184,7 +184,7 @@ When several hosts sit behind the same basic auth, list the others:
 ]))
 ```
 
-An entry is a whole host name, and it matches every scheme and port of that host. The rule covers a direct visit, a link, a form and each hop of a redirect, so a visitor sent to a single sign-on provider and back carries the credentials on your site only.
+An entry is a whole host name, and it matches every scheme and port of that host. Write a host with characters outside ASCII in its encoded form, which starts with `xn--`, both in the list and in `base_url`. Behat stops at startup on any other form. The rule covers a direct visit, a link, a form and each hop of a redirect, so a visitor sent to a single sign-on provider and back carries the credentials on your site only.
 
 Here's what each browser driver does with a list:
 

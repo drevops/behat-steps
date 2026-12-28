@@ -46,7 +46,7 @@ final readonly class CredentialScope {
     foreach ([$url, str_replace('\\', '/', $url)] as $reading) {
       $origin = self::parseOrigin($reading);
 
-      if ($origin === NULL || ($origin !== self::parseOrigin((string) $this->baseUrl) && !in_array($origin['host'], $this->hosts, TRUE))) {
+      if ($origin === NULL || ($origin !== $this->parseBaseOrigin() && !in_array($origin['host'], $this->hosts, TRUE))) {
         return FALSE;
       }
     }
@@ -61,9 +61,22 @@ final readonly class CredentialScope {
    *   The hosts, without a scheme or a port.
    */
   public function getHosts(): array {
-    $origin = self::parseOrigin((string) $this->baseUrl);
+    $origin = $this->parseBaseOrigin();
 
     return array_values(array_unique($origin === NULL ? $this->hosts : [$origin['host'], ...$this->hosts]));
+  }
+
+  /**
+   * Parses the origin of the site.
+   *
+   * @return array{scheme: string, host: string, port: int}|null
+   *   The normalized origin, or NULL without a base URL. A base URL without a
+   *   scheme is read as an HTTP one.
+   */
+  protected function parseBaseOrigin(): ?array {
+    $base_url = (string) $this->baseUrl;
+
+    return self::parseOrigin(str_starts_with($base_url, '//') ? 'http:' . $base_url : $base_url);
   }
 
   /**

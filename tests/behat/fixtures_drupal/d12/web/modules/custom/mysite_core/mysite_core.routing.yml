@@ -55,7 +55,9 @@ mysite_core.test_robots_header:
 
 mysite_core.test_request_echo:
   path: '/mysite_core/test-request-echo'
-  methods: [ POST ]
+  methods: [ GET, POST ]
+  options:
+    _auth: [ 'basic_auth', 'cookie' ]
   requirements:
     _access: 'TRUE'
   defaults:

@@ -41,6 +41,8 @@ class CredentialScopeTest extends UnitTestCase {
     yield 'the site with its default HTTP port' => ['http://example.com', [], 'http://example.com:80/page', TRUE];
     yield 'the site with its default HTTPS port' => ['https://example.com:443', [], 'https://example.com/page', TRUE];
     yield 'the site on an IPv6 address' => ['http://[::1]:8080', [], 'http://[0:0:0:0:0:0:0:1]:8080/page', TRUE];
+    yield 'the site without a scheme in the base URL' => ['//example.com:8080', [], 'http://example.com:8080/page', TRUE];
+    yield 'another scheme of a site without a scheme in the base URL' => ['//example.com', [], 'https://example.com/page', FALSE];
     yield 'another port of the site' => ['http://example.com:8080', [], 'http://example.com:8081/page', FALSE];
     yield 'another scheme of the site' => ['https://example.com', [], 'http://example.com/page', FALSE];
     yield 'a subdomain of the site' => ['http://example.com', [], 'http://www.example.com/page', FALSE];
@@ -81,6 +83,7 @@ class CredentialScopeTest extends UnitTestCase {
     yield 'the site only' => ['http://bob:pw@Example.com:8080/sub', [], ['example.com']];
     yield 'the site and a listed host' => ['http://example.com', ['Files.test'], ['example.com', 'files.test']];
     yield 'the site listed too' => ['http://example.com', ['example.com', 'files.test'], ['example.com', 'files.test']];
+    yield 'the site without a scheme' => ['//example.com:8080', [], ['example.com']];
     yield 'no site' => [NULL, ['files.test'], ['files.test']];
   }
 

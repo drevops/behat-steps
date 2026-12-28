@@ -114,6 +114,14 @@ final class ScopedChromePage extends ChromePage {
     }
 
     foreach ($this->scope->getHosts() as $host) {
+      // An IPv6 address has several spellings, so each one is paused and the
+      // scope decides which of them get the headers.
+      if (str_starts_with($host, '[')) {
+        $patterns[] = ['urlPattern' => '*://[*'];
+
+        continue;
+      }
+
       $patterns[] = ['urlPattern' => '*://' . $host . '/*'];
       $patterns[] = ['urlPattern' => '*://' . $host . ':*'];
     }
