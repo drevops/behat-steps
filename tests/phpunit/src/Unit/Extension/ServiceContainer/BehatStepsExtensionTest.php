@@ -7,6 +7,7 @@ namespace DrevOps\BehatSteps\Tests\Unit\Extension\ServiceContainer;
 use Behat\Behat\Context\ServiceContainer\ContextExtension;
 use Behat\Mink\Driver\BrowserKitDriver;
 use Behat\MinkExtension\ServiceContainer\MinkExtension;
+use Behat\Testwork\Exception\ServiceContainer\ExceptionExtension;
 use Behat\Testwork\ServiceContainer\ExtensionManager;
 use DrevOps\BehatSteps\Extension\Drupal\ServiceContainer\DrupalBackendProvider;
 use DrevOps\BehatSteps\Extension\Generator\ClassGenerator;
@@ -211,6 +212,7 @@ class BehatStepsExtensionTest extends UnitTestCase {
     $this->assertTrue($container->hasDefinition('behat_steps.listener.skip_tag'));
     $this->assertTrue($container->hasDefinition('behat_steps.region_selector'));
     $this->assertTrue($container->hasDefinition('behat_steps.http_client_factory'));
+    $this->assertSame([['priority' => -100]], $container->getDefinition('behat_steps.failure_stringer')->getTag(ExceptionExtension::STRINGER_TAG));
   }
 
   public function testDrupalBackendIsRegisteredWithItsRoot(): void {

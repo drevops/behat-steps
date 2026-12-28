@@ -839,7 +839,30 @@ class AccessibilityTraitTest extends UnitTestCase {
     $doc = simplexml_load_string($sweep->callRenderJunit());
 
     $this->assertInstanceOf(\SimpleXMLElement::class, $doc, 'The rendered report is well-formed XML.');
-    $this->assertSame("[31mEngine failed:[0m\nsession lost.\r\nRetry.", (string) ($doc->xpath('//skipped')[0]['message'] ?? ''));
+    $this->assertSame(" [31mEngine failed: [0m\nsession lost.\nRetry.", (string) ($doc->xpath('//skipped')[0]['message'] ?? ''));
+  }
+
+  public function testSkippedReasonIsSanitizedInTheMessageAndEveryReport(): void {
+    $sweep = static::createSweep(['http://nginx:8080/broken' => new \RuntimeException("\x1B[31m" . 'No session: {"url":"http:\/\/bob:pw@nginx:8080\/broken"}')]);
+    $reason = ' [31mNo session: {"url":"http:\/\/nginx:8080\/broken"}';
+
+    try {
+      $sweep->accessibilityAssessPages(['/broken'], 'wcag2a');
+      $this->fail('The sweep should fail when no page could be assessed.');
+    }
+    catch (\RuntimeException $exception) {
+      $this->assertStringContainsString('  skipped "/broken": ' . $reason, $exception->getMessage());
+    }
+
+    $this->assertStringContainsString('Skipped: ' . htmlspecialchars($reason, ENT_QUOTES), $sweep->accessibilityRenderHtmlSections());
+
+    $doc = simplexml_load_string($sweep->callRenderJunit());
+    $this->assertInstanceOf(\SimpleXMLElement::class, $doc);
+    $this->assertSame($reason, (string) ($doc->xpath('//skipped')[0]['message'] ?? ''));
+
+    $sweep->callAggregateCapture('/captured/dir');
+    $report = static::renderSample(AccessibilityTraitSweepTestImplementation::testGetAggregate(), '2026-01-02 03:04');
+    $this->assertStringContainsString('<td>' . htmlspecialchars($reason, ENT_QUOTES) . '</td>', $report);
   }
 
   public function testAggregateOmitsSkippedSectionWithoutSkippedPages(): void {

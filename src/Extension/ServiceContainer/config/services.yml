@@ -7,6 +7,7 @@ parameters:
   behat_steps.saved_value_registry.class: DrevOps\BehatSteps\Extension\Registry\SavedValueRegistry
   behat_steps.saved_value_filter.class: DrevOps\BehatSteps\Extension\Call\SavedValueFilter
   behat_steps.failure_message_filter.class: DrevOps\BehatSteps\Extension\Call\FailureMessageFilter
+  behat_steps.failure_stringer.class: DrevOps\BehatSteps\Extension\Output\FailureStringer
   behat_steps.config.schema_reader.class: DrevOps\BehatSteps\Extension\Config\ConfigSchemaReader
   behat_steps.config.tag_override_resolver.class: DrevOps\BehatSteps\Extension\Config\TagOverrideResolver
   behat_steps.config.resolver_factory.class: DrevOps\BehatSteps\Extension\Config\TraitOptionResolverFactory
@@ -64,6 +65,12 @@ services:
     class: "%behat_steps.failure_message_filter.class%"
     tags:
       - { name: call.result_filter }
+  behat_steps.failure_stringer:
+    class: "%behat_steps.failure_stringer.class%"
+    tags:
+      # The first stringer that supports an exception prints it, and the default
+      # priority is 0, so a more specific stringer runs first.
+      - { name: exception.stringer, priority: -100 }
   behat_steps.config.schema_reader:
     class: "%behat_steps.config.schema_reader.class%"
   behat_steps.config.tag_override_resolver:

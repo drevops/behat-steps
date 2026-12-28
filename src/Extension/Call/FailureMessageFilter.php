@@ -6,6 +6,7 @@ namespace DrevOps\BehatSteps\Extension\Call;
 
 use Behat\Testwork\Call\CallResult;
 use Behat\Testwork\Call\Filter\ResultFilter;
+use DrevOps\BehatSteps\Extension\Output\FailureOrigin;
 use DrevOps\BehatSteps\Extension\Output\OutputSanitizer;
 
 /**
@@ -23,7 +24,7 @@ final class FailureMessageFilter implements ResultFilter {
   public function supportsResult(CallResult $result): bool {
     $exception = $result->getException();
 
-    return $exception instanceof \Exception && $this->isRaisedInPackage($exception);
+    return $exception instanceof \Exception && FailureOrigin::isPackage($exception);
   }
 
   /**
@@ -46,24 +47,6 @@ final class FailureMessageFilter implements ResultFilter {
     }
 
     return $result;
-  }
-
-  /**
-   * Whether this package raised the exception or called the code that did.
-   *
-   * A failure of a project's own step keeps its message, which can hold
-   * terminal colors on purpose.
-   */
-  protected function isRaisedInPackage(\Exception $exception): bool {
-    $directory = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR;
-
-    foreach ([$exception->getFile(), ...array_column($exception->getTrace(), 'file')] as $file) {
-      if (str_starts_with($file, $directory)) {
-        return TRUE;
-      }
-    }
-
-    return FALSE;
   }
 
 }

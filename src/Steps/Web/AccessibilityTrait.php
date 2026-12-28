@@ -1540,7 +1540,7 @@ JS;
         $results[] = ['url' => $this->accessibilityLastCheckedUrl, 'rules' => $rules, 'result' => $result];
       }
       catch (\Exception $exception) {
-        $skipped[] = ['url' => $url, 'reason' => $exception->getMessage()];
+        $skipped[] = ['url' => $url, 'reason' => OutputSanitizer::sanitize($exception->getMessage())];
       }
     }
 
