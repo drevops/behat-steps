@@ -12,9 +12,12 @@ declare(strict_types=1);
 use Behat\Behat\Hook\Scope\BeforeScenarioScope;
 use Behat\Gherkin\Node\PyStringNode;
 use Behat\Hook\BeforeScenario;
+use Behat\Mink\Exception\ElementNotFoundException;
+use Behat\Mink\Exception\ExpectationException;
 use Behat\Step\Given;
 use Behat\Step\Then;
 use DrevOps\BehatSteps\Extension\Tag;
+use DrevOps\BehatSteps\Steps\Exception\AssertionException;
 
 /**
  * Additional shortcut steps for BehatCliContext.
@@ -471,9 +474,9 @@ EOL;
     // and an AssertionException where it is not. A non-assertion failure is
     // a \RuntimeException.
     $output = $this->getOutput();
-    $has_valid_exception = str_contains((string) $output, ' (Behat\\Mink\\Exception\\ExpectationException)')
-      || str_contains((string) $output, ' (Behat\\Mink\\Exception\\ElementNotFoundException)')
-      || str_contains((string) $output, ' (DrevOps\\BehatSteps\\Steps\\Exception\\AssertionException)');
+    $has_valid_exception = str_contains((string) $output, ' (' . ExpectationException::class . ')')
+      || str_contains((string) $output, ' (' . ElementNotFoundException::class . ')')
+      || str_contains((string) $output, ' (' . AssertionException::class . ')');
 
     if (!$has_valid_exception) {
       throw new \RuntimeException('The output does not contain an assertion exception string as expected.');

@@ -850,8 +850,9 @@ JS;
       $first_input = $page->findField($field);
 
       if ($first_input !== NULL) {
-        $wrapper = $first_input->find('xpath', 'ancestor::*[@data-drupal-selector and contains(@data-drupal-selector, "-wrapper")][1]');
-        $wrapper ??= $first_input->find('xpath', 'ancestor::*[contains(@class, "field-multiple-table") or (@data-drupal-selector and starts-with(@data-drupal-selector, "edit-"))][1]');
+        $input_wrapper_xpath = 'ancestor::*[@data-drupal-selector and contains(@data-drupal-selector, "-wrapper")][1]';
+        $input_fallback_xpath = 'ancestor::*[contains(@class, "field-multiple-table") or (@data-drupal-selector and starts-with(@data-drupal-selector, "edit-"))][1]';
+        $wrapper = $first_input->find('xpath', $input_wrapper_xpath) ?? $first_input->find('xpath', $input_fallback_xpath);
       }
     }
 
