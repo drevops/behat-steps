@@ -22,6 +22,7 @@ parameters:
   behat_steps.parameters: {}
   behat_steps.regions: {}
   behat_steps.backends: {}
+  behat_steps.credential_hosts: ~
   behat_steps.experimental.strict: false
 
 services:

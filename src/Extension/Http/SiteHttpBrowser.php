@@ -23,7 +23,7 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
  *
  * @see \DrevOps\BehatSteps\Extension\Http\HttpClientFactory::withSiteCredentials()
  */
-final class SiteHttpBrowser extends HttpBrowser {
+class SiteHttpBrowser extends HttpBrowser {
 
   /**
    * The origin of the site, or NULL when the base URL names no host.

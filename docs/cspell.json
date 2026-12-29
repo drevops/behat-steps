@@ -20,6 +20,7 @@
         "Behat",
         "blackbox",
         "browserkit",
+        "dmore",
         "docblocks",
         "draggableviews",
         "drawio",

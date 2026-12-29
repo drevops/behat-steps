@@ -71,6 +71,8 @@ A few hooks and steps carry on when the browser lacks a capability, skipping or 
 - The WYSIWYG steps, also of [Form fields](../web-steps/field.md), fill and read the plain text area on a browser that can't run JavaScript, rather than the editor.
 - The `X-Config-No-Override` header of [Config overrides](../drupal-steps/config-override.md) isn't sent on a browser that can't set request headers.
 
+BrowserKit and Chrome send the headers and basic-auth credentials of a scenario to every host it visits, unless the `credential_hosts` option lists the hosts that receive them. [What the browser session carries](http-clients.md#what-the-browser-session-carries) explains the option.
+
 Selenium2 sends key presses as synthetic events, through a JavaScript library its browser driver bundles. Chrome sends real key events. Both work for the keyboard steps.
 
 The 2 also upload files differently. Selenium2 sends the file to the browser, wherever it runs. Chrome reads the file itself, so when Chrome runs in a container of its own, mount the fixtures directory there at the same path.
