@@ -60,10 +60,10 @@
             "css-what": "^8.1.0"
         },
         "copy-webpack-plugin": {
-            "serialize-javascript": "^7.1.5"
+            "serialize-javascript": "^7.1.6"
         },
         "css-minimizer-webpack-plugin": {
-            "serialize-javascript": "^7.1.5"
+            "serialize-javascript": "^7.1.6"
         },
         "css-select": {
             "css-what": "^8.1.0"
