@@ -242,7 +242,7 @@ class ContextCompositionTest extends UnitTestCase {
       /** @var class-string $trait */
       $comment = (string) static::reflect($trait)->getDocComment();
 
-      if (str_contains($comment, '@phpstan-require-extends \Behat\MinkExtension\Context\RawMinkContext')) {
+      if (str_contains($comment, '@phpstan-require-extends \\' . RawMinkContext::class)) {
         $annotated[] = $trait;
       }
     }
