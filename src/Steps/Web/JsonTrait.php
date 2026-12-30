@@ -13,6 +13,7 @@ use Behat\Mink\Exception\ExpectationException;
 use Behat\Step\Given;
 use Behat\Step\Then;
 use Behat\Step\When;
+use DrevOps\BehatSteps\Extension\Http\SiteHttpBrowser;
 use DrevOps\BehatSteps\Extension\Output\OutputSanitizer;
 use DrevOps\BehatSteps\Steps\Helper\Web\FixtureDirectoryTrait;
 use DrevOps\BehatSteps\Steps\Helper\Web\JsonPathTrait;
@@ -1485,10 +1486,10 @@ trait JsonTrait {
   protected function jsonFetchSchemaDocument(string $uri, \Closure $is_allowed): Response {
     $browser = $this->httpBareClient();
     $browser->followRedirects(FALSE);
+    $browser->request('GET', $uri);
     $current = $uri;
 
-    for ($count = 0; $count <= static::JSON_MAX_REDIRECTS; $count++) {
-      $browser->request('GET', $current);
+    for ($count = 0; TRUE; $count++) {
       $response = $browser->getInternalResponse();
       $status = $response->getStatusCode();
       $location = $response->getHeader('Location');
@@ -1501,6 +1502,10 @@ trait JsonTrait {
         throw new \RuntimeException(sprintf('The JSON schema document "%s" cannot be loaded: the server returned the status code %d.', $uri, $status));
       }
 
+      if ($count === static::JSON_MAX_REDIRECTS) {
+        throw new \RuntimeException(sprintf('The JSON schema document "%s" was redirected more than %d times.', $uri, static::JSON_MAX_REDIRECTS));
+      }
+
       $target = UriResolver::resolve($location, $current);
       $is_upgrade = $this->jsonGetSchemaOrigin($target) === preg_replace('~^http:~', 'https:', $this->jsonGetSchemaOrigin($current));
 
@@ -1508,10 +1513,10 @@ trait JsonTrait {
         throw new \RuntimeException(sprintf('The JSON schema document "%s" redirects to "%s", but the schema names no document of that site itself. Add a reference to one to the schema, for example under "definitions".', $uri, $target));
       }
 
+      // Another browser starts a new time limit for each request.
+      $browser instanceof SiteHttpBrowser ? $browser->followRedirectTo($target) : $browser->request('GET', $target);
       $current = $target;
     }
-
-    throw new \RuntimeException(sprintf('The JSON schema document "%s" was redirected more than %d times.', $uri, static::JSON_MAX_REDIRECTS));
   }
 
   /**

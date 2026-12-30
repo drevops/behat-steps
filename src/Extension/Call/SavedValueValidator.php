@@ -82,16 +82,39 @@ final readonly class SavedValueValidator {
 
     $patterns = [
       '~[a-z][a-z0-9+.-]*://~i',
-      '~(?<![a-z0-9])data:~i',
       '~(?:^@?|[,;:"/\\\\\r\n])\s*\.\.(?=\s*(?:$|[,;"/\\\\\r\n]))~',
       '~(?:^@?|[,;"]|://)[\s"]*(?:[a-z]:)?[/\\\\]~i',
     ];
 
+    $is_refused = $this->suppliesDataScheme($text);
+
     foreach ($patterns as $pattern) {
-      if (preg_match_all($pattern, $text) > preg_match_all($pattern, $written)) {
-        throw new \RuntimeException(sprintf('A saved value in %s must not hold a URL scheme, an absolute path or a ".." segment, but the result is "%s". Write that part in the step.', $subject, $text));
+      $is_refused = $is_refused || preg_match_all($pattern, $text) > preg_match_all($pattern, $written);
+    }
+
+    if ($is_refused) {
+      throw new \RuntimeException(sprintf('A saved value in %s must not hold a URL scheme, an absolute path or a ".." segment, but the result is "%s". Write that part in the step.', $subject, $text));
+    }
+  }
+
+  /**
+   * Whether a saved value supplies any part of a 'data:' scheme.
+   *
+   * A name that ends in 'data', such as 'metadata:', is not the scheme.
+   */
+  protected function suppliesDataScheme(string $text): bool {
+    // A saved value can turn a written scheme into the end of a name, so the
+    // number of schemes does not tell whether it adds one.
+    $mask = (string) $this->replace($text, static fn(string $value): string => str_repeat("\0", strlen($value)));
+    preg_match_all('~(?<![a-z0-9])data:~i', $text, $matches, PREG_OFFSET_CAPTURE);
+
+    foreach ($matches[0] as [$scheme, $offset]) {
+      if (str_contains(substr($mask, $offset, strlen($scheme)), "\0")) {
+        return TRUE;
       }
     }
+
+    return FALSE;
   }
 
   /**

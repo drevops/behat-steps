@@ -92,6 +92,10 @@ class SavedValueValidatorTest extends UnitTestCase {
     yield 'data URI in a list' => ['a.pdf,{{ value }}', 'data:,text.html', FALSE];
     yield 'data URI after a written at sign' => ['@{{ value }}', 'data:,text.html', FALSE];
     yield 'name that ends like the data scheme' => ['reports/{{ value }}', 'metadata:report.pdf', TRUE];
+    yield 'data URI before a written scheme that it turns into a name' => ['{{ value }}data:,tail', 'data:,payload meta', FALSE];
+    yield 'end of a data scheme' => ['da{{ value }}', 'ta:,a', FALSE];
+    yield 'written data URI' => ['data:,{{ value }}', 'text', TRUE];
+    yield 'written end of a name' => ['{{ value }}data:a', 'meta', TRUE];
     yield 'data URI in another letter case' => ['{{ value }}', 'DATA:text/plain,a', FALSE];
     yield 'absolute path after a written at sign' => ['@{{ value }}', '/etc/passwd', FALSE];
     yield 'parent after a written at sign' => ['@{{ value }}', '../a', FALSE];

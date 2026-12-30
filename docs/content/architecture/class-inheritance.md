@@ -54,7 +54,7 @@ These classes are where the library plugs into Behat, Mink and Symfony:
 | `Extension\Http\SessionHttpClient` | `Symfony\Contracts\HttpClient\HttpClientInterface` |
 | `Extension\Http\LimitedHttpClient` | `Symfony\Contracts\HttpClient\HttpClientInterface`, around the client of a bare, detached or REST request |
 | `Extension\Http\ScopedHttpBrowser` | `Extension\Http\SiteHttpBrowser`, which it replaces when `credential_hosts` is set |
-| `Extension\Browser\Driver\TextInputSelenium2Driver` | `Behat\Mink\Driver\Selenium2Driver`, which it replaces in every session that runs this class itself, not a subclass |
+| `Extension\Browser\Driver\TextInputSelenium2Driver` | `Behat\Mink\Driver\Selenium2Driver` |
 | `Extension\Browser\Driver\ScopedChromeDriver` | `DMore\ChromeDriver\ChromeDriver`, which it replaces when `credential_hosts` is set |
 | `Extension\Browser\Driver\ScopedChromePage` | `DMore\ChromeDriver\ChromePage`, the connection to 1 page of `ScopedChromeDriver` |
 | `Extension\Context\Initializer\BackendAwareInitializer` | `Behat\Behat\Context\Initializer\ContextInitializer` |
@@ -66,3 +66,5 @@ These classes are where the library plugs into Behat, Mink and Symfony:
 | `Extension\Selector\RegionSelector` | `Behat\Mink\Selector\SelectorInterface` |
 | `Extension\Generator\ClassGenerator` | `Behat\Behat\Context\ContextClass\ClassGenerator` |
 | `Extension\Browser\Element\DocumentElement` | `Behat\Mink\Element\TraversableElement`, aliased over Mink's `DocumentElement` so page text reads as a browser renders it |
+
+`TextInputSelenium2Driver` replaces its parent in every session that runs `Selenium2Driver` itself. A session that runs a subclass of it keeps that subclass.

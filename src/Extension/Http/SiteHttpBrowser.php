@@ -213,6 +213,28 @@ class SiteHttpBrowser extends HttpBrowser {
   }
 
   /**
+   * Follows the redirect of the last response to a URL the caller resolved.
+   *
+   * The request shares the time limit of the request that was redirected.
+   *
+   * @param string $url
+   *   The absolute URL, used in place of the 'Location' header.
+   *
+   * @return \Symfony\Component\DomCrawler\Crawler
+   *   The crawler of the page.
+   *
+   * @throws \LogicException
+   *   When the last response is no redirect.
+   */
+  public function followRedirectTo(string $url): Crawler {
+    if (isset($this->redirect)) {
+      $this->redirect = $url;
+    }
+
+    return $this->followRedirect();
+  }
+
+  /**
    * Returns server parameters without the given headers.
    *
    * @param array<array-key, mixed> $server
