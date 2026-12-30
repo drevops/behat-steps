@@ -7,6 +7,7 @@ namespace DrevOps\BehatSteps\Extension\Http;
 use Symfony\Component\BrowserKit\CookieJar;
 use Symfony\Component\BrowserKit\History;
 use Symfony\Component\BrowserKit\HttpBrowser;
+use Symfony\Component\BrowserKit\Request;
 use Symfony\Component\BrowserKit\Response;
 use Symfony\Component\DomCrawler\Crawler;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
@@ -75,6 +76,11 @@ class SiteHttpBrowser extends HttpBrowser {
   protected ?string $redirectingOrigin = NULL;
 
   /**
+   * The origin of the last request that was not a redirect.
+   */
+  protected ?string $callerOrigin = NULL;
+
+  /**
    * Constructs a SiteHttpBrowser object.
    *
    * @param \Symfony\Contracts\HttpClient\HttpClientInterface $client
@@ -123,11 +129,16 @@ class SiteHttpBrowser extends HttpBrowser {
 
     if ($this->redirectingOrigin === NULL) {
       $this->limitedClient?->restart();
+      $this->callerOrigin = $origin;
     }
 
-    // The parent class merges the persistent parameters into those given.
     if ($is_cross_origin) {
       $server = $this->removeHeaders($server, ['HTTP_AUTHORIZATION', 'HTTP_COOKIE']);
+    }
+
+    // The parent class merges the persistent parameters into those given, on
+    // every redirect of a chain.
+    if ($is_cross_origin || $origin !== $this->callerOrigin) {
       $this->server = $this->removeHeaders($this->server, ['HTTP_AUTHORIZATION', 'HTTP_COOKIE']);
     }
 
@@ -196,6 +207,31 @@ class SiteHttpBrowser extends HttpBrowser {
     $this->sessionClient?->omitIdentity((bool) ($request->getServer()[self::OMIT_IDENTITY] ?? FALSE));
 
     return parent::doRequest($request);
+  }
+
+  /**
+   * {@inheritdoc}
+   *
+   * @param \Symfony\Component\BrowserKit\Request $request
+   *   The request to send.
+   *
+   * @return array<array-key, mixed>
+   *   The headers, keyed by lowercase name.
+   */
+  protected function getHeaders(Request $request): array {
+    $headers = parent::getHeaders($request);
+
+    // Some BrowserKit versions drop these 2 on a redirect to another origin.
+    // A request holds them there only when that origin may receive them.
+    foreach ($request->getServer() as $key => $value) {
+      $name = strtolower(str_replace('_', '-', (string) $key));
+
+      if ($name === 'http-authorization' || $name === 'http-cookie') {
+        $headers[substr($name, 5)] ??= $value;
+      }
+    }
+
+    return $headers;
   }
 
   /**

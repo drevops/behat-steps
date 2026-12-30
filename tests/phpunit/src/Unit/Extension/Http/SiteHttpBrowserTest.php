@@ -311,6 +311,17 @@ class SiteHttpBrowserTest extends UnitTestCase {
     yield 'header' => [['headers' => ['Authorization' => 'Bearer t2']]];
   }
 
+  public function testPersistentHeaderStaysOffLaterRedirects(): void {
+    $this->redirects = ['https://api.test/a' => 'https://sso.test/', 'https://sso.test/' => '/b'];
+    $browser = $this->createBrowser('page');
+    $browser->setServerParameter('HTTP_AUTHORIZATION', 'Bearer t1');
+
+    $browser->request('GET', 'https://api.test/a');
+    $browser->request('GET', 'https://api.test/c');
+
+    $this->assertSame(['Bearer t1', NULL, NULL, 'Bearer t1'], array_column($this->requests, 'authorization'));
+  }
+
   public function testPersistentHeaderStaysOnItsOrigin(): void {
     $this->redirects = ['https://example.com/a' => 'https://sso.test/'];
     $browser = $this->createBrowser('page');
