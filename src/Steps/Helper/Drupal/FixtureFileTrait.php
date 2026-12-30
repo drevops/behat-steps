@@ -11,7 +11,7 @@ use DrevOps\BehatSteps\Extension\Drupal\FileFieldTypes;
 use DrevOps\BehatSteps\Steps\Helper\Web\FixtureDirectoryTrait;
 
 /**
- * Resolves a fixture file path for a file or image field.
+ * Resolves a fixture file path for a field that stores a file.
  *
  * A feature names a fixture by its path relative to the fixtures directory.
  * The stored value has to be a path the site can read.
@@ -24,11 +24,13 @@ trait FixtureFileTrait {
   use QueryTrait;
 
   /**
-   * Expand fixture file paths for file/image fields on an entity stub.
+   * Expand fixture file paths for the file fields of an entity stub.
    *
-   * Rewrites fixture paths on 'file' and 'image' field types to absolute
-   * paths under the Mink 'files_path'. With an absolute path, the backend's
-   * 'FileHandler' can read and upload the file during entity creation.
+   * Covers the 'file', 'image' and 'supported_image' field types, and each
+   * type the 'drupal.field_handlers' option maps to a file handler. Rewrites
+   * their fixture paths to absolute paths under the Mink 'files_path'. With an
+   * absolute path, the backend's 'FileHandler' can read and upload the file
+   * during entity creation.
    *
    * A path is taken relative to the fixtures directory, so both
    * 'document.pdf' and 'images/photo.png' resolve. Expansion is skipped when
@@ -52,26 +54,29 @@ trait FixtureFileTrait {
     $field_types = $this->backendFor(EntityDefinitionCapabilityInterface::class)->getEntityFieldTypes($entity_type, $stub->getBundle());
 
     foreach ($stub->getValues() as $name => $value) {
-      if (empty($field_types[$name]) || ($field_types[$name] !== 'image' && $field_types[$name] !== 'file')) {
+      if (!$this->fixtureFileIsFileType($field_types[$name] ?? '')) {
         continue;
       }
+
+      $has_saved_value = FALSE;
 
       if (is_string($value)) {
         $this->savedValueRequireRelativePath($value, sprintf('the field "%s"', $name));
 
-        // The rewritten cell is parsed as if the step wrote it, so the saved
-        // values in it are escaped. One that itself reads as a compound cell
-        // is text.
-        if ($this->fixtureFileLooksLikeCompoundCell($value)) {
-          $written = $this->savedValueReplace($value, static fn(string $saved_value): string => addcslashes($saved_value, '"\\'));
+        $written = $this->savedValueReplace($value, static fn(): string => '');
 
-          if ($written !== NULL && !$this->fixtureFileLooksLikeCompoundCell((string) $this->savedValueReplace($value, static fn(): string => ''))) {
-            continue;
+        // A saved value that itself reads as a compound cell is text.
+        if ($written !== NULL && $this->fixtureFileLooksLikeCompoundCell($value)) {
+          $expanded = $this->fixtureFileLooksLikeCompoundCell($written) ? $this->fixtureFileExpandSavedCell($value, $name) : NULL;
+
+          if ($expanded !== NULL) {
+            $stub->setValue($name, $expanded);
           }
 
-          $this->fixtureFileRequireSavedText($value, $name);
-          $value = $written ?? $value;
+          continue;
         }
+
+        $has_saved_value = $written !== NULL;
       }
 
       // A stub not yet parsed by 'entityLifecycleParseFields()' still holds
@@ -105,13 +110,15 @@ trait FixtureFileTrait {
           continue;
         }
 
-        if ($this->fixtureFileManagedExists($path)) {
+        $resolved = $this->fixtureFileResolveUnmanaged($path);
+
+        if ($resolved === NULL) {
           continue;
         }
 
-        $resolved = $this->fixtureFileResolve($path);
-
-        if ($resolved === NULL) {
+        // The parser splits a written path at a separator, but not a saved
+        // value that still has its origin.
+        if ($has_saved_value && strpbrk($resolved, ',;') !== FALSE) {
           continue;
         }
 
@@ -137,39 +144,75 @@ trait FixtureFileTrait {
   }
 
   /**
-   * Require the saved values in a compound cell to be text.
+   * Expand the fixture paths in a compound cell that holds saved values.
+   *
+   * The expanded cell no longer tells which parts of it were saved, so the
+   * saved values are checked and escaped here. The columns are split by the
+   * syntax 'EntityFieldParser' reads, and a cell outside it is rejected.
    *
    * @param string $value
    *   The cell, as the step received it.
    * @param string $field
    *   The name of the field, for the failure message.
    *
+   * @return string|null
+   *   The cell with an absolute path in place of each fixture, or NULL when it
+   *   names no fixture.
+   *
    * @throws \RuntimeException
-   *   When a saved value outside the quotes holds a character the parser reads
-   *   as syntax, or starts the path of a file that is not a fixture.
+   *   When a saved value is outside a column value, holds a character the
+   *   parser reads as syntax, or starts the path of a file that is neither a
+   *   fixture nor a managed file.
    */
-  protected function fixtureFileRequireSavedText(string $value, string $field): void {
+  protected function fixtureFileExpandSavedCell(string $value, string $field): ?string {
     $saved_values = [];
-    $cell = $this->savedValueReplace($value, static function (string $saved_value) use (&$saved_values): string {
+    $cell = (string) $this->savedValueReplace($value, static function (string $saved_value) use (&$saved_values): string {
       $placeholder = "\1" . count($saved_values) . "\2";
       $saved_values[$placeholder] = $saved_value;
 
       return $placeholder;
     });
+    $escaped_values = array_map(static fn(string $saved_value): string => addcslashes($saved_value, '"\\'), $saved_values);
 
-    $unquoted = preg_replace('/"(?:[^"\\\\]++|\\\\.)*+"/s', '', (string) $cell) ?? throw new \RuntimeException(sprintf('The saved values in the field "%s" cannot be checked: %s.', $field, preg_last_error_msg()));
+    // Each match is 1 column: its key, a quoted string or a '[...]' token
+    // without quotes, and the separator that follows.
+    preg_match_all('/\G([ \t\n\r\x0B]*([a-z_][a-z0-9_]*)\s*:\s*)("(?:[^"\\\\]++|\\\\["\\\\ntr])*+"|\[[^\]"]*+\])([ \t\n\r\x0B]*(?:([,;])|$))/D', $cell, $columns, PREG_SET_ORDER);
 
-    foreach ($saved_values as $placeholder => $saved_value) {
-      if (str_contains($unquoted, $placeholder) && strpbrk($saved_value, '[],;"\\') !== FALSE) {
-        throw new \RuntimeException(sprintf('The saved value "%s" in the field "%s" is outside quotes and holds a character that separates values. Quote it in the step.', $saved_value, $field));
+    // The parser reads a cell as text unless a column has only spaces and tabs
+    // around its colon.
+    $is_compound = preg_grep('/\w[ \t]*:[ \t]*\z/', array_column($columns, 1)) !== [];
+
+    if (!$is_compound || implode('', array_column($columns, 0)) !== $cell || isset($columns[count($columns) - 1][5])) {
+      throw new \RuntimeException(sprintf('The field "%s" holds a saved value in a cell that cannot be split into columns: "%s". Write each key in the step, and put each value in quotes.', $field, $value));
+    }
+
+    $expanded = '';
+    $is_expanded = FALSE;
+
+    foreach ($columns as $column) {
+      [, $start, $key, $text, $end] = $column;
+      $is_quoted = $text[0] === '"';
+
+      foreach ($is_quoted ? [] : $saved_values as $placeholder => $saved_value) {
+        if (str_contains($text, $placeholder) && strpbrk($saved_value, '[],;"\\') !== FALSE) {
+          throw new \RuntimeException(sprintf('The saved value "%s" in the field "%s" is outside quotes and holds a character that separates values. Quote it in the step.', $saved_value, $field));
+        }
       }
+
+      $resolved = NULL;
+
+      // fixtureFileExpandCompoundCell() matches the end of a key too.
+      if (str_ends_with($key, 'target_id')) {
+        $path = $is_quoted ? stripcslashes(substr($text, 1, -1)) : $text;
+        $resolved = $this->fixtureFileResolveSavedPath($path, $saved_values, $field) ?? $this->fixtureFileResolveUnmanaged(strtr($path, $saved_values));
+      }
+
+      $is_expanded = $is_expanded || $resolved !== NULL;
+      $text = $resolved === NULL ? strtr($text, $is_quoted ? $escaped_values : $saved_values) : '"' . addcslashes($resolved, '"\\') . '"';
+      $expanded .= $start . $text . $end;
     }
 
-    preg_match_all('/target_id\s*:\s*"([^"\\\\]+)"/i', (string) $cell, $matches);
-
-    foreach ($matches[1] as $path) {
-      $this->fixtureFileResolveSavedPath($path, $saved_values, $field);
-    }
+    return $is_expanded ? $expanded : NULL;
   }
 
   /**
@@ -250,18 +293,26 @@ trait FixtureFileTrait {
    */
   protected function fixtureFileExpandCompoundCell(string $value): string {
     $callback = function (array $matches): string {
-      $path = $matches[2];
-
-      if ($this->fixtureFileManagedExists($path)) {
-        return $matches[0];
-      }
-
-      $resolved = $this->fixtureFileResolve($path);
+      $resolved = $this->fixtureFileResolveUnmanaged($matches[2]);
 
       return $resolved === NULL ? $matches[0] : $matches[1] . $resolved . $matches[3];
     };
 
     return (string) preg_replace_callback('/(target_id\s*:\s*")([^"\\\\]+)(")/i', $callback, $value);
+  }
+
+  /**
+   * Resolve a field value to a fixture unless a managed file has its name.
+   *
+   * @param string $value
+   *   The raw field value, as for fixtureFileResolve().
+   *
+   * @return string|null
+   *   The absolute path to the fixture file, or NULL when the value names a
+   *   managed file or no fixture.
+   */
+  protected function fixtureFileResolveUnmanaged(string $value): ?string {
+    return $this->fixtureFileManagedExists($value) ? NULL : $this->fixtureFileResolve($value);
   }
 
   /**

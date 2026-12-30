@@ -68,7 +68,7 @@ trait ContentTrait {
   use TableTransposeTrait;
 
   /**
-   * Expand fixture file paths for file/image fields on nodes.
+   * Expand fixture file paths for the file fields of nodes.
    */
   #[BeforeNodeCreate]
   public function contentBeforeNodeCreate(BeforeNodeCreateScope $scope): void {
