@@ -395,6 +395,7 @@ trait MediaLibraryTrait {
 
     foreach ($this->getSession()->getPage()->findAll('css', $selector) as $input) {
       if ($input->getValue() === '') {
+        $this->savedValueRequireTextInput($input, $value);
         $input->setValue($value);
       }
     }

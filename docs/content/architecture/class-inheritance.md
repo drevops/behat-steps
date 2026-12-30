@@ -27,7 +27,7 @@ The services the extension builds each have 1 implementation of their interface,
 | --- | --- |
 | `Extension\Registry\BackendRegistryInterface` | `BackendRegistry` |
 | `Extension\Registry\ScenarioTagRegistryInterface` | `ScenarioTagRegistry` |
-| `Extension\Registry\SavedValueRegistryInterface` | `SavedValueRegistry` |
+| `Extension\Registry\SavedValueRegistryInterface`, `SavedValueOriginInterface` | `SavedValueRegistry` |
 | `Extension\Registry\UserRegistryInterface` | `UserRegistry` |
 | `Extension\Auth\AuthenticatorInterface`, `FastLogoutInterface`, `UrlLoginInterface` | `Authenticator` |
 | `Extension\Auth\BasicAuthenticatorInterface` | `BasicAuthenticator` |

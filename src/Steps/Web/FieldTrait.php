@@ -18,6 +18,8 @@ use Behat\Step\Given;
 use Behat\Step\Then;
 use Behat\Step\When;
 use DrevOps\BehatSteps\Extension\Browser\Capability\JavascriptCapabilityInterface;
+use DrevOps\BehatSteps\Extension\Browser\Driver\TextInputDriverInterface;
+use DrevOps\BehatSteps\Extension\Call\SavedValueValidator;
 use DrevOps\BehatSteps\Extension\Config\Option;
 use DrevOps\BehatSteps\Extension\Tag;
 use DrevOps\BehatSteps\Steps\Helper\Web\PageChangeTrait;
@@ -249,7 +251,13 @@ JS;
     $element = $this->fieldGetWysiwyg($this->stringFixStepArgument($field));
 
     $this->savedValueRequireTextInput($element, $value);
-    $this->fieldSetWysiwygValue($element, $this->fieldGetWysiwygValue($element) . $this->stringFixStepArgument($value));
+    $content = $this->fieldGetWysiwygValue($element);
+
+    if ($content !== '' && !$this->browserDriverHas(JavascriptCapabilityInterface::class) && !SavedValueValidator::typesText($this->getSession()->getDriver())) {
+      throw new \RuntimeException(sprintf('The browser driver "%s" cannot append to the WYSIWYG field "%s", because it does not promise to type every value as text. Fill in the whole value, or use a browser driver that implements "%s".', $this->getSession()->getDriver()::class, $field, TextInputDriverInterface::class));
+    }
+
+    $this->fieldSetWysiwygValue($element, $content . $this->stringFixStepArgument($value));
   }
 
   /**

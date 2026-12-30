@@ -4,14 +4,12 @@ declare(strict_types=1);
 
 namespace DrevOps\BehatSteps\Extension\Auth;
 
-use Behat\Mink\Driver\BrowserKitDriver;
 use Behat\Mink\Element\DocumentElement;
 use Behat\Mink\Element\NodeElement;
 use Behat\Mink\Exception\DriverException;
 use Behat\Mink\Exception\ElementNotFoundException;
 use Behat\Mink\Exception\ExpectationException;
 use Behat\Mink\Mink;
-use DMore\ChromeDriver\ChromeDriver;
 use DrevOps\BehatSteps\Backend\Capability\AuthenticationCapabilityInterface;
 use DrevOps\BehatSteps\Backend\Entity\EntityStubInterface;
 use DrevOps\BehatSteps\Extension\Browser\AllowedHostsTrait;
@@ -23,6 +21,8 @@ use DrevOps\BehatSteps\Extension\Call\SavedValueValidator;
 use DrevOps\BehatSteps\Extension\Config\ParametersTrait;
 use DrevOps\BehatSteps\Extension\Http\SiteUrl;
 use DrevOps\BehatSteps\Extension\Registry\BackendRegistryInterface;
+use DrevOps\BehatSteps\Extension\Registry\SavedValueRegistry;
+use DrevOps\BehatSteps\Extension\Registry\SavedValueRegistryInterface;
 use DrevOps\BehatSteps\Extension\Registry\UserRegistryInterface;
 
 /**
@@ -59,6 +59,8 @@ final class Authenticator implements AuthenticatorInterface, FastLogoutInterface
    *   Mink configuration parameters.
    * @param array<string, mixed> $parameters
    *   Extension parameters.
+   * @param \DrevOps\BehatSteps\Extension\Registry\SavedValueRegistryInterface $savedValueRegistry
+   *   Knows which credentials may hold a saved value.
    */
   public function __construct(
     Mink $mink,
@@ -67,6 +69,7 @@ final class Authenticator implements AuthenticatorInterface, FastLogoutInterface
     protected BasicAuthenticatorInterface $basicAuthenticator,
     array $mink_parameters,
     array $parameters,
+    protected SavedValueRegistryInterface $savedValueRegistry = new SavedValueRegistry(),
   ) {
     $this->setMink($mink);
     $this->setMinkParameters($mink_parameters);
@@ -265,11 +268,12 @@ final class Authenticator implements AuthenticatorInterface, FastLogoutInterface
    * Fills a field of the login form.
    *
    * An earlier step can create the user from a saved value, so the driver
-   * types the name and the password as text in every case.
+   * types the name and the password as text in every case. A driver that
+   * cannot do so gets no credential that may hold a saved value.
    *
    * @throws \RuntimeException
    *   When the field is a file input, or the driver cannot type the value as
-   *   text.
+   *   text and the value is a file path or may hold a saved value.
    */
   protected function fillLoginField(DocumentElement $page, string $locator, string $value): void {
     $field = $page->findField($locator);
@@ -289,10 +293,7 @@ final class Authenticator implements AuthenticatorInterface, FastLogoutInterface
       return;
     }
 
-    if (!$driver instanceof BrowserKitDriver && !$driver instanceof ChromeDriver && SavedValueValidator::isPath($value)) {
-      throw new \RuntimeException(sprintf('The browser driver "%s" cannot type a file path into the login field "%s". Use another user name or password, or a browser driver that implements "%s".', $driver::class, $locator, TextInputDriverInterface::class));
-    }
-
+    (new SavedValueValidator($this->savedValueRegistry))->requireTypedCredential($value, sprintf('the login field "%s"', $locator), $driver);
     $fill();
   }
 

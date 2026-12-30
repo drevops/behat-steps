@@ -20,6 +20,7 @@ use Behat\MinkExtension\Context\MinkContext;
 use Behat\Testwork\Call\Call;
 use Behat\Testwork\Environment\Environment;
 use Behat\Testwork\Suite\Suite;
+use DrevOps\BehatSteps\Extension\Browser\Driver\TextInputDriverInterface;
 use DrevOps\BehatSteps\Extension\Call\Attribute\KeepSavedValueTokens;
 use DrevOps\BehatSteps\Extension\Call\SavedValueFilter;
 use DrevOps\BehatSteps\Extension\Registry\SavedValueRegistry;
@@ -173,9 +174,36 @@ class SavedValueFilterTest extends UnitTestCase {
     yield 'multi-line text' => [MinkContext::class, 'fillField', ['field' => 'file', 1 => new PyStringNode(['a', '{{ name }}'], 1)], $input];
     yield 'table as a value' => [MinkContext::class, 'fillField', ['field' => 'file', 1 => new TableNode([['a'], ['{{ name }}']])], $input];
     yield 'row' => [MinkContext::class, 'fillFields', [new TableNode([['text', 'a'], ['file', '{{ name }}']])], $input];
-    yield 'path in a text field' => [MinkContext::class, 'fillField', ['field' => 'text', 'value' => '{{ path }}'], 'cannot type a saved value that is a file path, but the value is "/a.txt".'];
-    yield 'path in a missing field' => [MinkContext::class, 'fillField', ['field' => 'missing', 'value' => '{{ path }}'], 'cannot type a saved value that is a file path, but the value is "/a.txt".'];
     yield 'row with several values' => [MinkContext::class, 'fillFields', [new TableNode([['file', 'a', '{{ name }}']])], $input];
+  }
+
+  /**
+   * Tests the fill steps on a driver that cannot type a value as text.
+   *
+   * @param string $method
+   *   The method of the step.
+   * @param array<array-key, mixed> $arguments
+   *   The arguments of the step.
+   * @param bool $is_accepted
+   *   Whether the step runs.
+   */
+  #[DataProvider('dataProviderFillStepOnOtherDriver')]
+  public function testFillStepOnOtherDriver(string $method, array $arguments, bool $is_accepted): void {
+    if (!$is_accepted) {
+      $this->expectException(\RuntimeException::class);
+      $this->expectExceptionMessage('cannot fill a field with a saved value');
+    }
+
+    $call = $this->createMinkCall(MinkContext::class, $method, $arguments, '', $this->createStub(DriverInterface::class));
+
+    $this->assertInstanceOf(DefinitionCall::class, $this->createMinkFilter()->filterCall($call));
+  }
+
+  public static function dataProviderFillStepOnOtherDriver(): \Iterator {
+    yield 'text field' => ['fillField', ['text', '{{ name }}'], FALSE];
+    yield 'missing field' => ['fillField', ['missing', '{{ name }}'], FALSE];
+    yield 'row' => ['fillFields', [new TableNode([['text', '{{ name }}']])], FALSE];
+    yield 'written value of a saved field' => ['fillField', ['{{ field }}', '/a.txt'], TRUE];
   }
 
   /**
@@ -252,7 +280,7 @@ class SavedValueFilterTest extends UnitTestCase {
     $registry = new SavedValueRegistry();
     $registry->set('name', 'text.txt');
     $registry->set('parent', '../text.txt');
-    $registry->set('path', '/a.txt');
+    $registry->set('field', 'text');
     $registry->set('control', "/\x1B[31m");
 
     return new SavedValueFilter($registry);
@@ -269,8 +297,10 @@ class SavedValueFilterTest extends UnitTestCase {
    *   The arguments of the step.
    * @param string $files_path
    *   The directory of the fixtures.
+   * @param \Behat\Mink\Driver\DriverInterface|null $driver
+   *   The browser driver, or NULL for one that types text.
    */
-  protected function createMinkCall(string $class, string $method, array $arguments, string $files_path = ''): DefinitionCall {
+  protected function createMinkCall(string $class, string $method, array $arguments, string $files_path = '', ?DriverInterface $driver = NULL): DefinitionCall {
     $file = $this->createStub(NodeElement::class);
     $file->method('getAttribute')->willReturn('file');
     $text = $this->createStub(NodeElement::class);
@@ -280,7 +310,7 @@ class SavedValueFilterTest extends UnitTestCase {
     $page->method('findField')->willReturnMap([['file', $file], ['file "quoted"', $file], ['text', $text], ['missing', NULL]]);
     $session = $this->createStub(Session::class);
     $session->method('getPage')->willReturn($page);
-    $session->method('getDriver')->willReturn($this->createStub(DriverInterface::class));
+    $session->method('getDriver')->willReturn($driver ?? $this->createStubForIntersectionOfInterfaces([DriverInterface::class, TextInputDriverInterface::class]));
     $mink = new Mink(['default' => $session]);
     $mink->setDefaultSessionName('default');
 

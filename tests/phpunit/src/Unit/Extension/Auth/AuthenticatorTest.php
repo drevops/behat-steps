@@ -23,6 +23,8 @@ use DrevOps\BehatSteps\Extension\Auth\FastLogoutInterface;
 use DrevOps\BehatSteps\Extension\Auth\UrlLoginInterface;
 use DrevOps\BehatSteps\Extension\Browser\Driver\TextInputDriverInterface;
 use DrevOps\BehatSteps\Extension\Registry\BackendRegistryInterface;
+use DrevOps\BehatSteps\Extension\Registry\SavedValueRegistry;
+use DrevOps\BehatSteps\Extension\Registry\SavedValueRegistryInterface;
 use DrevOps\BehatSteps\Extension\Registry\UserRegistry;
 use DrevOps\BehatSteps\Extension\Registry\UserRegistryInterface;
 use DrevOps\BehatSteps\Tests\UnitTestCase;
@@ -225,6 +227,48 @@ class AuthenticatorTest extends UnitTestCase {
     $this->expectExceptionMessage('cannot type a file path into the login field "Username".');
 
     $this->createAuthenticator($this->createSessionMock($page))->login(new EntityStub('user', NULL, ['name' => '/a.txt', 'pass' => 'password']));
+  }
+
+  /**
+   * Tests the credentials a driver that cannot type them as text receives.
+   *
+   * @param string $pass
+   *   The password of the user, with its tokens.
+   * @param array<int, string> $expected
+   *   The fields filled.
+   */
+  #[DataProvider('dataProviderLoginTypesNoSavedValueOnOtherDriver')]
+  public function testLoginTypesNoSavedValueOnOtherDriver(string $pass, array $expected): void {
+    $registry = new SavedValueRegistry();
+    $registry->set('pass', 'secret');
+    $user = new EntityStub('user', NULL, ['name' => $registry->substitute('admin'), 'pass' => $registry->substitute($pass)]);
+    // The user comes from an earlier step.
+    $registry->clearSubstitutions();
+
+    $filled = [];
+    $page = $this->createMock(DocumentElement::class);
+    $page->method('findButton')->willReturn($this->createStub(NodeElement::class));
+    $page->method('has')->willReturn(TRUE);
+    $page->method('fillField')->willReturnCallback(static function (string $field) use (&$filled): void {
+      $filled[] = $field;
+    });
+    $session = $this->createSessionMock($page);
+    // @phpstan-ignore method.notFound
+    $session->method('isStarted')->willReturn(TRUE);
+
+    try {
+      $this->createAuthenticator($session, NULL, NULL, NULL, $registry)->login($user);
+    }
+    catch (\RuntimeException $exception) {
+      $this->assertStringContainsString('cannot fill the login field "Password" with a saved value', $exception->getMessage());
+    }
+
+    $this->assertSame($expected, $filled);
+  }
+
+  public static function dataProviderLoginTypesNoSavedValueOnOtherDriver(): \Iterator {
+    yield 'saved password' => ['{{ pass }}', ['Username']];
+    yield 'written password' => ['written', ['Username', 'Password']];
   }
 
   public function testLoginTypesTheCredentialsAsText(): void {
@@ -1220,8 +1264,10 @@ class AuthenticatorTest extends UnitTestCase {
    *   Optional backend registry override.
    * @param array<string, mixed>|null $parameters
    *   Optional extension parameters override.
+   * @param \DrevOps\BehatSteps\Extension\Registry\SavedValueRegistryInterface $saved_value_registry
+   *   The saved value registry.
    */
-  protected function createAuthenticator(?Session $session = NULL, ?UserRegistryInterface $user_registry = NULL, ?BackendRegistryInterface $backend_registry = NULL, ?array $parameters = NULL): Authenticator {
+  protected function createAuthenticator(?Session $session = NULL, ?UserRegistryInterface $user_registry = NULL, ?BackendRegistryInterface $backend_registry = NULL, ?array $parameters = NULL, SavedValueRegistryInterface $saved_value_registry = new SavedValueRegistry()): Authenticator {
     $session ??= $this->createSessionMock();
     $mink = new Mink(['default' => $session]);
     $mink->setDefaultSessionName('default');
@@ -1232,7 +1278,8 @@ class AuthenticatorTest extends UnitTestCase {
           $backend_registry ?? $this->createBackendRegistryMock(),
           new BasicAuthenticator($mink, static::MINK_PARAMS),
           static::MINK_PARAMS,
-          $parameters ?? static::EXTENSION_PARAMS
+          $parameters ?? static::EXTENSION_PARAMS,
+          $saved_value_registry
       );
   }
 

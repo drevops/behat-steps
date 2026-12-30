@@ -2484,7 +2484,7 @@ The Drush backend supports Drush 13, the first release that runs Drupal 11, and 
 | `addUserRole()` | `user-add-role` | `user:role:add` |
 
 - `cacheClear()` runs `cache:rebuild` alone, where it ran `cache-clear drush` first. That command cleared nothing on Drush 13, which keeps no cache of its own, and Drush 14 rejects the `drush` cache type, so every cache clear over Drush failed there.
-- `createUser()` fails with `UnsupportedBackendActionException` when the stub carries a value `user:create` has no option for, such as a timezone or a field. 3.14 dropped those values without an error. The step fails before any command runs, so no user is created. A `status` of `0` blocks the new user through `user:block`, and `1` leaves it active. Run a scenario that sets other values on the `drupal` backend. A stub with a `uid` value also fails before any command runs, with `\RuntimeException`, because `user:create` assigns the id. The password is set after `user:create`, through the standard input of a second command, so it never appears in a command line. A site alias has to forward the standard input, as SSH and `docker compose` aliases do. A Kubernetes alias needs `kubectl.interactive: true`.
+- `createUser()` fails with `UnsupportedBackendActionException` when the stub carries a value `user:create` has no option for, such as a timezone or a field. 3.14 dropped those values without an error. The step fails before any command runs, so no user is created. A `status` of `0` blocks the new user through `user:block`, and `1` leaves it active. Run a scenario that sets other values on the `drupal` backend. A stub with a `uid` value also fails before any command runs, with `\RuntimeException`, because `user:create` assigns the id. The password is set after `user:create`, through the standard input of a second command, so it never appears in a command line. A site alias has to forward the standard input, as SSH and `docker compose` aliases do. A Kubernetes alias needs `kubectl.interactive: true`. A Drush runner of your own implements `InputRunnerInterface` to pass that input, as [Drush commands](docs/content/extending/backend.md#drush-commands) describes.
 - The capabilities 4.0 adds run `cache:clear bin <bin>`, `cache:tags`, `queue:list`, `queue:run`, `queue:delete`, `watchdog:show`, `watchdog:delete`, `search-api:index` and `user:login`, as [Backend contracts](#backend-contracts) lists per method.
 - `configSet()` passes `--input-format=yaml`. The Drupal Driver asked for `--input-format=json`, which `drush config:set` doesn't parse, so every value it wrote was stored as its own JSON encoding: a string landed with its quotes around it, and an array landed as a JSON string. A project that worked around the mangled values drops the workaround.
 - A keyed `configGet()` returns the value, where it returned Drush's `{"<name>:<key>": value}` envelope.
@@ -2537,6 +2537,8 @@ The parameters follow their service: `drupal.drupal.class` becomes `behat_steps.
 A class set through `behat_steps.random.class` implements `DrevOps\BehatSteps\Backend\Random\RandomGeneratorInterface`. The default is the package's `RandomGenerator`, where it was `Drupal\Component\Utility\Random`; [Backend contracts](#backend-contracts) lists what the generator carries.
 
 A suite that swapped `drupal.authentication_manager.class` for a class that also applied basic authentication registers 2 classes now, through `behat_steps.authenticator.class` and `behat_steps.basic_authenticator.class`. Each one implements its interface, because the shipped classes are final.
+
+A saved value registry of your own, set through `behat_steps.saved_value_registry.class`, needs only `SavedValueRegistryInterface`. Implementing `SavedValueOriginInterface` with its `mayHoldSavedValue()` as well is optional, and [Swap a registry or an authenticator](docs/content/extending/extension.md#swap-a-registry-or-an-authenticator) lists what differs without it.
 
 A parameter under its old name isn't rejected, it's just never read, so check every parameter a suite sets. An old service ID is only loud where something requires it: a `@drupal.driver.drush` argument or a `getDefinition()` call fails the container build on the missing service, though Symfony's message doesn't mention the rename, while a `hasDefinition()` check or a service defined under an old ID is as quiet as a parameter.
 
@@ -2596,6 +2598,8 @@ $this->getBrowserCapabilityResolver()
 ```
 
 An adapter extends `BrowserAdapterBase`, implements the capability interfaces its browser driver can honor, and answers `supports()` for the browser driver it speaks for. A registered adapter is offered each browser driver ahead of the shipped ones.
+
+A browser driver that types into a real browser also implements `TextInputDriverInterface`, as [The HTTP client factory and browser adapters](docs/content/extending/extension.md#the-http-client-factory-and-browser-adapters) describes. Without it, no step fills a form field with a saved value on that driver.
 
 ## HTTP clients
 

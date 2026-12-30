@@ -8,6 +8,7 @@ use Behat\Mink\Driver\Selenium2Driver;
 use Behat\Mink\Exception\DriverException;
 use DrevOps\BehatSteps\Extension\Browser\Driver\TextInputSelenium2Driver;
 use DrevOps\BehatSteps\Extension\Registry\SavedValueRegistry;
+use DrevOps\BehatSteps\Extension\Registry\SavedValueRegistryInterface;
 use DrevOps\BehatSteps\Tests\UnitTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -114,6 +115,16 @@ class TextInputSelenium2DriverTest extends UnitTestCase {
     $driver->setValue('//input', '/a.txt');
 
     $this->assertSame(['/a.txt'], $session->typed);
+  }
+
+  public function testRegistryWithoutTextOriginsMakesEveryValueText(): void {
+    $session = new FieldWebDriverSession('input', 'file', 'file');
+    $driver = $this->createDriver($session);
+    $driver->setSavedValueRegistry($this->createStub(SavedValueRegistryInterface::class));
+
+    $driver->setValue('//input', '/a.txt');
+
+    $this->assertSame([Key::NULL_KEY . '/a.txt'], $session->typed);
   }
 
   public function testFillAsTextEndsWithTheCallback(): void {

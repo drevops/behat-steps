@@ -6,6 +6,7 @@ namespace DrevOps\BehatSteps\Steps\Helper\Web;
 
 use Behat\Mink\Element\NodeElement;
 use DrevOps\BehatSteps\Extension\Call\SavedValueValidator;
+use DrevOps\BehatSteps\Extension\Registry\SavedValueOriginInterface;
 use DrevOps\BehatSteps\Extension\Registry\SavedValueRegistry;
 use DrevOps\BehatSteps\Extension\Registry\SavedValueRegistryInterface;
 
@@ -156,14 +157,42 @@ trait SavedValueTrait {
    * @param \Behat\Mink\Element\NodeElement $element
    *   The field to fill.
    * @param string $value
-   *   The value, as the step received it.
+   *   The value, as the step received it or built it.
    *
    * @throws \RuntimeException
-   *   When the value holds a saved value and the field is a file input, or the
-   *   browser driver cannot type the value as text.
+   *   When the value may hold a saved value and the field is a file input, or
+   *   the browser driver cannot type the value as text.
    */
   protected function savedValueRequireTextInput(NodeElement $element, string $value): void {
     $this->savedValueCreateValidator()->requireTextInput($element, $value, $this->getSession()->getDriver());
+  }
+
+  /**
+   * Record a string that the suite made itself as holding no saved value.
+   *
+   * @param string $text
+   *   The string, such as a random password.
+   */
+  protected function savedValueAddWrittenText(string $text): void {
+    $registry = $this->savedValueGetRegistry();
+
+    if ($registry instanceof SavedValueOriginInterface) {
+      $registry->addWrittenText($text);
+    }
+  }
+
+  /**
+   * Keep for later steps which of an entity's values may hold a saved value.
+   *
+   * @param array<string, mixed> $values
+   *   The values, keyed by name.
+   */
+  protected function savedValueKeepOrigins(array $values): void {
+    $registry = $this->savedValueGetRegistry();
+
+    if ($registry instanceof SavedValueOriginInterface) {
+      array_map(static fn(mixed $value) => $registry->keepTextOrigin((string) $value), array_filter($values, is_scalar(...)));
+    }
   }
 
   /**

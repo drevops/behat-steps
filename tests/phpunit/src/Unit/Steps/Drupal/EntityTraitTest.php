@@ -7,6 +7,7 @@ namespace DrevOps\BehatSteps\Tests\Unit\Steps\Drupal;
 use Behat\Gherkin\Node\TableNode;
 use Behat\Mink\Driver\DriverInterface;
 use Behat\Mink\Element\DocumentElement;
+use Behat\Mink\Element\NodeElement;
 use Behat\Mink\Exception\ExpectationException;
 use Behat\Mink\Mink;
 use Behat\Mink\Session;
@@ -67,6 +68,22 @@ class EntityTraitTest extends UnitTestCase {
     yield 'the newest of several' => ['entityFillReferenceFieldOfBundleWithLabel', ['Tags', 'tags', 'taxonomy_term', 'Jazz'], 'tags', 'Jazz', ['3', '9', '12'], 'Jazz (12)'];
     yield 'a label with a comma' => ['entityFillReferenceFieldWithLabel', ['Tags', 'taxonomy_term', 'Rock, pop'], NULL, 'Rock, pop', ['4'], '"Rock, pop (4)"'];
     yield 'a label with a double quote' => ['entityFillReferenceFieldWithLabel', ['Tags', 'taxonomy_term', 'The "best" band'], NULL, 'The "best" band', ['5'], '"The ""best"" band (5)"'];
+  }
+
+  public function testSavedLabelFillsNoFileInput(): void {
+    $backend = $this->createBackend(TRUE);
+    $backend->method('findEntityIds')->willReturn(['3']);
+    $context = $this->createContext($backend);
+    $context->savedValueSet('label', 'Jazz');
+    $field = $this->createStub(NodeElement::class);
+    $field->method('getAttribute')->willReturn('file');
+    $this->page->method('findField')->willReturn($field);
+    $this->page->expects($this->never())->method('fillField');
+
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage('A saved value cannot fill a file input. Use a step that attaches a file.');
+
+    $context->entityFillAutocompleteField('Tags', 'taxonomy_term', $context->savedValueSubstitute('{{ label }}'));
   }
 
   /**

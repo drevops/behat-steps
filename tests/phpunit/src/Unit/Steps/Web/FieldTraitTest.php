@@ -14,6 +14,7 @@ use Behat\Mink\Exception\UnsupportedDriverActionException;
 use Behat\Mink\Mink;
 use Behat\Mink\Session;
 use DrevOps\BehatSteps\Extension\Browser\Capability\JavascriptCapabilityInterface;
+use DrevOps\BehatSteps\Extension\Browser\Driver\TextInputDriverInterface;
 use DrevOps\BehatSteps\Steps\Web\FieldTrait;
 use DrevOps\BehatSteps\Tests\Unit\Extension\Browser\Fixtures\AnyDriverAdapter;
 use DrevOps\BehatSteps\Tests\UnitTestCase;
@@ -41,7 +42,7 @@ class FieldTraitTest extends UnitTestCase {
   /**
    * The driver behind the session under test.
    */
-  protected DriverInterface&MockObject $driver;
+  protected DriverInterface&TextInputDriverInterface&MockObject $driver;
 
   /**
    * {@inheritdoc}
@@ -50,7 +51,9 @@ class FieldTraitTest extends UnitTestCase {
     parent::setUp();
 
     $this->page = $this->createMock(DocumentElement::class);
-    $this->driver = $this->createMock(DriverInterface::class);
+    /** @var \Behat\Mink\Driver\DriverInterface&\DrevOps\BehatSteps\Extension\Browser\Driver\TextInputDriverInterface&\PHPUnit\Framework\MockObject\MockObject $driver */
+    $driver = $this->createMockForIntersectionOfInterfaces([DriverInterface::class, TextInputDriverInterface::class]);
+    $this->driver = $driver;
 
     $session = $this->createMock(Session::class);
     $session->method('getPage')->willReturn($this->page);
@@ -229,6 +232,41 @@ class FieldTraitTest extends UnitTestCase {
     $this->page->method('findField')->with('Body')->willReturn($field);
 
     $this->testObject->fieldAppendWysiwyg('<p>home</p>', 'Body');
+  }
+
+  /**
+   * Tests what a driver that cannot type text does with a WYSIWYG field.
+   *
+   * @param string $content
+   *   The content of the field.
+   * @param bool $is_accepted
+   *   Whether the value is appended.
+   */
+  #[DataProvider('dataProviderAppendWysiwygOnOtherDriver')]
+  public function testAppendWysiwygOnOtherDriver(string $content, bool $is_accepted): void {
+    $field = $this->createMock(NodeElement::class);
+    $field->method('getValue')->willReturn($content);
+    $field->expects($is_accepted ? $this->once() : $this->never())->method('setValue')->with('<p>home</p>');
+    $page = $this->createStub(DocumentElement::class);
+    $page->method('findField')->willReturn($field);
+    $session = $this->createStub(Session::class);
+    $session->method('getPage')->willReturn($page);
+    $session->method('getDriver')->willReturn($this->createStub(DriverInterface::class));
+    $mink = new Mink(['default' => $session]);
+    $mink->setDefaultSessionName('default');
+    $this->testObject->setMink($mink);
+
+    if (!$is_accepted) {
+      $this->expectException(\RuntimeException::class);
+      $this->expectExceptionMessage('cannot append to the WYSIWYG field "Body"');
+    }
+
+    $this->testObject->fieldAppendWysiwyg('<p>home</p>', 'Body');
+  }
+
+  public static function dataProviderAppendWysiwygOnOtherDriver(): \Iterator {
+    yield 'empty field' => ['', TRUE];
+    yield 'field with content' => ['<p>Welcome</p>', FALSE];
   }
 
   /**

@@ -10,7 +10,7 @@ namespace DrevOps\BehatSteps\Extension\Registry;
  * @see \DrevOps\BehatSteps\Extension\Listener\BackendListener
  * @see \DrevOps\BehatSteps\Extension\Call\SavedValueFilter
  */
-final class SavedValueRegistry implements SavedValueRegistryInterface {
+final class SavedValueRegistry implements SavedValueOriginInterface, SavedValueRegistryInterface {
 
   /**
    * Matches 1 '{{ name }}' token, capturing the whole token.
@@ -46,6 +46,27 @@ final class SavedValueRegistry implements SavedValueRegistryInterface {
   protected array $writtenTexts = [];
 
   /**
+   * The written texts of every step of the scenario, as keys.
+   *
+   * @var array<array-key, true>
+   */
+  protected array $scenarioWrittenTexts = [];
+
+  /**
+   * Every saved value of the scenario and every string with one, as keys.
+   *
+   * @var array<array-key, true>
+   */
+  protected array $scenarioSavedTexts = [];
+
+  /**
+   * The strings keepTextOrigin() found to hold a saved value, as keys.
+   *
+   * @var array<array-key, true>
+   */
+  protected array $keptTexts = [];
+
+  /**
    * {@inheritdoc}
    */
   public function set(string $name, string $value): void {
@@ -60,6 +81,7 @@ final class SavedValueRegistry implements SavedValueRegistryInterface {
     }
 
     $this->values[$name] = $value;
+    $this->scenarioSavedTexts[$value] = TRUE;
   }
 
   /**
@@ -97,11 +119,12 @@ final class SavedValueRegistry implements SavedValueRegistryInterface {
       $describe = static fn(array $piece): array => [$piece['value'] ?? $piece['text'], $piece['value'] !== NULL];
       $is_ambiguous = isset($this->substitutions[$result]) && array_map($describe, $this->substitutions[$result]) !== array_map($describe, $pieces);
       $this->substitutions[$result] = $is_ambiguous ? [['text' => $text, 'value' => $result]] : $pieces;
+      $this->scenarioSavedTexts[$result] = TRUE;
     }
     else {
-      $this->writtenTexts[$result] = TRUE;
+      $this->addWrittenText($result);
       // MinkContext unescapes the quotes of a value before it fills a field.
-      $this->writtenTexts[str_replace('\\"', '"', $result)] = TRUE;
+      $this->addWrittenText(str_replace('\\"', '"', $result));
     }
 
     return $result;
@@ -118,7 +141,35 @@ final class SavedValueRegistry implements SavedValueRegistryInterface {
    * {@inheritdoc}
    */
   public function mayHoldSavedValue(string $text): bool {
-    return $this->substitutions !== [] && (isset($this->substitutions[$text]) || !isset($this->writtenTexts[$text]));
+    return $text !== '' && $this->substitutions !== [] && (isset($this->substitutions[$text]) || !isset($this->writtenTexts[$text]));
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function mayHoldSavedValueOfScenario(string $text): bool {
+    if ($text === '') {
+      return FALSE;
+    }
+
+    return isset($this->keptTexts[$text]) || $this->mayHoldSavedValue($text) || (isset($this->scenarioSavedTexts[$text]) && !isset($this->scenarioWrittenTexts[$text]));
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function addWrittenText(string $text): void {
+    $this->writtenTexts[$text] = TRUE;
+    $this->scenarioWrittenTexts[$text] = TRUE;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function keepTextOrigin(string $text): void {
+    if ($this->mayHoldSavedValue($text)) {
+      $this->keptTexts[$text] = TRUE;
+    }
   }
 
   /**
@@ -150,6 +201,9 @@ final class SavedValueRegistry implements SavedValueRegistryInterface {
   public function clear(): void {
     $this->values = [];
     $this->reserved = [];
+    $this->scenarioWrittenTexts = [];
+    $this->scenarioSavedTexts = [];
+    $this->keptTexts = [];
     $this->clearSubstitutions();
   }
 

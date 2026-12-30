@@ -5,9 +5,14 @@ declare(strict_types=1);
 namespace DrevOps\BehatSteps\Tests\Unit\Steps\Drupal;
 
 use Behat\Gherkin\Node\TableNode;
+use DrevOps\BehatSteps\Backend\BackendInterface;
 use DrevOps\BehatSteps\Backend\Capability\UserCapabilityInterface;
 use DrevOps\BehatSteps\Backend\Entity\EntityStub;
 use DrevOps\BehatSteps\Backend\Entity\EntityStubInterface;
+use DrevOps\BehatSteps\Backend\Random\RandomGenerator;
+use DrevOps\BehatSteps\Extension\Hook\Scope\AfterUserCreateScope;
+use DrevOps\BehatSteps\Extension\Registry\BackendRegistry;
+use DrevOps\BehatSteps\Extension\Registry\SavedValueRegistry;
 use DrevOps\BehatSteps\Extension\Registry\UserRegistry;
 use DrevOps\BehatSteps\Steps\Drupal\UserTrait;
 use DrevOps\BehatSteps\Tests\UnitTestCase;
@@ -117,6 +122,53 @@ class UserTraitTest extends UnitTestCase {
   }
 
   /**
+   * Tests which credentials of a created user a later step takes as written.
+   *
+   * @param array<string, string> $values
+   *   The values of the user, with their tokens.
+   * @param string $key
+   *   The value to check.
+   * @param bool $expected
+   *   Whether the value may hold a saved value.
+   */
+  #[DataProvider('dataProviderCreatedUserKeepsTheOriginOfItsValues')]
+  public function testCreatedUserKeepsTheOriginOfItsValues(array $values, string $key, bool $expected): void {
+    /** @var \DrevOps\BehatSteps\Backend\BackendInterface&\DrevOps\BehatSteps\Backend\Capability\UserCapabilityInterface&\PHPUnit\Framework\MockObject\MockObject $backend */
+    $backend = $this->createMockForIntersectionOfInterfaces([BackendInterface::class, UserCapabilityInterface::class]);
+    $backend->method('getRandom')->willReturn(new RandomGenerator());
+    $registry = new SavedValueRegistry();
+    $registry->set('value', 'jane');
+    $context = $this->createContext($backend, $registry);
+
+    $stub = $context->userCreate(array_map($registry->substitute(...), $values));
+    $registry->clearSubstitutions();
+
+    $this->assertSame($expected, $registry->mayHoldSavedValueOfScenario((string) $stub->getValue($key)));
+  }
+
+  public static function dataProviderCreatedUserKeepsTheOriginOfItsValues(): \Iterator {
+    yield 'saved name' => [['name' => '{{ value }}'], 'name', TRUE];
+    yield 'saved password' => [['name' => 'john', 'pass' => '{{ value }}'], 'pass', TRUE];
+    yield 'value built from a saved one' => [['name' => 'john', 'mail' => '{{ value }}@example.com'], 'login', TRUE];
+    yield 'written name beside a saved email' => [['name' => 'john', 'mail' => '{{ value }}@example.com'], 'name', FALSE];
+    yield 'random password beside a saved email' => [['name' => 'john', 'mail' => '{{ value }}@example.com'], 'pass', FALSE];
+    yield 'value built from a written one' => [['name' => 'john', 'mail' => 'john@example.com'], 'login', FALSE];
+  }
+
+  public function testBuiltStubHoldsNoSavedValue(): void {
+    $registry = new SavedValueRegistry();
+    $registry->set('value', 'jane');
+    $registry->substitute('{{ value }}');
+    $backend = $this->createStub(BackendInterface::class);
+    $backend->method('getRandom')->willReturn(new RandomGenerator());
+    $context = $this->createContext($backend, $registry);
+
+    foreach ($context->userBuildStub()->getValues() as $value) {
+      $this->assertFalse($registry->mayHoldSavedValueOfScenario((string) $value));
+    }
+  }
+
+  /**
    * Tests that roles reach the backend in list order.
    */
   public function testAssignRoles(): void {
@@ -188,6 +240,21 @@ class UserTraitTest extends UnitTestCase {
     $context->callGetLoginStub('nobody');
   }
 
+  /**
+   * Creates a context with a backend and a saved value registry.
+   */
+  protected function createContext(BackendInterface $backend, SavedValueRegistry $registry): UserTraitTestImplementation {
+    $backend_registry = new BackendRegistry(['test' => $backend]);
+    $backend_registry->setScenarioBackends(['test' => 'test']);
+
+    $context = new UserTraitTestImplementation();
+    $context->setBackendRegistry($backend_registry);
+    $context->authSetUserRegistry(new UserRegistry());
+    $context->savedValueSetRegistry($registry);
+
+    return $context;
+  }
+
 }
 
 /**
@@ -196,6 +263,17 @@ class UserTraitTest extends UnitTestCase {
 class UserTraitTestImplementation extends WebRawContext {
 
   use UserTrait;
+
+  /**
+   * {@inheritdoc}
+   *
+   * Stands for a hook of a project that adds a login name.
+   */
+  protected function entityLifecycleDispatchHooks(string $scope_class, EntityStubInterface $stub): void {
+    if ($scope_class === AfterUserCreateScope::class) {
+      $stub->setValue('login', strtoupper((string) $stub->getValue('mail')));
+    }
+  }
 
   /**
    * {@inheritdoc}

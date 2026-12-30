@@ -11,7 +11,9 @@ use Behat\Mink\Session;
 use DMore\ChromeDriver\ChromeDriver;
 use DrevOps\BehatSteps\Extension\Browser\Driver\TextInputDriverInterface;
 use DrevOps\BehatSteps\Extension\Call\SavedValueValidator;
+use DrevOps\BehatSteps\Extension\Registry\SavedValueOriginInterface;
 use DrevOps\BehatSteps\Extension\Registry\SavedValueRegistry;
+use DrevOps\BehatSteps\Extension\Registry\SavedValueRegistryInterface;
 use DrevOps\BehatSteps\Tests\UnitTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -117,7 +119,7 @@ class SavedValueValidatorTest extends UnitTestCase {
       $this->expectExceptionMessage('A saved value cannot fill a file input. Use a step that attaches a file.');
     }
 
-    (new SavedValueValidator($registry))->requireTextInput($element, $registry->substitute($value), $this->createStub(DriverInterface::class));
+    (new SavedValueValidator($registry))->requireTextInput($element, $registry->substitute($value), $this->createDriver(TextInputDriverInterface::class));
     $this->addToAssertionCount(1);
   }
 
@@ -174,7 +176,7 @@ class SavedValueValidatorTest extends UnitTestCase {
   /**
    * Tests which values each browser driver types into a text field.
    *
-   * @param class-string<\Behat\Mink\Driver\DriverInterface> $driver
+   * @param class-string $driver
    *   The class or the interface of the browser driver.
    * @param string $text
    *   The value, with tokens.
@@ -183,8 +185,8 @@ class SavedValueValidatorTest extends UnitTestCase {
    * @param bool $is_accepted
    *   Whether the value is accepted.
    */
-  #[DataProvider('dataProviderRequireTextInputNeedsDriverThatTypesPaths')]
-  public function testRequireTextInputNeedsDriverThatTypesPaths(string $driver, string $text, string $saved, bool $is_accepted): void {
+  #[DataProvider('dataProviderRequireTextInputNeedsDriverThatTypesText')]
+  public function testRequireTextInputNeedsDriverThatTypesText(string $driver, string $text, string $saved, bool $is_accepted): void {
     $registry = new SavedValueRegistry();
     $registry->set('value', $saved);
     $element = $this->createStub(NodeElement::class);
@@ -195,25 +197,85 @@ class SavedValueValidatorTest extends UnitTestCase {
 
     if (!$is_accepted) {
       $this->expectException(\RuntimeException::class);
-      $this->expectExceptionMessage('cannot type a saved value that is a file path');
+      $this->expectExceptionMessage(sprintf('use a browser driver that implements "%s".', TextInputDriverInterface::class));
     }
 
     (new SavedValueValidator($registry))->requireTextInput($element, $registry->substitute($text), $driver);
     $this->addToAssertionCount(1);
   }
 
-  public static function dataProviderRequireTextInputNeedsDriverThatTypesPaths(): \Iterator {
+  public static function dataProviderRequireTextInputNeedsDriverThatTypesText(): \Iterator {
     yield 'BrowserKit' => [BrowserKitDriver::class, '{{ value }}', '/a.txt', TRUE];
     yield 'Chrome' => [ChromeDriver::class, '{{ value }}', '/a.txt', TRUE];
     yield 'driver that types text' => [TextInputDriverInterface::class, '{{ value }}', '/a.txt', TRUE];
     yield 'other driver' => [DriverInterface::class, '{{ value }}', '/a.txt', FALSE];
-    yield 'path on another line' => [DriverInterface::class, "a\n {{ value }}", '/a.txt', FALSE];
-    yield 'Windows path' => [DriverInterface::class, '{{ value }}', 'C:\a.txt', FALSE];
-    yield 'path after a written start' => [DriverInterface::class, '/{{ value }}', 'a.txt', FALSE];
-    yield 'file URL' => [DriverInterface::class, '{{ value }}', 'file:///a.txt', FALSE];
-    yield 'relative path of a file' => [DriverInterface::class, '{{ value }}', 'composer.json', FALSE];
-    yield 'text' => [DriverInterface::class, '{{ value }}', 'and/or', TRUE];
-    yield 'written path' => [DriverInterface::class, '/a.txt', 'b', TRUE];
+    yield 'text on another driver' => [DriverInterface::class, '{{ value }}', 'and or', FALSE];
+    yield 'part of a value on another driver' => [DriverInterface::class, 'a {{ value }}', 'b', FALSE];
+    yield 'written path on another driver' => [DriverInterface::class, '/a.txt', 'b', TRUE];
+  }
+
+  public function testRequireTypedTextCoversTextBuiltFromSavedValue(): void {
+    $registry = new SavedValueRegistry();
+    $registry->set('value', 'a');
+    $registry->substitute('{{ value }}');
+
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage('cannot fill a field with a saved value');
+
+    (new SavedValueValidator($registry))->requireTypedText('A.txt', $this->createDriver(DriverInterface::class));
+  }
+
+  /**
+   * Tests the credentials that each browser driver types.
+   *
+   * @param class-string $driver
+   *   The class or the interface of the browser driver.
+   * @param string $value
+   *   The user name or the password.
+   * @param string|null $message
+   *   Part of the failure message, or NULL when the value is accepted.
+   */
+  #[DataProvider('dataProviderRequireTypedCredential')]
+  public function testRequireTypedCredential(string $driver, string $value, ?string $message): void {
+    $registry = new SavedValueRegistry();
+    $registry->set('value', 'jane');
+    $registry->substitute('{{ value }}');
+    $registry->clearSubstitutions();
+
+    if ($message !== NULL) {
+      $this->expectException(\RuntimeException::class);
+      $this->expectExceptionMessage($message);
+    }
+
+    (new SavedValueValidator($registry))->requireTypedCredential($value, 'the login field "Username"', $this->createDriver($driver));
+    $this->addToAssertionCount(1);
+  }
+
+  public static function dataProviderRequireTypedCredential(): \Iterator {
+    $path = 'cannot type a file path into the login field "Username".';
+
+    yield 'written name' => [DriverInterface::class, 'admin', NULL];
+    yield 'text with a slash' => [DriverInterface::class, 'and/or', NULL];
+    yield 'saved value' => [DriverInterface::class, 'jane', 'cannot fill the login field "Username" with a saved value'];
+    yield 'path' => [DriverInterface::class, '/a.txt', $path];
+    yield 'path on another line' => [DriverInterface::class, "a\n /a.txt", $path];
+    yield 'Windows path' => [DriverInterface::class, 'C:\a.txt', $path];
+    yield 'file URL' => [DriverInterface::class, 'file:///a.txt', $path];
+    yield 'relative path of a file' => [DriverInterface::class, 'composer.json', $path];
+    yield 'BrowserKit' => [BrowserKitDriver::class, 'jane', NULL];
+    yield 'Chrome' => [ChromeDriver::class, '/a.txt', NULL];
+    yield 'driver that types text' => [TextInputDriverInterface::class, 'jane', NULL];
+  }
+
+  public function testRequireTypedCredentialNeedsRegistryWithTextOrigins(): void {
+    $validator = new SavedValueValidator($this->createStub(SavedValueRegistryInterface::class));
+
+    $validator->requireTypedCredential('admin', 'the login field "Username"', $this->createDriver(TextInputDriverInterface::class));
+
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage(sprintf('does not implement "%s".', SavedValueOriginInterface::class));
+
+    $validator->requireTypedCredential('admin', 'the login field "Username"', $this->createDriver(DriverInterface::class));
   }
 
   /**
@@ -261,7 +323,7 @@ class SavedValueValidatorTest extends UnitTestCase {
   /**
    * Creates a browser driver of a class or an interface.
    *
-   * @param class-string<\Behat\Mink\Driver\DriverInterface> $driver
+   * @param class-string $driver
    *   The class or the interface.
    */
   protected function createDriver(string $driver): DriverInterface {
@@ -269,7 +331,7 @@ class SavedValueValidatorTest extends UnitTestCase {
       return new BrowserKitDriver(new HttpBrowser(new MockHttpClient()));
     }
 
-    if ($driver !== TextInputDriverInterface::class) {
+    if (is_a($driver, DriverInterface::class, TRUE)) {
       return $this->createStub($driver);
     }
 

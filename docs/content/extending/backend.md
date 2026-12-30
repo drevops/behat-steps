@@ -267,6 +267,8 @@ $profile->withExtension(new Extension(BehatStepsExtension::class, [
 
 The backend builds the class with itself as the runner and with the random generator. A class built on commands of the package has to extend the commands for the detected major. Otherwise, the backend fails with a `BootstrapException` that names the class to extend, as it does for a Core. Semantic versioning covers the option, and leaves out `CommandsInterface` and the commands classes.
 
+A project that builds the commands with a runner of its own implements `InputRunnerInterface` in that runner, beside `DrushCapabilityInterface`. Its `drushResultWithInput()` runs a command with text on the standard input, and the commands pass every password that way. Without it, creating a user with a password and setting a password fail with a message that names the interface. A subclass of `DrushBackend` that overrides `runProcess()` sets the process input from the `$input` property.
+
 ## A backend of your own
 
 A step asks for the capability it needs, and the first backend in the scenario's order that provides it runs the step. So a shipped step runs on your backend when your backend implements the capability and comes first among those. [Backend resolution](../guides/configuration.md#backend-resolution) describes that order.

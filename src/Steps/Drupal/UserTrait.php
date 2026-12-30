@@ -811,6 +811,7 @@ trait UserTrait {
     // 'pass' value counts as no password given.
     if (empty($values['pass'])) {
       $values['pass'] = $this->getRandom()->name();
+      $this->savedValueAddWrittenText($values['pass']);
     }
 
     $stub = new EntityStub('user', NULL, $values);
@@ -1026,6 +1027,7 @@ trait UserTrait {
       'pass' => (string) $this->getRandom()->name(16),
       'mail' => $name . '@example.com',
     ]);
+    array_map($this->savedValueAddWrittenText(...), array_filter($stub->getValues(), is_string(...)));
 
     foreach ($extra_fields as $field => $value) {
       $stub->setValue($field, $value);

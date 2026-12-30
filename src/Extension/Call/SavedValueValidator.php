@@ -9,6 +9,7 @@ use Behat\Mink\Driver\DriverInterface;
 use Behat\Mink\Element\NodeElement;
 use DMore\ChromeDriver\ChromeDriver;
 use DrevOps\BehatSteps\Extension\Browser\Driver\TextInputDriverInterface;
+use DrevOps\BehatSteps\Extension\Registry\SavedValueOriginInterface;
 use DrevOps\BehatSteps\Extension\Registry\SavedValueRegistryInterface;
 use Symfony\Component\DomCrawler\Field\FileFormField;
 
@@ -146,20 +147,17 @@ final readonly class SavedValueValidator {
    * @param \Behat\Mink\Element\NodeElement $element
    *   The field to fill.
    * @param string $value
-   *   The value, as the step received it.
+   *   The value, as the step received it or built it.
    * @param \Behat\Mink\Driver\DriverInterface $driver
    *   The browser driver that fills the field.
    *
    * @throws \RuntimeException
    *   When the value holds a saved value and the field, or another one with
-   *   its name, is a file input, or the driver cannot type the value as text.
+   *   its name, is a file input, or the value may hold one and typesText() is
+   *   FALSE for the driver.
    */
   public function requireTextInput(NodeElement $element, string $value, DriverInterface $driver): void {
-    if (!$this->hasSavedValue($value)) {
-      return;
-    }
-
-    if (self::isFileInput($element, $driver)) {
+    if ($this->hasSavedValue($value) && self::isFileInput($element, $driver)) {
       throw new \RuntimeException('A saved value cannot fill a file input. Use a step that attaches a file.');
     }
 
@@ -169,27 +167,72 @@ final readonly class SavedValueValidator {
   /**
    * Requires a browser driver to type a value as text.
    *
-   * BrowserKit runs no page script, the Chrome driver attaches a file only
-   * through its own method for it, and a TextInputDriverInterface types every
-   * value as text. Any other driver takes a value that names no file.
-   *
    * @param string $value
-   *   The value, as the step received it.
+   *   The value, as the step received it or built it.
    * @param \Behat\Mink\Driver\DriverInterface $driver
    *   The browser driver that fills the field.
    *
    * @throws \RuntimeException
-   *   When the value holds a saved value and a line of it is a path, and the
-   *   driver is none of these.
+   *   When the value may hold a saved value and typesText() is FALSE for the
+   *   driver.
    */
   public function requireTypedText(string $value, DriverInterface $driver): void {
-    if (!$this->hasSavedValue($value) || $driver instanceof BrowserKitDriver || $driver instanceof ChromeDriver || $driver instanceof TextInputDriverInterface) {
+    if ($this->mayHoldSavedValue($value) && !self::typesText($driver)) {
+      throw new \RuntimeException(sprintf('The browser driver "%s" cannot fill a field with a saved value, because it does not promise to type every value as text. Write the value in the step, or use a browser driver that implements "%s".', $driver::class, TextInputDriverInterface::class));
+    }
+  }
+
+  /**
+   * Requires a user name or a password to hold no saved value.
+   *
+   * An earlier step can have set the text, so the saved values of the whole
+   * scenario count.
+   *
+   * @param string $value
+   *   The user name or the password.
+   * @param string $subject
+   *   What the value fills, such as 'the login field "Username"'.
+   * @param \Behat\Mink\Driver\DriverInterface $driver
+   *   The browser driver that fills the field.
+   *
+   * @throws \RuntimeException
+   *   When typesText() is FALSE for the driver, and the value is a file path
+   *   or may hold a saved value.
+   */
+  public function requireTypedCredential(string $value, string $subject, DriverInterface $driver): void {
+    if (self::typesText($driver)) {
       return;
     }
 
     if (self::isPath($value)) {
-      throw new \RuntimeException(sprintf('The browser driver "%s" cannot type a saved value that is a file path, but the value is "%s". Write the path in the step, or use a browser driver that implements "%s".', $driver::class, $value, TextInputDriverInterface::class));
+      throw new \RuntimeException(sprintf('The browser driver "%s" cannot type a file path into %s. Use another user name or password, or a browser driver that implements "%s".', $driver::class, $subject, TextInputDriverInterface::class));
     }
+
+    if (!$this->savedValueRegistry instanceof SavedValueOriginInterface) {
+      throw new \RuntimeException(sprintf('The browser driver "%s" cannot fill %s, because the saved value registry "%s" does not implement "%s". Implement it, or use a browser driver that implements "%s".', $driver::class, $subject, $this->savedValueRegistry::class, SavedValueOriginInterface::class, TextInputDriverInterface::class));
+    }
+
+    if ($this->savedValueRegistry->mayHoldSavedValueOfScenario($value)) {
+      throw new \RuntimeException(sprintf('The browser driver "%s" cannot fill %s with a saved value, because it does not promise to type every value as text. Write the user name and the password in the step that creates the user, or use a browser driver that implements "%s".', $driver::class, $subject, TextInputDriverInterface::class));
+    }
+  }
+
+  /**
+   * Whether a browser driver types every value as text.
+   *
+   * BrowserKit runs no page script, the Chrome driver attaches a file only
+   * through its own method for it, and a TextInputDriverInterface types every
+   * value as text. Any other driver makes no such promise.
+   */
+  public static function typesText(DriverInterface $driver): bool {
+    return $driver instanceof BrowserKitDriver || $driver instanceof ChromeDriver || $driver instanceof TextInputDriverInterface;
+  }
+
+  /**
+   * Whether a string holds a saved value, or was built from one.
+   */
+  protected function mayHoldSavedValue(string $text): bool {
+    return $this->hasSavedValue($text) || ($this->savedValueRegistry instanceof SavedValueOriginInterface && $this->savedValueRegistry->mayHoldSavedValue($text));
   }
 
   /**

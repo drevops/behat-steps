@@ -149,10 +149,67 @@ class SavedValueRegistryTest extends UnitTestCase {
   public static function dataProviderMayHoldSavedValue(): \Iterator {
     yield 'no saved value in the step' => [['written'], 'built', FALSE];
     yield 'saved value' => [['{{ order_id }}'], '42', TRUE];
+    yield 'empty string' => [['{{ order_id }}'], '', FALSE];
     yield 'string built in the step' => [['{{ order_id }}', 'written'], '42 written', TRUE];
     yield 'written string' => [['{{ order_id }}', 'written'], 'written', FALSE];
     yield 'written string without its escaped quotes' => [['{{ order_id }}', 'a \"b\"'], 'a "b"', FALSE];
     yield 'string both written and saved' => [['42', '{{ order_id }}'], '42', TRUE];
+  }
+
+  /**
+   * Tests which strings may hold a saved value of an earlier step.
+   *
+   * @param string $argument
+   *   The argument of the earlier step, with its tokens.
+   * @param string $built
+   *   The string that step builds.
+   * @param bool $is_kept
+   *   Whether the step keeps the origin of the string.
+   * @param string $text
+   *   The string a later step uses.
+   * @param bool $expected
+   *   Whether the string may hold a saved value.
+   */
+  #[DataProvider('dataProviderMayHoldSavedValueOfScenario')]
+  public function testMayHoldSavedValueOfScenario(string $argument, string $built, bool $is_kept, string $text, bool $expected): void {
+    $registry = new SavedValueRegistry();
+    $registry->set('name', 'jane');
+    $registry->set('empty', '');
+
+    $registry->substitute($argument);
+    $registry->addWrittenText('random');
+
+    if ($is_kept) {
+      $registry->keepTextOrigin($built);
+    }
+
+    $registry->clearSubstitutions();
+    $registry->substitute('written later');
+
+    $this->assertSame($expected, $registry->mayHoldSavedValueOfScenario($text));
+
+    $registry->clear();
+    $this->assertFalse($registry->mayHoldSavedValueOfScenario($text));
+  }
+
+  public static function dataProviderMayHoldSavedValueOfScenario(): \Iterator {
+    yield 'saved value' => ['{{ name }}', '', FALSE, 'jane', TRUE];
+    yield 'string with a saved value' => ['{{ name }} 1', '', FALSE, 'jane 1', TRUE];
+    yield 'saved value that the step did not use' => ['other', '', FALSE, 'jane', TRUE];
+    yield 'saved value that a step also wrote' => ['jane', '', FALSE, 'jane', FALSE];
+    yield 'string built from a saved value' => ['{{ name }}', 'JANE', TRUE, 'JANE', TRUE];
+    yield 'string built without a saved value' => ['jane', 'JANE', TRUE, 'JANE', FALSE];
+    yield 'written string that the step kept' => ['{{ name }}', 'random', TRUE, 'random', FALSE];
+    yield 'string from elsewhere' => ['{{ name }}', '', FALSE, 'secret', FALSE];
+    yield 'empty string' => ['{{ name }}', '', TRUE, '', FALSE];
+  }
+
+  public function testMayHoldSavedValueOfScenarioCountsTheRunningStep(): void {
+    $registry = new SavedValueRegistry();
+    $registry->set('name', 'jane');
+    $registry->substitute('{{ name }}');
+
+    $this->assertTrue($registry->mayHoldSavedValueOfScenario('JANE'));
   }
 
   public function testEqualTextsWithDifferentSavedPartsCountAsSaved(): void {

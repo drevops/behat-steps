@@ -184,7 +184,7 @@ These rules apply to every saved value:
 - A step that creates a file at a URI holding a saved value fails when the site already has a file there.
 - A saved value can't fill a file input, or a field that shares its name, or the start of it, with a file input in the same form. In the path of a CSV file, it follows the same rule as in a file path.
 - The rules for file paths and file inputs include Mink's own steps: `I attach the file "..." to "..."`, every form of `I fill in "..." with "..."` and `I fill in the following:`.
-- On Selenium, BrowserKit and Chrome, a text field takes a saved value that looks like a file path as text. On any other browser driver, the step fails for such a value, unless the driver implements `TextInputDriverInterface`.
+- On Selenium, BrowserKit and Chrome, a text field takes any saved value as text. On any other browser driver, a step that fills a form field with a saved value fails, unless the driver implements `TextInputDriverInterface`. So does a login as a user whose name or password holds one.
 - In a list of roles or permissions, a saved value names 1 item. The step fails when the value holds a comma.
 - In the `data` of a queue item, a saved value inside a JSON string is text. Outside a string, it can be a number, `true`, `false` or `null`.
 - In a multipart field, write the `@` that sends a file in the step. An `@` at the start of a saved value is sent as text.

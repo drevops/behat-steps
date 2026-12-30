@@ -198,6 +198,7 @@ trait AuthTrait {
     $scalars = $this->entityLifecycleCaptureScalarBaseFields($stub);
     $backend->createUser($stub);
     $this->entityLifecycleRestoreScalarBaseFields($stub, $scalars);
+    $this->savedValueKeepOrigins($stub->getValues());
 
     // Cleanup removes only registered stubs. A post-create hook that throws
     // leaves the saved user in place, so the stub is registered first.
@@ -205,6 +206,7 @@ trait AuthTrait {
 
     $this->entityLifecycleDispatchHooks(AfterUserCreateScope::class, $stub);
     $this->entityLifecycleDispatchHooks(AfterEntityCreateScope::class, $stub);
+    $this->savedValueKeepOrigins($stub->getValues());
 
     return $stub;
   }

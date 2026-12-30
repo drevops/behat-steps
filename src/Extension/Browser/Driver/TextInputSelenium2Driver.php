@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace DrevOps\BehatSteps\Extension\Browser\Driver;
 
 use Behat\Mink\Driver\Selenium2Driver;
+use DrevOps\BehatSteps\Extension\Registry\SavedValueOriginInterface;
 use DrevOps\BehatSteps\Extension\Registry\SavedValueRegistryInterface;
 use WebDriver\Key;
 
@@ -62,7 +63,7 @@ final class TextInputSelenium2Driver extends Selenium2Driver implements TextInpu
    *   The value.
    */
   public function setValue($xpath, $value): void {
-    if (!is_string($value) || (!$this->isTextOnly && $this->savedValueRegistry?->mayHoldSavedValue($value) !== TRUE)) {
+    if (!is_string($value) || (!$this->isTextOnly && !$this->mayHoldSavedValue($value))) {
       parent::setValue($xpath, $value);
 
       return;
@@ -93,6 +94,20 @@ final class TextInputSelenium2Driver extends Selenium2Driver implements TextInpu
     }
 
     parent::setValue($xpath, Key::NULL_KEY . str_replace("\n", "\n" . Key::NULL_KEY, $value));
+  }
+
+  /**
+   * Whether a value may hold a saved value of the running step.
+   *
+   * Every value counts when the registry does not know where a text comes
+   * from.
+   */
+  protected function mayHoldSavedValue(string $value): bool {
+    if ($this->savedValueRegistry instanceof SavedValueOriginInterface) {
+      return $this->savedValueRegistry->mayHoldSavedValue($value);
+    }
+
+    return $this->savedValueRegistry instanceof SavedValueRegistryInterface;
   }
 
 }
