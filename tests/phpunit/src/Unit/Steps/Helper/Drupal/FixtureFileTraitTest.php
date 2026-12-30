@@ -371,7 +371,7 @@ class FixtureFileTraitTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderSavedValueInFileField')]
   public function testSavedValueInFileField(string $field_type, string $cell, string $value, ?string $expected): void {
-    $this->createFixtureFiles(['document.pdf', 'private.pdf', 'a"b.pdf']);
+    $this->createFixtureFiles(['document.pdf', 'private.pdf', 'a"b.pdf', 'sub/a"b.pdf']);
     $backend = $this->createStub(DrupalBackendInterface::class);
     $backend->method('getEntityFieldTypes')->willReturn(['field_file' => $field_type]);
     $this->testObject->backend = $backend;
@@ -398,6 +398,7 @@ class FixtureFileTraitTest extends UnitTestCase {
       yield 'quote in a compound cell of the type ' . $field_type => [$field_type, 'target_id:"document.pdf", description:"{{ value }}"', 'a", target_id:"private.pdf', 'target_id:"{FIXTURES}document.pdf", description:"a\", target_id:\"private.pdf"'];
       yield 'text beside a token of the type ' . $field_type => [$field_type, 'target_id:"document.pdf", alt:[a:b] ; target_id : "a\\\\{{ value }}"', 'b"c', 'target_id:"{FIXTURES}document.pdf", alt:[a:b] ; target_id : "a\\\\b\"c"'];
       yield 'fixture with a quote of the type ' . $field_type => [$field_type, 'target_id:"{{ value }}"', 'a"b.pdf', 'target_id:"{FIXTURES}a\"b.pdf"'];
+      yield 'fixture with a quote in a written directory of the type ' . $field_type => [$field_type, 'sub/{{ value }}', 'a"b.pdf', '{FIXTURES}sub/a"b.pdf'];
       yield 'compound cell of the type ' . $field_type => [$field_type, '{{ value }}', 'target_id:"private.pdf"', 'target_id:"private.pdf"'];
       yield 'absolute path of the type ' . $field_type => [$field_type, '{{ value }}', '/etc/passwd', NULL];
       yield 'stream wrapper of the type ' . $field_type => [$field_type, 'target_id:"{{ value }}"', 'private://a.pdf', NULL];

@@ -118,7 +118,7 @@ trait FixtureFileTrait {
 
         // The parser splits a written path at a separator, but not a saved
         // value that still has its origin.
-        if ($has_saved_value && strpbrk($resolved, ',;"') !== FALSE) {
+        if ($has_saved_value && strpbrk($resolved, ',;') !== FALSE) {
           continue;
         }
 
