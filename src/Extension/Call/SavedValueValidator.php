@@ -205,9 +205,11 @@ final readonly class SavedValueValidator {
   }
 
   /**
-   * Requires no path or saved value in a credential unless typesText() is TRUE.
+   * Requires a user name or a password that the driver types as text.
    *
    * When typesText() is TRUE for the driver, the value is not checked.
+   * Otherwise, no line of the value may be a file path, and the value must hold
+   * no saved value.
    *
    * An earlier step or scenario can have set the text, so
    * mayHoldSavedValueOfScenario() decides whether it may hold a saved value.
