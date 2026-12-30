@@ -178,7 +178,7 @@ These rules apply to every saved value:
 - In `I run the command`, a saved value must be made of digits when the command evaluates a variable as arithmetic, as `$((...))`, `let` and `[[ $n -eq 1 ]]` do, or as a variable name, as `${!n}` does. The step fails for any other value.
 - Keep values you don't control out of commands that evaluate their arguments, such as `sh -c` and `drush php:eval`.
 - `I run the command` also fails for a token in a `[[ ]]` comparison with a numeric operator such as `-eq`, or in an array subscript. Compare numbers with `[ ]`.
-- In a field cell of an entity table, a saved value is text. Its commas, quotes and semicolons don't separate values.
+- In a field cell of an entity table, a saved value is text. Its commas, quotes and semicolons don't separate values. In a field of the type `name`, the step fails for a saved value that holds a comma. Write each part of the name in the step, as in `family:"{{ family }}", given:"{{ given }}"`.
 - In a file field, a file path or a file URI, a saved value can add names and directories below the path you write. The step fails when the value adds a URL scheme, an absolute path or a `..` segment.
 - When a saved value starts a file path, the path must name a fixture. In a file field of an entity, it can also name a managed file. A file URI needs its scheme written in the step, as in `public://{{ name }}`.
 - A step that creates a file at a URI holding a saved value fails when the site already has a file there.
