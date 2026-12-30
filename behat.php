@@ -42,7 +42,7 @@ $suite = (new Suite('default'))
 // tags of every other fixture under tests/behat/fixtures_drupal are filtered
 // out along with '@test-skipped'.
 $drupal_major = (string) (getenv('DRUPAL_VERSION') ?: '11');
-$fixture_majors = array_map(static fn(string $dir): string => substr(basename($dir), 1), glob(__DIR__ . '/tests/behat/fixtures_drupal/d*', GLOB_ONLYDIR) ?: []);
+$fixture_majors = array_map(static fn(string $directory): string => substr(basename($directory), 1), glob(__DIR__ . '/tests/behat/fixtures_drupal/d*', GLOB_ONLYDIR) ?: []);
 $other_majors = array_filter($fixture_majors, static fn(string $major): bool => $major !== $drupal_major);
 $excluded_tags = ['~@test-skipped', ...array_map(static fn(string $major): string => '~@test-drupal:' . $major, $other_majors)];
 

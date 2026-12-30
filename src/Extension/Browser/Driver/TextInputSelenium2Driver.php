@@ -34,7 +34,7 @@ final class TextInputSelenium2Driver extends Selenium2Driver implements TextInpu
   protected bool $isTextOnly = FALSE;
 
   /**
-   * Sets the registry that knows the text of the running step.
+   * Sets the registry that holds the text of the running step.
    */
   public function setSavedValueRegistry(SavedValueRegistryInterface $registry): void {
     $this->savedValueRegistry = $registry;
@@ -44,14 +44,14 @@ final class TextInputSelenium2Driver extends Selenium2Driver implements TextInpu
    * {@inheritdoc}
    */
   public function fillAsText(callable $fill): void {
-    $is_text_only = $this->isTextOnly;
+    $original = $this->isTextOnly;
     $this->isTextOnly = TRUE;
 
     try {
       $fill();
     }
     finally {
-      $this->isTextOnly = $is_text_only;
+      $this->isTextOnly = $original;
     }
   }
 
@@ -100,7 +100,7 @@ final class TextInputSelenium2Driver extends Selenium2Driver implements TextInpu
   /**
    * Whether a value may hold a saved value of the running step.
    *
-   * Every value counts when the registry does not know where a text comes
+   * Every value counts when the registry does not record where a text comes
    * from.
    */
   protected function mayHoldSavedValue(string $value): bool {

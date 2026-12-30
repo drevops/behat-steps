@@ -319,8 +319,8 @@ trait FeatureContextTrait {
     try {
       $this->authGetUserRegistry()->getUser($name);
     }
-    catch (\Exception $e) {
-      throw new \Exception(sprintf('User "%s" exists in DB, but does not exist in test variables', $name), previous: $e);
+    catch (\Exception $exception) {
+      throw new \Exception(sprintf('User "%s" exists in DB, but does not exist in test variables', $name), previous: $exception);
     }
   }
 

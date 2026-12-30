@@ -140,10 +140,10 @@ trait SitemapTrait {
    */
   protected function sitemapParse(string $xml, string $path): array {
     $document = new \DOMDocument();
-    $previous = libxml_use_internal_errors(TRUE);
+    $original = libxml_use_internal_errors(TRUE);
     $is_loaded = trim($xml) !== '' && $document->loadXML($xml, LIBXML_NONET);
     libxml_clear_errors();
-    libxml_use_internal_errors($previous);
+    libxml_use_internal_errors($original);
 
     $root = $document->documentElement;
 
