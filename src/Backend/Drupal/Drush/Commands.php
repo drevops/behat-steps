@@ -56,7 +56,7 @@ class Commands implements CommandsInterface {
     . ' $storage = \Drupal::entityTypeManager()->getStorage("user");'
     . ' $account = isset($input["uid"]) ? $storage->load($input["uid"]) : current($storage->loadByProperties(["name" => $input["name"]]));'
     . ' if (!$account || $account->isAnonymous()) { return "missing"; }'
-    . ' $account->setPassword($input["pass"])->save();'
+    . ' $account->setPassword(base64_decode($input["pass"]))->save();'
     . ' return "changed";';
 
   /**
@@ -469,7 +469,7 @@ class Commands implements CommandsInterface {
     try {
       $change();
     }
-    catch (\RuntimeException $exception) {
+    catch (\Exception $exception) {
       try {
         $this->deleteUser($stub);
       }
@@ -721,10 +721,11 @@ class Commands implements CommandsInterface {
       throw new \RuntimeException(sprintf('Cannot set the password of the user "%s": the Drush runner "%s" does not implement "%s".', $value, $this->runner::class, InputRunnerInterface::class));
     }
 
-    $input = json_encode([$key => $value, 'pass' => $password], JSON_THROW_ON_ERROR);
+    $input = json_encode([$key => $value, 'pass' => base64_encode($password)], JSON_THROW_ON_ERROR);
     $result = $this->runner->drushResultWithInput($input, 'php:eval', [self::PASSWORD_CODE], ['format' => 'json']);
-    // Drush prints a string with or without its JSON quotes.
-    $answer = trim($result->output, " \n\r\t\"");
+    // Drush prints a string with or without its JSON quotes, and PHP can print
+    // a notice before it.
+    $answer = preg_match('/(?:^|\n)"?(changed|missing|no input)"?\s*\z/', $result->output, $matches) === 1 ? $matches[1] : NULL;
 
     if ($result->exitCode === 0 && $answer === 'changed') {
       return;
@@ -738,7 +739,7 @@ class Commands implements CommandsInterface {
       throw new \RuntimeException(sprintf('Cannot set the password of the user "%s": the command received no standard input. Set the site alias up to forward it, as "kubectl.interactive: true" does for Kubernetes.', $value));
     }
 
-    $output = str_replace([$input, $password], '[password]', trim($result->output . ' ' . $result->errorOutput));
+    $output = str_replace([$input, base64_encode($password), $password], '[password]', trim($result->output . ' ' . $result->errorOutput));
 
     throw new \RuntimeException(sprintf('Drush did not set the password of the user "%s". It exited with code %d. Output: %s', $value, $result->exitCode, $output));
   }

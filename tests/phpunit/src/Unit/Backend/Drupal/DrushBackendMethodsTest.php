@@ -1338,7 +1338,7 @@ class DrushBackendMethodsTest extends UnitTestCase {
 
     $backend->setUserPassword(new EntityStub('user', NULL, $values), 'correct "horse"');
 
-    $this->assertSame([$expected + ['pass' => 'correct "horse"']], array_map(static fn(string $input): mixed => json_decode($input, TRUE), $backend->inputs));
+    $this->assertSame([$expected + ['pass' => base64_encode('correct "horse"')]], array_map(static fn(string $input): mixed => json_decode($input, TRUE), $backend->inputs));
     $this->assertSame(['php:eval'], array_column($backend->invocations, 'command'));
     $this->assertStringNotContainsString('horse', (string) json_encode($backend->invocations));
   }
@@ -1356,16 +1356,16 @@ class DrushBackendMethodsTest extends UnitTestCase {
 
     $backend->createUser(new EntityStub('user', NULL, ['name' => 'bob', 'pass' => 'correct horse', 'mail' => 'bob@ex.co']));
 
-    $this->assertSame(['{"uid":"7","pass":"correct horse"}'], $backend->inputs);
+    $this->assertSame(['{"uid":"7","pass":"' . base64_encode('correct horse') . '"}'], $backend->inputs);
     $this->assertSame(['command' => 'user:create', 'arguments' => ['bob'], 'options' => ['mail' => 'bob@ex.co']], $backend->invocations[0]);
     $this->assertStringNotContainsString('horse', (string) json_encode($backend->invocations));
   }
 
-  public function testSetUserPasswordAcceptsAnswerWithoutQuotes(): void {
+  public function testSetUserPasswordAcceptsAnswerAfterNotice(): void {
     $backend = $this->createBackend();
-    $backend->drushResponses = ['php:eval' => "changed\n"];
+    $backend->drushResponses = ['php:eval' => "Deprecated: a notice.\nchanged\n"];
 
-    $backend->setUserPassword(new EntityStub('user', NULL, ['uid' => 7]), 'correct horse');
+    $backend->setUserPassword(new EntityStub('user', NULL, ['uid' => 7]), "correct \xff horse");
 
     $this->assertCount(1, $backend->inputs);
   }
@@ -1423,6 +1423,7 @@ class DrushBackendMethodsTest extends UnitTestCase {
   public static function dataProviderSetUserPasswordFails(): \Iterator {
     yield 'no such user' => [0, '"missing"', 'Cannot set the password of the user "7": the user does not exist.'];
     yield 'input not forwarded' => [0, '"no input"', 'Cannot set the password of the user "7": the command received no standard input. Set the site alias up to forward it, as "kubectl.interactive: true" does for Kubernetes.'];
+    yield 'answer inside a line' => [0, 'Nothing changed', 'Drush did not set the password of the user "7". It exited with code 0. Output: Nothing changed'];
     yield 'other output' => [0, 'A notice.', 'Drush did not set the password of the user "7". It exited with code 0. Output: A notice.'];
     yield 'failure that repeats the password' => [1, 'Bad value: correct horse', 'Drush did not set the password of the user "7". It exited with code 1. Output: Bad value: [password]'];
     yield 'failure after the change' => [1, '"changed"', 'Drush did not set the password of the user "7". It exited with code 1. Output: "changed"'];
@@ -1462,11 +1463,11 @@ CODE;
   }
 
   public static function dataProviderPasswordCode(): \Iterator {
-    yield 'id' => ['{"uid":"7","pass":"a b"}', '7:a b changed'];
-    yield 'name' => ['{"name":"alice","pass":"a b"}', '7:a b changed'];
-    yield 'missing id' => ['{"uid":"9","pass":"a b"}', 'missing'];
-    yield 'missing name' => ['{"name":"bob","pass":"a b"}', 'missing'];
-    yield 'anonymous user' => ['{"uid":"0","pass":"a b"}', 'missing'];
+    yield 'id' => ['{"uid":"7","pass":"YSBi"}', '7:a b changed'];
+    yield 'name' => ['{"name":"alice","pass":"YSBi"}', '7:a b changed'];
+    yield 'missing id' => ['{"uid":"9","pass":"YSBi"}', 'missing'];
+    yield 'missing name' => ['{"name":"bob","pass":"YSBi"}', 'missing'];
+    yield 'anonymous user' => ['{"uid":"0","pass":"YSBi"}', 'missing'];
     yield 'no input' => ['', 'no input'];
   }
 
