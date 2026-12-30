@@ -145,7 +145,7 @@ final readonly class SavedValueFilter implements CallFilter {
       $directory = $files_path === '' ? FALSE : realpath($files_path);
       $file = $directory === FALSE ? FALSE : realpath($directory . '/' . $path);
 
-      if ($file === FALSE || !is_file($file) || !str_starts_with($file, $directory . DIRECTORY_SEPARATOR)) {
+      if ($file === FALSE || !is_file($file) || !str_starts_with($file, rtrim($directory, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR)) {
         throw new \RuntimeException(sprintf('The file "%s" is not in the directory that the Mink "files_path" parameter names. When a saved value starts a file path, the file has to be there.', $path));
       }
 

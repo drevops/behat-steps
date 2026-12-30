@@ -64,6 +64,8 @@ class QueueTraitTest extends UnitTestCase {
     yield 'quote and members in a string' => ['{"a":"{{ value }}"}', '1","b":"2', ['a' => '1","b":"2']];
     yield 'number' => ['{"a":{{ value }}}', '42', ['a' => 42]];
     yield 'null' => ['{"a":{{ value }}}', 'null', ['a' => NULL]];
+    yield 'text at the end of a long string' => ['{"a":"' . str_repeat('x', 100000) . '{{ value }}"}', '","b":"', ['a' => str_repeat('x', 100000) . '","b":"']];
+    yield 'object after a long string' => ['{"a":"' . str_repeat('x', 100000) . '","b":{{ value }}}', '{"c":1}', NULL];
     yield 'object' => ['{"a":{{ value }}}', '{"b":1}', NULL];
     yield 'members' => ['{"a":{{ value }}}', '1,"b":2', NULL];
   }

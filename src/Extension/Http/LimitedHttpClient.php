@@ -38,8 +38,8 @@ final class LimitedHttpClient implements HttpClientInterface {
   /**
    * The memory, in bytes, to keep free beside the body of a response.
    *
-   * The caller reads the whole body into memory. A smaller body is not
-   * measured.
+   * The caller reads the whole body into memory. A body up to this size is not
+   * compared with the memory limit, because PHP counts reusable memory as used.
    */
   protected const int MEMORY_RESERVE = 8 * 1024 * 1024;
 
@@ -131,8 +131,8 @@ final class LimitedHttpClient implements HttpClientInterface {
    * Reads a response, up to the size limit.
    *
    * @throws \Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface
-   *   When the body is larger than the limit or the free memory, or the
-   *   transfer fails.
+   *   When the body is larger than the limit, or larger than MEMORY_RESERVE
+   *   and the free memory, or the transfer fails.
    */
   protected function requireSize(ResponseInterface $response): void {
     $size = 0;

@@ -172,7 +172,14 @@ class FileTraitTest extends UnitTestCase {
     yield 'existing file that the step names' => ['public://logo.png', TRUE];
   }
 
-  public function testSavedValueReplacesFileOfTheScenario(): void {
+  /**
+   * Tests replacing a file that the scenario has written.
+   *
+   * @param string $uri
+   *   The URI of the first write, with or without a token.
+   */
+  #[DataProvider('dataProviderSavedValueReplacesFileOfTheScenario')]
+  public function testSavedValueReplacesFileOfTheScenario(string $uri): void {
     $is_present = FALSE;
     $drupal = $this->createMock(DrupalBackendInterface::class);
     $drupal->method('fileExistsUnmanaged')->willReturnCallback(static function () use (&$is_present): bool {
@@ -184,8 +191,13 @@ class FileTraitTest extends UnitTestCase {
     $context = $this->createContext($drupal);
     $context->savedValueSet('name', 'logo.png');
 
+    $context->fileCreateUnmanaged($context->savedValueSubstitute($uri));
     $context->fileCreateUnmanaged($context->savedValueSubstitute('public://{{ name }}'));
-    $context->fileCreateUnmanaged($context->savedValueSubstitute('public://{{ name }}'));
+  }
+
+  public static function dataProviderSavedValueReplacesFileOfTheScenario(): \Iterator {
+    yield 'saved name' => ['public://{{ name }}'];
+    yield 'written name' => ['public://logo.png'];
   }
 
   /**

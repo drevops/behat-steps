@@ -164,7 +164,10 @@ trait AccessibilityTrait {
   /**
    * Normalized results collected during the current scenario.
    *
-   * @var array<int, array{url: string, rules: string, result: array<string, mixed>}>
+   * The 'id' tells apart the pages whose printed URLs are equal once their
+   * secrets are removed.
+   *
+   * @var array<int, array{id?: string, url: string, rules: string, result: array<string, mixed>}>
    */
   protected array $accessibilityResults = [];
 
@@ -1182,7 +1185,12 @@ trait AccessibilityTrait {
     $normalized = $this->accessibilitySanitizeResult($this->accessibilityApplyBaseline($this->accessibilityNormalizeResults($raw), $url));
 
     $printed_url = OutputSanitizer::sanitize($url);
-    $this->accessibilityResults[] = ['url' => $printed_url, 'rules' => $rules, 'result' => $normalized];
+    $this->accessibilityResults[] = [
+      'id' => hash('sha256', $this->accessibilityFormatUrl($url)),
+      'url' => $printed_url,
+      'rules' => $rules,
+      'result' => $normalized,
+    ];
     $this->accessibilityLastCheckedUrl = $url;
 
     if ($this->accessibilityGetPrintCli()) {
@@ -2041,8 +2049,10 @@ HTML;
     $results = [];
 
     foreach ($this->accessibilityResults as $result) {
+      $url = $this->accessibilityFormatUrl((string) $result['url']);
       $results[] = [
-        'url' => $this->accessibilityFormatUrl((string) $result['url']),
+        'id' => (string) ($result['id'] ?? $url),
+        'url' => $url,
         'rules' => (string) $result['rules'],
         'result' => $result['result'],
       ];
@@ -2112,9 +2122,9 @@ HTML;
    *   The accumulated per-scenario results.
    *
    * @return array<string, array<string, mixed>>
-   *   1 entry per unique URL, in first-seen order, each holding its
-   *   violations, accepted, incomplete and passes counts, and visiting
-   *   scenarios.
+   *   1 entry per page ID, or per URL for a result without an ID, in
+   *   first-seen order, each holding its URL, violations, accepted, incomplete
+   *   and passes counts, and visiting scenarios.
    */
   protected static function accessibilityAggregatePages(array $aggregate): array {
     $blank = static::accessibilityGetBlankUrls();
@@ -2128,7 +2138,9 @@ HTML;
           continue;
         }
 
-        $pages[$url] ??= [
+        $id = (string) ($result['id'] ?? $url);
+        $pages[$id] ??= [
+          'url' => $url,
           'violations' => $result['result']['violations'] ?? [],
           'accepted' => count($result['result']['accepted'] ?? []),
           'incomplete' => count($result['result']['incomplete'] ?? []),
@@ -2139,7 +2151,7 @@ HTML;
         $feature = (string) ($entry['feature'] ?? '');
         $scenario = (string) ($entry['scenario'] ?? '');
         $label = $feature !== '' ? $feature . ' > ' . $scenario : $scenario;
-        $pages[$url]['scenarios'][$label] = TRUE;
+        $pages[$id]['scenarios'][$label] = TRUE;
       }
     }
 
@@ -2172,7 +2184,7 @@ HTML;
    * Rules are sorted highest-impact first, then by affected-element count.
    *
    * @param array<string, array<string, mixed>> $pages
-   *   Per-URL rollup from accessibilityAggregatePages().
+   *   The pages from accessibilityAggregatePages().
    * @param array<int, string> $impacts
    *   Impact identifiers ordered from most severe to least. Defaults to the
    *   static list when the aggregate carries none.
@@ -2186,7 +2198,7 @@ HTML;
     $rules = [];
     $totals = array_fill_keys($impacts, 0);
 
-    foreach ($pages as $url => $page) {
+    foreach ($pages as $id => $page) {
       foreach ($page['violations'] ?? [] as $violation) {
         $impact = (string) ($violation['impact'] ?? self::ACCESSIBILITY_IMPACT_MINOR);
         $totals[$impact] = ($totals[$impact] ?? 0) + 1;
@@ -2201,11 +2213,11 @@ HTML;
           'nodes' => [],
         ];
 
-        $rules[$rule_id]['pages'][$url] = TRUE;
+        $rules[$rule_id]['pages'][$id] = TRUE;
 
         foreach ($violation['nodes'] ?? [] as $node) {
           $rules[$rule_id]['nodes'][] = [
-            'url' => (string) $url,
+            'url' => (string) ($page['url'] ?? $id),
             'target' => static::accessibilityStringifyTarget($node['target'] ?? []),
             'html' => trim((string) ($node['html'] ?? '')),
           ];
@@ -2249,7 +2261,7 @@ HTML;
 
     $pages = [];
 
-    foreach ($deduped as $url => $page) {
+    foreach ($deduped as $id => $page) {
       $chips = [];
 
       foreach ($page['violations'] ?? [] as $violation) {
@@ -2261,7 +2273,7 @@ HTML;
       }
 
       $pages[] = [
-        'url' => (string) $url,
+        'url' => (string) ($page['url'] ?? $id),
         'violations' => $chips,
         'accepted' => (int) ($page['accepted'] ?? 0),
         'incomplete' => (int) ($page['incomplete'] ?? 0),

@@ -30,7 +30,7 @@ final class OutputSanitizer {
    *   The escaped text, without the secrets.
    */
   public static function sanitize(string $text): string {
-    $text = self::escape($text);
+    $text = self::normalize($text);
 
     // A backslash belongs to the credentials unless it escapes a slash. The
     // possessive quantifiers keep a long text within the PCRE limits.
@@ -41,7 +41,10 @@ final class OutputSanitizer {
     // end of the URL are a port. Digits up to the ellipsis can be a password.
     $text = (string) preg_replace('~(https?:(?:\\\\*+/){2})(?!\[)(?![^/?#\s"\'<>\\\\@:]*+:\d*+[\'),;\]])[^/?#\s"\'<>\\\\@:]*+:(?:(?!\.\.\.)[^/?#\s"<>@])*+(?=\.\.\.)~i', '$1' . self::REDACTED, $text);
 
-    return (string) preg_replace('~(/user\\\\*+/reset\\\\*+/\d+\\\\*+/\d+\\\\*+/)[^/?#\s"<>\\\\]++~', '$1' . self::REDACTED, $text);
+    $text = (string) preg_replace('~(/user\\\\*+/reset\\\\*+/\d+\\\\*+/\d+\\\\*+/)[^/?#\s"<>\\\\]++~', '$1' . self::REDACTED, $text);
+
+    // The markup rules add spaces, which would end the credentials early.
+    return self::breakMarkup($text);
   }
 
   /**
@@ -60,9 +63,22 @@ final class OutputSanitizer {
    *   The text, unchanged when it holds none of these.
    */
   public static function escape(string $text): string {
-    $text = str_replace("\r\n", "\n", mb_scrub($text, 'UTF-8'));
-    $text = (string) preg_replace('/[^\P{Cc}\n\t]+/u', ' ', $text);
+    return self::breakMarkup(self::normalize($text));
+  }
 
+  /**
+   * Returns the text as valid UTF-8 without control characters.
+   */
+  protected static function normalize(string $text): string {
+    $text = str_replace("\r\n", "\n", mb_scrub($text, 'UTF-8'));
+
+    return (string) preg_replace('/[^\P{Cc}\n\t]+/u', ' ', $text);
+  }
+
+  /**
+   * Returns the text without the markup of Behat and the commands of CI.
+   */
+  protected static function breakMarkup(string $text): string {
     // Behat removes its markup from the text after this method has run, so
     // break the markup before the CI commands.
     $text = (string) preg_replace(['/\{(?=[+-][a-z_-]+\})/i', '/<(?=href=)/i'], ['{ ', '< '], $text);

@@ -800,6 +800,36 @@ class RestTraitTest extends UnitTestCase {
     yield 'redirect to another site' => ['https://example.com/api', [[302, 'https://api.test/']], ['k1', NULL]];
   }
 
+  /**
+   * Tests the session's headers on a redirect back to a listed host.
+   *
+   * @param string $value
+   *   The saved URL that the request starts from.
+   * @param array<int, string> $locations
+   *   The redirects.
+   * @param array<int, string|null> $expected
+   *   The X-Api-Key header expected on each request.
+   */
+  #[DataProvider('dataProviderSessionHeadersReturnToListedHost')]
+  public function testSessionHeadersReturnToListedHost(string $value, array $locations, array $expected): void {
+    $object = new RestTraitTestImplementation(['rest' => ['trusted_hosts' => ['example.com']]]);
+    $object->clientOptions = ['headers' => ['X-Api-Key' => 'k1']];
+    $object->isSiteBrowser = TRUE;
+    $object->redirects = array_map(static fn(string $location): array => [302, $location], $locations);
+    $object->setMinkParameters(['base_url' => 'https://example.com']);
+    $object->savedValueSet('value', $value);
+
+    $object->restSend('GET', $object->savedValueSubstitute('{{ value }}'));
+
+    $this->assertSame($expected, array_map(static fn(array $request): ?string => $request['headers']['x-api-key'] ?? NULL, $object->requests));
+  }
+
+  public static function dataProviderSessionHeadersReturnToListedHost(): \Iterator {
+    yield 'from the site' => ['https://example.com/start', ['https://outside.test/', 'https://example.com/final'], ['k1', NULL, 'k1']];
+    yield 'within another site' => ['https://example.com/start', ['https://outside.test/', 'https://outside.test/2'], ['k1', NULL, NULL]];
+    yield 'from a saved site' => ['https://outside.test/', ['https://example.com/final'], [NULL, NULL]];
+  }
+
   public function testMultipartFieldRejectsSavedParentDirectory(): void {
     $object = new RestTraitTestImplementation();
     $object->savedValueSet('name', '../report.txt');

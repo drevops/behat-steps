@@ -891,6 +891,25 @@ class AccessibilityTraitTest extends UnitTestCase {
     $this->assertSame($url, $sweep->testGetLastCheckedUrl());
   }
 
+  public function testAggregateKeepsPagesWithTheSamePrintedUrl(): void {
+    $url = 'http://nginx:8080/user/reset/1/1700000000/%s/login';
+    $sweep = static::createSweep([sprintf($url, 'first') => ['violations' => []], sprintf($url, 'second') => static::createRawViolation()]);
+
+    try {
+      $sweep->accessibilityAssessPages([sprintf($url, 'first'), sprintf($url, 'second')], 'wcag2a');
+      $this->fail('The sweep should fail on violations.');
+    }
+    catch (ExpectationException) {
+      $sweep->callAggregateCapture('/captured/dir');
+    }
+
+    $data = AccessibilityTraitSweepTestImplementation::callAggregateData(AccessibilityTraitSweepTestImplementation::testGetAggregate(), []);
+
+    $this->assertSame(2, $data['page_count']);
+    $this->assertCount(1, $data['rules']);
+    $this->assertStringNotContainsString('second', (string) json_encode($data));
+  }
+
   public function testUrlOfSkippedPageIsSanitized(): void {
     $url = 'http://bob:pw@nginx:8080/broken';
     $sweep = static::createSweep([$url => new \RuntimeException('Engine failed.')]);

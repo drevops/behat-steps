@@ -157,7 +157,7 @@ trait FixtureFileTrait {
       return $placeholder;
     });
 
-    $unquoted = (string) preg_replace('/"(?:[^"\\\\]|\\\\.)*"/s', '', (string) $cell);
+    $unquoted = preg_replace('/"(?:[^"\\\\]++|\\\\.)*+"/s', '', (string) $cell) ?? throw new \RuntimeException(sprintf('The saved values in the field "%s" cannot be checked: %s.', $field, preg_last_error_msg()));
 
     foreach ($saved_values as $placeholder => $saved_value) {
       if (str_contains($unquoted, $placeholder) && strpbrk($saved_value, '[],;"\\') !== FALSE) {

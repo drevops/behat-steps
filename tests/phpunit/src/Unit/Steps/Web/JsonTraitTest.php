@@ -8,13 +8,16 @@ use Behat\Gherkin\Node\PyStringNode;
 use Behat\Mink\Driver\BrowserKitDriver;
 use Behat\Mink\Exception\ExpectationException;
 use Behat\Mink\Session;
+use DrevOps\BehatSteps\Extension\Http\HttpClientFactory;
 use DrevOps\BehatSteps\Steps\Web\JsonTrait;
 use DrevOps\BehatSteps\Tests\UnitTestCase;
 use DrevOps\BehatSteps\WebRawContext;
 use PHPUnit\Framework\Attributes\CoversTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\BrowserKit\AbstractBrowser;
 use Symfony\Component\BrowserKit\HttpBrowser;
 use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\Response\MockResponse;
 
 /**
  * Tests for JsonTrait.
@@ -296,6 +299,8 @@ class JsonTraitTest extends UnitTestCase {
     yield 'value of a constraint' => ['{"properties": {"id": {"enum": [{{ value }}]}}}', '42', NULL];
     yield 'reference inside the schema' => ['{"definitions": {"id": {"enum": [{{ value }}]}}, "properties": {"id": {"$ref": "#/definitions/id"}}}', '42', NULL];
     yield 'member of an enum value' => ['{"properties": {"id": {"enum": [{"$ref": "{{ value }}"}, 42]}}}', 'abc', 'abc'];
+    yield 'ID in an enum value' => ['{"definitions": {"a": {"enum": [{"id": "{{ value }}", "$ref": "#literal"}]}}}', 'abc', NULL];
+    yield 'ID of a property named as a keyword' => ['{"properties": {"enum": {"id": "{{ value }}", "$ref": "#/definitions/a"}}, "definitions": {"a": {}}}', 'abc', 'abc'];
     yield 'member of a default value' => ['{"default": {"$ref": "{{ value }}"}}', 'abc', 'abc'];
     yield 'absolute ID of the schema' => ['{"$id": "{{ value }}"}', 'file:///etc/passwd', 'file:///etc/passwd'];
     yield 'ID that is a word' => ['{"default": {"id": "{{ value }}"}}', 'abc', NULL];
@@ -339,6 +344,59 @@ class JsonTraitTest extends UnitTestCase {
     yield 'relative' => ['second.json', '{}', NULL];
     yield 'another site' => ['http://schemas.test/a.json', '{}', 'The JSON schema loads "http://schemas.test/a.json" through another document, but names no document of that site itself.'];
     yield 'another scheme' => ['php://memory', '{}', 'The JSON schema loads "php://memory'];
+  }
+
+  /**
+   * Tests the redirects of a document that the schema refers to.
+   *
+   * @param string $reference
+   *   The URL in the schema.
+   * @param array<string, \Symfony\Component\HttpClient\Response\MockResponse> $responses
+   *   The responses, keyed by URL.
+   * @param string|null $expected_message
+   *   The failure, or NULL when the schema loads.
+   */
+  #[DataProvider('dataProviderSchemaDocumentRedirect')]
+  public function testSchemaDocumentRedirect(string $reference, array $responses, ?string $expected_message): void {
+    $this->testObject->jsonSetContent(new PyStringNode(['{"id": 42}'], 1));
+    $this->testObject->responses = $responses;
+    $message = NULL;
+
+    try {
+      $this->testObject->jsonAssertMatchesSchema(new PyStringNode([sprintf('{"$ref": "%s"}', $reference)], 1));
+    }
+    catch (\RuntimeException $exception) {
+      $message = $exception->getMessage();
+    }
+
+    $this->assertSame($expected_message, $message);
+    $this->assertSame(array_keys($responses), array_values(array_unique($this->testObject->requests)));
+  }
+
+  public static function dataProviderSchemaDocumentRedirect(): \Iterator {
+    $url = 'https://schemas.test/a.json';
+    $document = static fn(string $type = 'application/schema+json; charset=utf-8'): MockResponse => new MockResponse('{"type": "object"}', ['response_headers' => ['Content-Type: ' . $type]]);
+    $redirect = static fn(string $location): MockResponse => new MockResponse('', ['http_code' => 302, 'response_headers' => ['Location: ' . $location]]);
+
+    yield 'no redirect' => [$url, [$url => $document()], NULL];
+    yield 'path' => [$url, [$url => $redirect('/b.json'), 'https://schemas.test/b.json' => $document()], NULL];
+    yield 'default port' => [$url, [$url => $redirect('https://schemas.test:443/b.json'), 'https://schemas.test/b.json' => $document()], NULL];
+    yield 'change to HTTPS' => ['http://schemas.test/a.json', ['http://schemas.test/a.json' => $redirect($url), $url => $document()], NULL];
+    yield 'another site' => [$url, [$url => $redirect('https://other.test/b.json')], 'The JSON schema document "https://schemas.test/a.json" redirects to "https://other.test/b.json", but the schema names no document of that site itself. Add a reference to one to the schema, for example under "definitions".'];
+    yield 'change to HTTP' => [$url, [$url => $redirect('http://schemas.test/b.json')], 'The JSON schema document "https://schemas.test/a.json" redirects to "http://schemas.test/b.json", but the schema names no document of that site itself. Add a reference to one to the schema, for example under "definitions".'];
+    yield 'missing document' => [$url, [$url => new MockResponse('', ['http_code' => 404])], 'The JSON schema document "https://schemas.test/a.json" cannot be loaded: the server returned the status code 404.'];
+    yield 'other media type' => [$url, [$url => $document('text/html')], 'Media type application/schema+json expected, but text/html given'];
+  }
+
+  public function testSchemaDocumentRedirectLoopFails(): void {
+    $url = 'https://schemas.test/a.json';
+    $this->testObject->jsonSetContent(new PyStringNode(['{"id": 42}'], 1));
+    $this->testObject->responses = [$url => ['http_code' => 302, 'response_headers' => ['Location: ' . $url]]];
+
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage('The JSON schema document "https://schemas.test/a.json" was redirected more than 20 times.');
+
+    $this->testObject->jsonAssertMatchesSchema(new PyStringNode([sprintf('{"$ref": "%s"}', $url)], 1));
   }
 
   /**
@@ -463,6 +521,20 @@ class JsonTraitTestImplementation extends WebRawContext {
   use JsonTrait;
 
   /**
+   * The responses to the requests for schema documents, keyed by URL.
+   *
+   * @var array<string, \Symfony\Component\HttpClient\Response\MockResponse|array<string, mixed>>
+   */
+  public array $responses = [];
+
+  /**
+   * The URLs of the requests for schema documents.
+   *
+   * @var array<int, string>
+   */
+  public array $requests = [];
+
+  /**
    * Whether the retriever of a schema refuses to load a document.
    */
   public function callRefusesSchemaDocument(string $schema, string $uri): bool {
@@ -470,10 +542,26 @@ class JsonTraitTestImplementation extends WebRawContext {
       $this->jsonCreateSchemaRetriever(json_decode($schema, TRUE))->retrieve($uri);
     }
     catch (\RuntimeException $exception) {
-      return str_contains($exception->getMessage(), 'through another document');
+      if (!str_contains($exception->getMessage(), 'through another document')) {
+        throw $exception;
+      }
+
+      return TRUE;
     }
 
     return FALSE;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function httpBareClient(array $options = []): AbstractBrowser {
+    return (new HttpClientFactory(new MockHttpClient(function (string $method, string $url): MockResponse {
+      $this->requests[] = $url;
+      $response = $this->responses[$url];
+
+      return $response instanceof MockResponse ? $response : new MockResponse('', $response);
+    })))->createBare($options);
   }
 
   /**

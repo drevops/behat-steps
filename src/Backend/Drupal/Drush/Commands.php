@@ -12,6 +12,7 @@ use DrevOps\BehatSteps\Backend\Entity\EntityStubInterface;
 use DrevOps\BehatSteps\Backend\Exception\UnsupportedBackendActionException;
 use DrevOps\BehatSteps\Backend\Experimental\ExperimentalAwareTrait;
 use DrevOps\BehatSteps\Backend\Random\RandomGeneratorInterface;
+use Drush\Drush;
 
 /**
  * The Drush commands of Drush 13, and the base of every later major's.
@@ -49,13 +50,15 @@ class Commands implements CommandsInterface {
    * The code that sets a password read from the standard input.
    *
    * It prints 'changed', 'missing' when no user matches, or 'no input' when
-   * the standard input holds no JSON.
+   * the standard input holds no JSON. A simulated run saves nothing.
    */
   protected const string PASSWORD_CODE = '$input = json_decode((string) stream_get_contents(STDIN), TRUE);'
     . ' if (!is_array($input)) { return "no input"; }'
     . ' $storage = \Drupal::entityTypeManager()->getStorage("user");'
     . ' $account = isset($input["uid"]) ? $storage->load($input["uid"]) : current($storage->loadByProperties(["name" => $input["name"]]));'
     . ' if (!$account || $account->isAnonymous()) { return "missing"; }'
+    . ' $drush = "' . Drush::class . '";'
+    . ' if (is_callable([$drush, "simulate"]) && $drush::simulate()) { return "changed"; }'
     . ' $account->setPassword(base64_decode($input["pass"]))->save();'
     . ' return "changed";';
 
@@ -814,19 +817,20 @@ class Commands implements CommandsInterface {
    * value in the data row.
    */
   protected function parseUserId(string $info): ?int {
-    // A name in the table can hold the text of the key-value format.
-    if (preg_match('/\A\s*User ID\s+:\s+(\d+)/', $info, $matches) === 1) {
+    // The first line with the label is the key-value line or the table header.
+    // A name in the table can hold the text of a key-value line.
+    if (preg_match('/^[^\S\n]*User ID\b(?:[^\S\n]+:[^\S\n]+(\d+))?/m', $info, $matches) !== 1) {
+      return NULL;
+    }
+
+    if (isset($matches[1])) {
       return (int) $matches[1];
     }
 
-    if (preg_match('/User ID/', $info) === 1) {
-      $lines = explode("\n", trim($info));
-
-      // Only the row of the account starts with digits.
-      foreach ($lines as $line) {
-        if (preg_match('/^\s*(\d+)\s/', $line, $matches) === 1) {
-          return (int) $matches[1];
-        }
+    // Only the row of the account starts with digits.
+    foreach (explode("\n", trim($info)) as $line) {
+      if (preg_match('/^\s*(\d+)\s/', $line, $matches) === 1) {
+        return (int) $matches[1];
       }
     }
 

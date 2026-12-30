@@ -49,6 +49,8 @@ class OutputSanitizerTest extends UnitTestCase {
   public static function dataProviderSanitize(): \Iterator {
     yield 'control character' => ["a\x1Bb", 'a b'];
     yield 'credentials' => ['On "https://bob:p%40w@example.com/a?b=c@d", at http://bob@example.com.', 'On "https://example.com/a?b=c@d", at http://example.com.'];
+    yield 'credentials with a style tag of Behat' => ['https://bob:pw{+failed}@example.com/', 'https://example.com/'];
+    yield 'style tag of Behat around credentials' => ['http://{bob:pw@+failed}', 'http://+failed}'];
     yield 'at sign in a path' => ['http://example.com/@bob', 'http://example.com/@bob'];
     yield 'email address' => ['bob@example.com', 'bob@example.com'];
     yield 'credentials with a backslash' => ['http://a\b:p\w@example.com/', 'http://example.com/'];
