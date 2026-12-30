@@ -67,6 +67,15 @@ final class SavedValueRegistry implements SavedValueOriginInterface, SavedValueR
   protected array $keptTexts = [];
 
   /**
+   * The kept texts of earlier scenarios, as keys.
+   *
+   * A user can outlive the scenario that created it.
+   *
+   * @var array<array-key, true>
+   */
+  protected array $earlierTexts = [];
+
+  /**
    * {@inheritdoc}
    */
   public function set(string $name, string $value): void {
@@ -152,7 +161,15 @@ final class SavedValueRegistry implements SavedValueOriginInterface, SavedValueR
       return FALSE;
     }
 
-    return isset($this->keptTexts[$text]) || $this->mayHoldSavedValue($text) || (isset($this->scenarioSavedTexts[$text]) && !isset($this->scenarioWrittenTexts[$text]));
+    if (isset($this->keptTexts[$text]) || isset($this->substitutions[$text])) {
+      return TRUE;
+    }
+
+    if (isset($this->scenarioWrittenTexts[$text])) {
+      return FALSE;
+    }
+
+    return $this->mayHoldSavedValue($text) || isset($this->scenarioSavedTexts[$text]) || isset($this->earlierTexts[$text]);
   }
 
   /**
@@ -203,6 +220,7 @@ final class SavedValueRegistry implements SavedValueOriginInterface, SavedValueR
     $this->reserved = [];
     $this->scenarioWrittenTexts = [];
     $this->scenarioSavedTexts = [];
+    $this->earlierTexts += $this->keptTexts;
     $this->keptTexts = [];
     $this->clearSubstitutions();
   }

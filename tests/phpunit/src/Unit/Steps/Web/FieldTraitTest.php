@@ -124,6 +124,23 @@ class FieldTraitTest extends UnitTestCase {
     $this->testObject->fieldFillMultiValue('Tags', new TableNode([['value'], [$this->testObject->savedValueSubstitute('{{ value }}')]]));
   }
 
+  public function testSavedValueFillsNoColorFieldOnOtherDriver(): void {
+    $session = $this->createMock(Session::class);
+    $session->method('getDriver')->willReturn($this->createStub(DriverInterface::class));
+    $session->expects($this->once())->method('evaluateScript')->with($this->stringContains('#00ff00'));
+    $mink = new Mink(['default' => $session]);
+    $mink->setDefaultSessionName('default');
+    $this->testObject->setMink($mink);
+    $this->testObject->savedValueSet('value', '#ff0000');
+
+    $this->testObject->fieldFillColor('#color', '#00ff00');
+
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage('cannot fill a field with a saved value');
+
+    $this->testObject->fieldFillColor('#color', $this->testObject->savedValueSubstitute('{{ value }}'));
+  }
+
   public function testFillMultiValueRequiresJavascriptDriver(): void {
     // No adapter supports a bare driver mock, so the step resolves no
     // JavaScript capability.

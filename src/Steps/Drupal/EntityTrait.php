@@ -8,6 +8,7 @@ use Behat\Behat\Hook\Scope\BeforeScenarioScope;
 use Behat\Gherkin\Node\TableNode;
 use Behat\Hook\BeforeScenario;
 use Behat\Mink\Element\NodeElement;
+use Behat\Mink\Exception\ElementNotFoundException;
 use Behat\Step\Given;
 use Behat\Step\Then;
 use Behat\Step\When;
@@ -215,10 +216,11 @@ trait EntityTrait {
     $page = $this->getSession()->getPage();
     $element = $page->findField($field);
 
-    if ($element instanceof NodeElement) {
-      $this->savedValueRequireTextInput($element, $label);
+    if (!$element instanceof NodeElement) {
+      throw new ElementNotFoundException($this->getSession()->getDriver(), 'form field', 'id|name|label|value|placeholder', $field);
     }
 
+    $this->savedValueRequireTextInput($element, $label);
     $page->fillField($field, $this->entityFormatAutocompleteValue($label, $id));
   }
 

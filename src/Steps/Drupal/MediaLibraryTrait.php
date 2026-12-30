@@ -152,7 +152,7 @@ trait MediaLibraryTrait {
    */
   #[When('I upload the file :file in the media library field :field')]
   public function mediaLibraryUploadFile(string $file, string $field): void {
-    $path = $this->fixtureDirectoryGetFile($file);
+    $path = $this->mediaLibraryGetFixture($file);
 
     $this->mediaLibraryOpen($field);
     $this->mediaLibraryAttachFile($path, $field);
@@ -363,6 +363,28 @@ trait MediaLibraryTrait {
     }
 
     return $item;
+  }
+
+  /**
+   * Get the path of the fixture to upload.
+   *
+   * The upload can type the name of the file into a field. The name counts as
+   * written when the path in the step holds no saved value.
+   *
+   * @param string $file
+   *   The path, as the step received it.
+   *
+   * @return string
+   *   The absolute path.
+   */
+  protected function mediaLibraryGetFixture(string $file): string {
+    $path = $this->fixtureDirectoryGetFile($file);
+
+    if ($this->savedValueReplace($file, strval(...)) === NULL) {
+      $this->savedValueAddWrittenText(basename($path));
+    }
+
+    return $path;
   }
 
   /**

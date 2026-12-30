@@ -35,6 +35,19 @@ class SiteHttpBrowser extends HttpBrowser {
   public const string OMIT_IDENTITY = 'BEHAT_STEPS_OMIT_IDENTITY';
 
   /**
+   * The memory that parsing a UTF-8 page takes, in copies of its body.
+   */
+  protected const int PARSE_COPIES = 5;
+
+  /**
+   * The memory that parsing a page in another encoding takes.
+   *
+   * The crawler writes each byte outside ASCII as up to 8 characters, and
+   * holds the result twice.
+   */
+  protected const int PARSE_COPIES_ENCODED = 16;
+
+  /**
    * The client that adds the options of a declared session, or NULL for none.
    */
   protected readonly ?SessionHttpClient $sessionClient;
@@ -153,6 +166,24 @@ class SiteHttpBrowser extends HttpBrowser {
     finally {
       $this->server = $persistent;
     }
+  }
+
+  /**
+   * {@inheritdoc}
+   *
+   * A limited response whose parsing does not fit in the memory gets an empty
+   * crawler. Its body stays complete.
+   */
+  protected function createCrawlerFromContent(string $uri, string $content, string $type): ?Crawler {
+    $memory_limit = ini_parse_quantity(ini_get('memory_limit'));
+    $is_utf8 = preg_match('//u', $content) === 1 && preg_match('/<meta[^>]+charset *= *["\']?(?!utf-?8)/i', $content) === 0;
+    $copies = $is_utf8 ? self::PARSE_COPIES : self::PARSE_COPIES_ENCODED;
+
+    if ($this->limitedClient instanceof LimitedHttpClient && $memory_limit > 0 && memory_get_usage(TRUE) + $copies * strlen($content) > $memory_limit) {
+      return new Crawler(NULL, $uri);
+    }
+
+    return parent::createCrawlerFromContent($uri, $content, $type);
   }
 
   /**

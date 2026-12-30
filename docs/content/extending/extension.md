@@ -90,7 +90,7 @@ A browser driver that types text into a real browser, other than Mink's own `Sel
 - A login when the user name or the password is a file path or can hold a saved value. A login with credentials that your feature file writes, or with the random ones a step makes, works.
 - A step that appends to a WYSIWYG field that already has content, when the driver has no JavaScript capability.
 
-A login recognizes a saved value in the text a step receives and in the users that `authCreateUser()` creates. When your own PHP code reads a user name or a password from the page, or changes a saved value and keeps it for a later step, the login can't recognize it, so don't pass such text to `authLogin()` on that driver.
+A login recognizes a saved value in the text a step receives and in the users that `authCreateUser()` creates. A value of such a user stays refused in the later scenarios of the run, unless a step there writes it. When your own PHP code reads a user name or a password from the page, or changes a saved value and keeps it for a later step, the login can't recognize it, so don't pass such text to `authLogin()` on that driver.
 
 ## Swap a registry or an authenticator
 
@@ -118,10 +118,11 @@ public function process(ContainerBuilder $container): void {
 
 Only the class changes. The container builds yours with the arguments and calls the table lists, in that order. Every service and context that receives 1 of these services takes it by its interface, so nothing else needs replacing.
 
-`SavedValueOriginInterface` tells which text of a step can hold a saved value. Without it, your registry keeps working with 2 differences:
+`SavedValueOriginInterface` tells which text of a step can hold a saved value. Without it, your registry keeps working with 3 differences:
 
 - On Selenium, every value is typed as text, so filling in a file input attaches no file.
 - On a browser driver other than Selenium, BrowserKit and Chrome that doesn't implement `TextInputDriverInterface`, a login fails.
+- On such a driver, a form field takes a text that a step builds from a saved value, such as its last part. A step still fails for the saved value itself.
 
 `FastLogoutInterface` changes how `AuthTrait` logs out in the teardown after each scenario:
 

@@ -8,6 +8,7 @@ use Behat\Gherkin\Node\TableNode;
 use Behat\Mink\Driver\DriverInterface;
 use Behat\Mink\Element\DocumentElement;
 use Behat\Mink\Element\NodeElement;
+use Behat\Mink\Exception\ElementNotFoundException;
 use Behat\Mink\Exception\ExpectationException;
 use Behat\Mink\Mink;
 use Behat\Mink\Session;
@@ -57,6 +58,7 @@ class EntityTraitTest extends UnitTestCase {
     $backend->expects($this->once())->method('findEntityIds')->with('taxonomy_term', ['name' => $label], $bundle)->willReturn($ids);
 
     $context = $this->createContext($backend);
+    $this->page->method('findField')->willReturn($this->createStub(NodeElement::class));
     $this->page->expects($this->once())->method('fillField')->with('Tags', $expected);
 
     $context->{$method}(...$args);
@@ -68,6 +70,18 @@ class EntityTraitTest extends UnitTestCase {
     yield 'the newest of several' => ['entityFillReferenceFieldOfBundleWithLabel', ['Tags', 'tags', 'taxonomy_term', 'Jazz'], 'tags', 'Jazz', ['3', '9', '12'], 'Jazz (12)'];
     yield 'a label with a comma' => ['entityFillReferenceFieldWithLabel', ['Tags', 'taxonomy_term', 'Rock, pop'], NULL, 'Rock, pop', ['4'], '"Rock, pop (4)"'];
     yield 'a label with a double quote' => ['entityFillReferenceFieldWithLabel', ['Tags', 'taxonomy_term', 'The "best" band'], NULL, 'The "best" band', ['5'], '"The ""best"" band (5)"'];
+  }
+
+  public function testMissingAutocompleteFieldIsNotFilled(): void {
+    $backend = $this->createBackend(TRUE);
+    $backend->method('findEntityIds')->willReturn(['3']);
+    $context = $this->createContext($backend);
+    $this->page->expects($this->never())->method('fillField');
+
+    $this->expectException(ElementNotFoundException::class);
+    $this->expectExceptionMessage('Form field with id|name|label|value|placeholder "Tags" not found.');
+
+    $context->entityFillAutocompleteField('Tags', 'taxonomy_term', 'Jazz');
   }
 
   public function testSavedLabelFillsNoFileInput(): void {

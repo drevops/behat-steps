@@ -189,6 +189,10 @@ class SavedValueRegistryTest extends UnitTestCase {
     $this->assertSame($expected, $registry->mayHoldSavedValueOfScenario($text));
 
     $registry->clear();
+    // A text that a user holds keeps its origin in the next scenario.
+    $this->assertSame($expected && $is_kept, $registry->mayHoldSavedValueOfScenario($text));
+
+    $registry->substitute($text);
     $this->assertFalse($registry->mayHoldSavedValueOfScenario($text));
   }
 
@@ -210,6 +214,14 @@ class SavedValueRegistryTest extends UnitTestCase {
     $registry->substitute('{{ name }}');
 
     $this->assertTrue($registry->mayHoldSavedValueOfScenario('JANE'));
+
+    $registry->clearSubstitutions();
+    $registry->substitute('jane@example.com');
+    $registry->clearSubstitutions();
+    $registry->substitute('{{ name }}');
+    // An earlier step wrote the text, and the running one does not hold it.
+    $this->assertFalse($registry->mayHoldSavedValueOfScenario('jane@example.com'));
+    $this->assertTrue($registry->mayHoldSavedValueOfScenario('jane'));
   }
 
   public function testEqualTextsWithDifferentSavedPartsCountAsSaved(): void {

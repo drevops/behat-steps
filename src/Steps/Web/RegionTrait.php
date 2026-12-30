@@ -85,10 +85,11 @@ trait RegionTrait {
     $region_element = $this->regionGet($region);
     $element = $region_element->findField($field);
 
-    if ($element instanceof NodeElement) {
-      $this->savedValueRequireTextInput($element, $value);
+    if (!$element instanceof NodeElement) {
+      throw new ElementNotFoundException($this->getSession()->getDriver(), 'form field', 'id|name|label|value|placeholder', $field);
     }
 
+    $this->savedValueRequireTextInput($element, $value);
     $region_element->fillField($field, $value);
   }
 

@@ -11,6 +11,7 @@ use Behat\Mink\Exception\ElementNotFoundException;
 use Behat\Mink\Exception\ExpectationException;
 use Behat\Mink\Mink;
 use Behat\Mink\Session;
+use DrevOps\BehatSteps\Extension\Registry\SavedValueRegistry;
 use DrevOps\BehatSteps\Steps\Drupal\MediaLibraryTrait;
 use DrevOps\BehatSteps\Tests\Unit\Extension\Browser\Fixtures\AnyDriverAdapter;
 use DrevOps\BehatSteps\Tests\UnitTestCase;
@@ -201,6 +202,37 @@ class MediaLibraryTraitTest extends UnitTestCase {
       'table, name' => [$table, 'Team photo', TRUE],
       'table, author' => [$table, 'admin', FALSE],
     ];
+  }
+
+  /**
+   * Tests whether the name of an uploaded file counts as a saved value.
+   *
+   * @param string $file
+   *   The path in the step, with a token naming the value.
+   * @param bool $expected
+   *   Whether the name may hold a saved value.
+   */
+  #[DataProvider('dataProviderUploadedNameOfWrittenPathIsWritten')]
+  public function testUploadedNameOfWrittenPathIsWritten(string $file, bool $expected): void {
+    $path = $this->writeFixture('images/photo.jpg', '');
+    $registry = new SavedValueRegistry();
+    $registry->set('field', 'Media');
+    $registry->set('name', 'photo');
+    $this->testObject->setMinkParameters(['files_path' => dirname($path, 2)]);
+    $this->testObject->savedValueSetRegistry($registry);
+
+    try {
+      $this->testObject->mediaLibraryUploadFile($registry->substitute($file), $registry->substitute('{{ field }}'));
+      $this->fail('The page has no media library.');
+    }
+    catch (ElementNotFoundException) {
+      $this->assertSame($expected, $registry->mayHoldSavedValue('photo.jpg'));
+    }
+  }
+
+  public static function dataProviderUploadedNameOfWrittenPathIsWritten(): \Iterator {
+    yield 'written path' => ['images/photo.jpg', FALSE];
+    yield 'path with a saved value' => ['images/{{ name }}.jpg', TRUE];
   }
 
   public function testGetItemFillsNoFileInputWithSavedName(): void {

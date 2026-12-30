@@ -27,9 +27,10 @@ interface SavedValueOriginInterface {
    *   The string, such as a user name that an earlier step set.
    *
    * @return bool
-   *   TRUE when mayHoldSavedValue() is TRUE or was TRUE when
-   *   keepTextOrigin() received the string, and when the string is a saved
-   *   value that no step of the scenario wrote.
+   *   TRUE when the running step substituted a saved value in the string, or
+   *   keepTextOrigin() kept it in this scenario. Also TRUE when
+   *   mayHoldSavedValue() is TRUE, the string is a saved value, or an earlier
+   *   scenario kept it, and no step of the scenario wrote it.
    */
   public function mayHoldSavedValueOfScenario(string $text): bool;
 
@@ -39,7 +40,7 @@ interface SavedValueOriginInterface {
   public function addWrittenText(string $text): void;
 
   /**
-   * Keeps what is known about a string until the scenario ends.
+   * Keeps what is known about a string for later steps and scenarios.
    *
    * @param string $text
    *   The string, such as the password of a user that the step creates.

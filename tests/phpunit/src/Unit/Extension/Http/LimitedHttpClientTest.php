@@ -82,6 +82,43 @@ class LimitedHttpClientTest extends UnitTestCase {
     }
   }
 
+  /**
+   * Tests a page that fits in the memory, but not when it is parsed.
+   *
+   * @param string $text
+   *   The character that fills the page.
+   * @param int $free
+   *   The free memory, in megabytes.
+   * @param int $expected
+   *   The number of links the page has for the caller.
+   */
+  #[DataProvider('dataProviderPageLargerThanTheParserTakes')]
+  public function testPageLargerThanTheParserTakes(string $text, int $free, int $expected): void {
+    $body = '<a href="/">Home</a>' . str_repeat($text, 9 * 1024 * 1024);
+    $transport = new MockHttpClient(new MockResponse($body, ['response_headers' => ['Content-Type: text/html']]));
+    $browser = (new HttpClientFactory($transport, 'http://example.com'))->createBare();
+    $memory_limit = ini_get('memory_limit');
+    ini_set('memory_limit', (string) (memory_get_usage(TRUE) + $free * 1024 * 1024));
+
+    try {
+      $crawler = $browser->request('GET', 'http://example.com/');
+      $size = strlen($browser->getInternalResponse()->getContent());
+    }
+    finally {
+      ini_set('memory_limit', $memory_limit);
+    }
+
+    $this->assertCount($expected, $crawler->filterXPath('//a'));
+    $this->assertSame(strlen($body), $size);
+  }
+
+  public static function dataProviderPageLargerThanTheParserTakes(): \Iterator {
+    yield 'other encoding, too little memory' => ["\xff", 110, 0];
+    yield 'other encoding, enough memory' => ["\xff", 200, 1];
+    yield 'UTF-8, too little memory' => ['a', 40, 0];
+    yield 'UTF-8, enough memory' => ['a', 100, 1];
+  }
+
   public function testErrorStatusIsReturned(): void {
     $client = new LimitedHttpClient(new MockHttpClient(new MockResponse('Missing', ['http_code' => 404])));
 

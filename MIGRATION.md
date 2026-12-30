@@ -2538,7 +2538,7 @@ A class set through `behat_steps.random.class` implements `DrevOps\BehatSteps\Ba
 
 A suite that swapped `drupal.authentication_manager.class` for a class that also applied basic authentication registers 2 classes now, through `behat_steps.authenticator.class` and `behat_steps.basic_authenticator.class`. Each one implements its interface, because the shipped classes are final.
 
-A saved value registry of your own, set through `behat_steps.saved_value_registry.class`, needs only `SavedValueRegistryInterface`. Implementing `SavedValueOriginInterface` with its `mayHoldSavedValue()` as well is optional, and [Swap a registry or an authenticator](docs/content/extending/extension.md#swap-a-registry-or-an-authenticator) lists what differs without it.
+A saved value registry of your own, set through `behat_steps.saved_value_registry.class`, needs only `SavedValueRegistryInterface`. Implementing the 4 methods of `SavedValueOriginInterface` as well is optional, and [Swap a registry or an authenticator](docs/content/extending/extension.md#swap-a-registry-or-an-authenticator) lists what differs without it.
 
 A parameter under its old name isn't rejected, it's just never read, so check every parameter a suite sets. An old service ID is only loud where something requires it: a `@drupal.driver.drush` argument or a `getDefinition()` call fails the container build on the missing service, though Symfony's message doesn't mention the rename, while a `hasDefinition()` check or a service defined under an old ID is as quiet as a parameter.
 
@@ -2599,7 +2599,7 @@ $this->getBrowserCapabilityResolver()
 
 An adapter extends `BrowserAdapterBase`, implements the capability interfaces its browser driver can honor, and answers `supports()` for the browser driver it speaks for. A registered adapter is offered each browser driver ahead of the shipped ones.
 
-A browser driver that types into a real browser also implements `TextInputDriverInterface`, as [The HTTP client factory and browser adapters](docs/content/extending/extension.md#the-http-client-factory-and-browser-adapters) describes. Without it, no step fills a form field with a saved value on that driver.
+A browser driver that types into a real browser also implements `TextInputDriverInterface`, as [The HTTP client factory and browser adapters](docs/content/extending/extension.md#the-http-client-factory-and-browser-adapters) describes. Without it, a step that fills a form field with a saved value fails on that driver.
 
 ## HTTP clients
 

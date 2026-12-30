@@ -201,20 +201,9 @@ trait FieldTrait {
    */
   #[When('I fill in the color field :field with :value')]
   public function fieldFillColor(string $field, string $value): void {
-    $field_js = json_encode($field, JSON_UNESCAPED_SLASHES);
-    $value_js = json_encode($value, JSON_UNESCAPED_SLASHES);
-    $script = <<<JS
-      (function() {
-        var element = document.querySelector({$field_js});
-        if (!element) {
-          throw new Error('Element not found: ' + {$field_js});
-        }
-        element.value = {$value_js};
-        var event = new Event('change', { bubbles: true });
-        element.dispatchEvent(event);
-      })();
-JS;
-    $this->getSession()->evaluateScript($script);
+    $this->savedValueCreateValidator()->requireTypedText($value, $this->getSession()->getDriver());
+
+    $this->fieldSetColorValue($field, $value);
   }
 
   /**
@@ -941,6 +930,31 @@ JS;
     }
 
     return $element;
+  }
+
+  /**
+   * Set the value of a color field through a script of the page.
+   *
+   * @param string $field
+   *   The CSS selector of the field.
+   * @param string $value
+   *   The color.
+   */
+  protected function fieldSetColorValue(string $field, string $value): void {
+    $field_js = json_encode($field, JSON_UNESCAPED_SLASHES);
+    $value_js = json_encode($value, JSON_UNESCAPED_SLASHES);
+    $script = <<<JS
+      (function() {
+        var element = document.querySelector({$field_js});
+        if (!element) {
+          throw new Error('Element not found: ' + {$field_js});
+        }
+        element.value = {$value_js};
+        var event = new Event('change', { bubbles: true });
+        element.dispatchEvent(event);
+      })();
+JS;
+    $this->getSession()->evaluateScript($script);
   }
 
   /**
