@@ -563,6 +563,7 @@ final class BehatStepsExtension implements ExtensionInterface {
     $definition->setFactory([HttpClientFactory::class, 'createTransport']);
 
     $container->setDefinition(self::TRANSPORT_SERVICE, $definition);
+    $container->getDefinition('behat_steps.http_client_factory')->setArgument(2, $options['max_duration'] ?? NULL);
   }
 
   /**

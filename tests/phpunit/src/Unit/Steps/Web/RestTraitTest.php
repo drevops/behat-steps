@@ -573,7 +573,9 @@ class RestTraitTest extends UnitTestCase {
       'path' => [307, '/v2', 'https://www.example.com/v2', 'POST', 't1', 'secret body'],
       'same host' => [308, 'https://www.example.com/v2', 'https://www.example.com/v2', 'POST', 't1', 'secret body'],
       'host without www' => [307, 'https://example.com/v2', 'https://example.com/v2', 'POST', 't1', 'secret body'],
-      'subdomain' => [307, 'https://api.example.com/v2', 'https://api.example.com/v2', 'POST', 't1', 'secret body'],
+      'subdomain' => [307, 'https://api.example.com/v2', 'https://api.example.com/v2', 'POST', NULL, ''],
+      'another port' => [307, 'https://www.example.com:8443/v2', 'https://www.example.com:8443/v2', 'POST', NULL, ''],
+      'default port' => [307, 'https://www.example.com:443/v2', 'https://www.example.com/v2', 'POST', 't1', 'secret body'],
       'same host with GET' => [302, 'https://www.example.com/v2', 'https://www.example.com/v2', 'GET', 't1', ''],
       'another host' => [307, 'https://evil.test/v2', 'https://evil.test/v2', 'POST', NULL, ''],
       'another host with GET' => [303, 'https://evil.test/v2', 'https://evil.test/v2', 'GET', NULL, ''],
@@ -593,6 +595,13 @@ class RestTraitTest extends UnitTestCase {
     yield 'uppercase target' => ['https://example.com/', 'HTTPS://example.com/', TRUE];
     yield 'uppercase current URL' => ['HTTPS://example.com/', 'https://example.com/', TRUE];
     yield 'uppercase current URL and no encryption' => ['HTTPS://example.com/', 'http://example.com/', FALSE];
+    yield 'encryption added' => ['http://example.com/', 'https://www.example.com/', TRUE];
+    yield 'encryption added on another port' => ['http://example.com/', 'https://example.com:8443/', FALSE];
+    yield 'encryption added to another port' => ['http://example.com:8080/', 'https://example.com/', FALSE];
+    yield 'same port' => ['http://example.com:8080/', 'http://example.com:8080/', TRUE];
+    yield 'another port' => ['http://example.com:8080/', 'http://example.com:8081/', FALSE];
+    yield 'another scheme' => ['http://example.com/', 'ftp://example.com/', FALSE];
+    yield 'no host' => ['/a', '/b', FALSE];
   }
 
   public function testRedirectToAnotherSiteDropsTheCredentialsOfTheSession(): void {
@@ -622,14 +631,14 @@ class RestTraitTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderSavedUrl')]
   public function testSavedUrl(string $url, string $value, ?string $expected_token): void {
-    $object = new RestTraitTestImplementation();
+    $object = new RestTraitTestImplementation(['rest' => ['trusted_hosts' => ['Trusted.test']]]);
     $object->setMinkParameters(['base_url' => 'https://example.com']);
     $object->restSetHeader('X-Token', 't1');
     $object->restSetHeader('Accept', 'application/json');
     $object->restSetHeader('Content-Type', 'text/plain');
     $object->savedValueSet('value', $value);
 
-    $object->restSend('POST', $object->savedValueSubstitute($url), 'body');
+    $object->restSend('POST', $object->savedValueSubstitute($url));
     $object->restSendRequestWithQueryParameters('GET', $object->savedValueSubstitute($url), new TableNode([['page', '2']]));
 
     $this->assertCount(2, $object->requests);
@@ -644,12 +653,116 @@ class RestTraitTest extends UnitTestCase {
   public static function dataProviderSavedUrl(): \Iterator {
     yield 'path' => ['{{ value }}', '/api', 't1'];
     yield 'URL of the site' => ['{{ value }}', 'https://example.com/api', 't1'];
-    yield 'URL of a subdomain' => ['{{ value }}', 'https://api.example.com/', 't1'];
+    yield 'URL of a subdomain' => ['{{ value }}', 'https://api.example.com/', NULL];
+    yield 'URL of another port' => ['{{ value }}', 'https://example.com:8443/', NULL];
+    yield 'port of the site' => ['https://example.com:{{ value }}/', '8443', NULL];
+    yield 'URL of a trusted host' => ['{{ value }}', 'https://trusted.test:8443/', 't1'];
+    yield 'URL of a trusted host without encryption' => ['{{ value }}', 'http://trusted.test/', NULL];
+    yield 'URL of a subdomain of a trusted host' => ['{{ value }}', 'https://a.trusted.test/', NULL];
     yield 'URL of another site' => ['{{ value }}', 'https://evil.test/api', NULL];
     yield 'host of another site' => ['https://{{ value }}/api', 'evil.test', NULL];
     yield 'end of a host' => ['https://example.com{{ value }}/api', '.evil.test', NULL];
     yield 'user of a URL' => ['https://example.com{{ value }}', '@evil.test/', NULL];
     yield 'path on a written site' => ['https://api.test/{{ value }}', 'items', 't1'];
+  }
+
+  /**
+   * Tests which sites a saved value takes a body to.
+   *
+   * @param string $url
+   *   The URL of the step, with a token naming the value.
+   * @param string $value
+   *   The saved value.
+   * @param bool $is_accepted
+   *   Whether the request is sent.
+   */
+  #[DataProvider('dataProviderSavedUrlTakesBody')]
+  public function testSavedUrlTakesBody(string $url, string $value, bool $is_accepted): void {
+    $object = new RestTraitTestImplementation(['rest' => ['trusted_hosts' => ['trusted.test']]]);
+    $object->setMinkParameters(['base_url' => 'https://example.com']);
+    $object->savedValueSet('value', $value);
+    $url = $object->savedValueSubstitute($url);
+    $sends = [
+      static fn() => $object->restSend('POST', $url, 'body'),
+      static fn() => $object->restSendFormFields('POST', $url, [['name', 'body']]),
+      static fn() => $object->restSendMultipartFields('POST', $url, [['name', 'body']]),
+    ];
+
+    foreach ($sends as $send) {
+      try {
+        $send();
+        $this->assertTrue($is_accepted);
+      }
+      catch (\RuntimeException $exception) {
+        $this->assertFalse($is_accepted, $exception->getMessage());
+        $this->assertStringContainsString('The REST request has a body, but a saved value takes it to another site: "https://', $exception->getMessage());
+      }
+    }
+
+    $this->assertCount($is_accepted ? 3 : 0, $object->requests);
+  }
+
+  public static function dataProviderSavedUrlTakesBody(): \Iterator {
+    yield 'path' => ['{{ value }}', '/api', TRUE];
+    yield 'URL of the site' => ['{{ value }}', 'https://www.example.com/api', TRUE];
+    yield 'path on a written site' => ['https://api.test/{{ value }}', 'items', TRUE];
+    yield 'URL of a trusted host' => ['{{ value }}', 'https://trusted.test/', TRUE];
+    yield 'URL of a subdomain' => ['{{ value }}', 'https://api.example.com/', FALSE];
+    yield 'URL of another port' => ['{{ value }}', 'https://example.com:8443/', FALSE];
+    yield 'URL of another site' => ['{{ value }}', 'https://evil.test/', FALSE];
+  }
+
+  /**
+   * Tests the redirects to a host of the 'trusted_hosts' option.
+   *
+   * @param string $location
+   *   The target of the redirect.
+   * @param string|null $expected_token
+   *   The X-Token header expected on the second request, or NULL for none.
+   * @param string $expected_body
+   *   The body expected on it.
+   */
+  #[DataProvider('dataProviderRedirectToTrustedHost')]
+  public function testRedirectToTrustedHost(string $location, ?string $expected_token, string $expected_body): void {
+    $object = new RestTraitTestImplementation(['rest' => ['trusted_hosts' => ['api.example.com', '[::1]']]]);
+    $object->redirects = [[307, $location]];
+    $object->restSetHeader('X-Token', 't1');
+
+    $object->restSend('POST', 'https://www.example.com/api', 'body');
+
+    $this->assertSame($expected_token, $object->requests[1]['headers']['x-token'] ?? NULL);
+    $this->assertSame($expected_body, $object->requests[1]['body']);
+  }
+
+  public static function dataProviderRedirectToTrustedHost(): \Iterator {
+    yield 'listed host' => ['https://API.example.com/v2', 't1', 'body'];
+    yield 'listed address' => ['https://[::1]/v2', 't1', 'body'];
+    yield 'listed host without encryption' => ['http://api.example.com/v2', NULL, ''];
+    yield 'other host' => ['https://files.example.com/v2', NULL, ''];
+  }
+
+  /**
+   * Tests that an entry which is no host name is rejected.
+   *
+   * @param mixed $host
+   *   The entry.
+   * @param string $name
+   *   The entry as the message names it.
+   */
+  #[DataProvider('dataProviderTrustedHostIsHostName')]
+  public function testTrustedHostIsHostName(mixed $host, string $name): void {
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage(sprintf('The "rest.trusted_hosts" option holds "%s", which is not a host name.', $name));
+
+    (new RestTraitTestImplementation(['rest' => ['trusted_hosts' => [$host]]]))->restGetTrustedHosts();
+  }
+
+  public static function dataProviderTrustedHostIsHostName(): \Iterator {
+    yield 'URL' => ['https://api.example.com', 'https://api.example.com'];
+    yield 'port' => ['api.example.com:8080', 'api.example.com:8080'];
+    yield 'wildcard' => ['*.example.com', '*.example.com'];
+    yield 'empty' => ['', ''];
+    yield 'list' => [['api.example.com'], 'array'];
   }
 
   /**

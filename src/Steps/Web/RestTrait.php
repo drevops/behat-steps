@@ -646,12 +646,19 @@ trait RestTrait {
    *   NULL to keep the header as it is.
    * @param string|null $written_url
    *   The URL as the step received it, when $url differs from it.
+   *
+   * @throws \RuntimeException
+   *   When a saved value takes a request with a body to another site.
    */
   protected function restSendContent(string $method, string $url, ?string $body, ?string $content_type = NULL, ?string $written_url = NULL): void {
     $browser = $this->restGetBrowser();
     $server = $this->restCreateServerArray();
 
     if ($this->restHasSavedSite($written_url ?? $url)) {
+      if ($body !== NULL && $body !== '') {
+        throw new \RuntimeException(sprintf('The REST request has a body, but a saved value takes it to another site: "%s". Write the host in the step, or add it to the "rest.trusted_hosts" option.', $this->restResolveUrl($url)));
+      }
+
       $server = array_intersect_key($server, self::REST_CONTENT_HEADERS + ['CONTENT_TYPE' => TRUE]);
       $server[SiteHttpBrowser::OMIT_IDENTITY] = TRUE;
     }
@@ -713,10 +720,10 @@ trait RestTrait {
       $current = $browser->getInternalRequest()->getUri();
       $target = preg_match('~^[/\\\\]{2}~', $location) === 1 ? parse_url($current, PHP_URL_SCHEME) . ':' . $location : $location;
 
-      if (preg_match('/^[a-z][a-z0-9+.-]*:/i', $target) === 1 && !$this->restIsSameSite($current, $target)) {
+      if (preg_match('/^[a-z][a-z0-9+.-]*:/i', $target) === 1 && !$this->restIsTrustedSite($current, $target)) {
         // The browser holds back the session's own credentials only on a
         // redirect that it follows itself, repeating the last request.
-        $identity = $this->restIsSameSite($start, $target) ? [] : [SiteHttpBrowser::OMIT_IDENTITY => TRUE];
+        $identity = $this->restIsTrustedSite($start, $target) ? [] : [SiteHttpBrowser::OMIT_IDENTITY => TRUE];
         $request = new Request($current, $browser->getInternalRequest()->getMethod(), [], [], [], $negotiation + $identity);
         (new \ReflectionProperty(AbstractBrowser::class, 'internalRequest'))->setValue($browser, $request);
       }
@@ -741,24 +748,83 @@ trait RestTrait {
       return FALSE;
     }
 
-    return !$this->restIsSameSite((string) $this->getMinkParameter('base_url'), $this->restResolveUrl($url));
+    return !$this->restIsTrustedSite((string) $this->getMinkParameter('base_url'), $this->restResolveUrl($url));
   }
 
   /**
-   * Whether a redirect target belongs to the site that redirects to it.
+   * Whether a URL gets the headers and the body meant for another one.
    *
-   * The site is the host, with or without 'www.', and its subdomains. A
-   * change from HTTPS to HTTP leaves the site.
+   * It does on the same site, and on a host of the 'trusted_hosts' option. A
+   * change from HTTPS to HTTP never keeps them.
+   */
+  protected function restIsTrustedSite(string $current, string $target): bool {
+    if ($this->restIsSameSite($current, $target)) {
+      return TRUE;
+    }
+
+    $is_downgrade = strtolower((string) parse_url($current, PHP_URL_SCHEME)) === 'https' && strtolower((string) parse_url($target, PHP_URL_SCHEME)) !== 'https';
+
+    return !$is_downgrade && in_array(strtolower((string) parse_url($target, PHP_URL_HOST)), $this->restGetTrustedHosts(), TRUE);
+  }
+
+  /**
+   * Whether 2 URLs belong to the same site.
+   *
+   * The site is the scheme, the host, with or without 'www.', and the port. A
+   * change from HTTP to HTTPS stays on the site when both ports are the
+   * default ones.
    */
   protected function restIsSameSite(string $current, string $target): bool {
-    if (strtolower((string) parse_url($current, PHP_URL_SCHEME)) === 'https' && strtolower((string) parse_url($target, PHP_URL_SCHEME)) !== 'https') {
+    [$current_scheme, $current_host, $current_port] = $this->restParseSite($current);
+    [$target_scheme, $target_host, $target_port] = $this->restParseSite($target);
+
+    if ($current_host === '' || $current_host !== $target_host) {
       return FALSE;
     }
 
-    $current_host = (string) preg_replace('/^www\./', '', strtolower((string) parse_url($current, PHP_URL_HOST)));
-    $target_host = (string) preg_replace('/^www\./', '', strtolower((string) parse_url($target, PHP_URL_HOST)));
+    if ($current_scheme === $target_scheme) {
+      return $current_port === $target_port;
+    }
 
-    return $target_host === $current_host || str_ends_with($target_host, '.' . $current_host);
+    return [$current_scheme, $current_port, $target_scheme, $target_port] === ['http', 80, 'https', 443];
+  }
+
+  /**
+   * Parses the scheme, the host without 'www.' and the port of a URL.
+   *
+   * @return array{string, string, int|null}
+   *   The scheme and the host in lowercase, and the port, or NULL for a scheme
+   *   without a default one.
+   */
+  protected function restParseSite(string $url): array {
+    $scheme = strtolower((string) parse_url($url, PHP_URL_SCHEME));
+    $host = (string) preg_replace('/^www\./', '', strtolower((string) parse_url($url, PHP_URL_HOST)));
+    $port = parse_url($url, PHP_URL_PORT);
+
+    return [$scheme, $host, is_int($port) ? $port : ['http' => 80, 'https' => 443][$scheme] ?? NULL];
+  }
+
+  /**
+   * Get the hosts that a REST request can take its headers and body to.
+   *
+   * @return array<int, string>
+   *   The host names, in lowercase.
+   *
+   * @throws \RuntimeException
+   *   When an entry of the `trusted_hosts` option is not a host name.
+   */
+  public function restGetTrustedHosts(): array {
+    $hosts = [];
+
+    foreach ($this->getOptionArray('rest', 'trusted_hosts') as $host) {
+      if (!is_string($host) || preg_match('~^(?:\[[0-9a-f:.]+\]|[^\s/:?#@*\\\\\[\]]+)\z~i', $host) !== 1) {
+        throw new \RuntimeException(sprintf('The "rest.trusted_hosts" option holds "%s", which is not a host name. Write each entry as a host such as "api.example.com", without a scheme, a port, a path or a wildcard.', is_scalar($host) ? (string) $host : get_debug_type($host)));
+      }
+
+      $hosts[] = strtolower($host);
+    }
+
+    return $hosts;
   }
 
   /**
@@ -893,6 +959,7 @@ trait RestTrait {
   protected function restConfigSchema(): array {
     return [
       new Option('enabled', default: TRUE, description: "If `TRUE`, clears the REST headers before each scenario. If `FALSE`, they aren't cleared, which changes nothing, because Behat builds a new context for each scenario and its headers start empty."),
+      new Option('trusted_hosts', default: [], description: 'The hosts, besides the site itself, that keep the headers, the credentials and the body of a REST request when a saved value or a redirect takes the request there. The site is the scheme, host and port the request starts from, with or without `www.`, so list a subdomain, or the host itself when it uses another port. An entry is a whole host name, without a scheme, a port, a path or a wildcard, and it matches every port. Every listed host receives the API tokens and the data of the suite, so list only hosts you control.'),
     ];
   }
 

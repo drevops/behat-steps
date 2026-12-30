@@ -117,7 +117,11 @@ $profile = (new Profile('default', ['autoload' => ['%paths.base%/tests/behat/boo
       'browser_time' => ['enabled' => TRUE],
       'cookie' => ['enabled' => TRUE],
       'entity' => ['enabled' => TRUE],
+      'file_download' => ['timeout' => 120, 'max_duration' => 600, 'max_size' => 512],
       'javascript' => ['enabled' => TRUE, 'fail_on_errors' => TRUE],
+      // A 'trusted_hosts' entry such as 'api.example.com' receives the
+      // headers, the credentials and the body of a REST request.
+      'rest' => ['trusted_hosts' => []],
       'storage' => ['enabled' => TRUE],
       'watchdog' => ['enabled' => TRUE, 'fail_on_errors' => TRUE],
       'wait' => ['ajax_timeout' => 5, 'timeout' => 5],

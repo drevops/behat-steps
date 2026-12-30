@@ -40,6 +40,11 @@ class SiteHttpBrowser extends HttpBrowser {
   protected readonly ?SessionHttpClient $sessionClient;
 
   /**
+   * The client that limits the responses, or NULL for none.
+   */
+  protected readonly ?LimitedHttpClient $limitedClient;
+
+  /**
    * The origin of the site, or NULL when the base URL names no host.
    */
   protected readonly ?string $siteOrigin;
@@ -72,6 +77,7 @@ class SiteHttpBrowser extends HttpBrowser {
     parent::__construct($client, $history, $cookie_jar);
 
     $this->sessionClient = $client instanceof SessionHttpClient ? $client : NULL;
+    $this->limitedClient = $client instanceof LimitedHttpClient ? $client : NULL;
     $this->siteOrigin = SiteUrl::findOrigin((string) $base_url);
     // The client matches a host with other characters in its encoded form, so
     // it sends the credentials of such a host only from the URL.
@@ -101,6 +107,10 @@ class SiteHttpBrowser extends HttpBrowser {
     $origin = SiteUrl::findOrigin($url);
     $persistent = $this->server;
     $is_cross_origin = $this->redirectingOrigin !== NULL && $this->redirectingOrigin !== $origin;
+
+    if ($this->redirectingOrigin === NULL) {
+      $this->limitedClient?->restart();
+    }
 
     // The parent class merges the persistent parameters into those given.
     if ($is_cross_origin) {

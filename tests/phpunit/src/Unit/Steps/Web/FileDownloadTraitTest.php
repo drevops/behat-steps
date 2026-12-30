@@ -47,7 +47,7 @@ class FileDownloadTraitTest extends UnitTestCase {
     $this->assertSame('report.csv', $info['file_name']);
     $this->assertSame('text/csv', $info['content_type']);
     $this->assertStringEqualsFile($info['file_path'], 'a,b');
-    $this->assertSame(['max_duration' => 30, 'timeout' => 120], $this->testObject->detachedOptions);
+    $this->assertSame(['max_duration' => 30, 'timeout' => 120, 'extra' => ['max_size' => 512 * 1024 * 1024]], $this->testObject->detachedOptions);
   }
 
   public function testProcessNamesTheFileAfterTheUrl(): void {
@@ -59,13 +59,13 @@ class FileDownloadTraitTest extends UnitTestCase {
     $this->assertStringEqualsFile($info['file_path'], '%PDF');
   }
 
-  public function testProcessTimeoutComesFromTheOption(): void {
-    $object = new FileDownloadTraitTestImplementation(['file_download' => ['temp_dir' => static::$tmp, 'timeout' => 300]]);
+  public function testProcessLimitsComeFromTheOptions(): void {
+    $object = new FileDownloadTraitTestImplementation(['file_download' => ['temp_dir' => static::$tmp, 'timeout' => 300, 'max_duration' => 0, 'max_size' => 3]]);
     $object->response = new MockResponse('content');
 
     $object->fileDownloadProcess('http://example.com/files/large.zip');
 
-    $this->assertSame(['timeout' => 300], $object->detachedOptions);
+    $this->assertSame(['timeout' => 300, 'max_duration' => 0, 'extra' => ['max_size' => 3 * 1024 * 1024]], $object->detachedOptions);
   }
 
   /**
@@ -92,6 +92,7 @@ class FileDownloadTraitTest extends UnitTestCase {
       'an error status with an empty body' => [new MockResponse('', ['http_code' => 401]), 'The URL "http://example.com/missing.pdf" returned HTTP status 401.'],
       'an empty body' => [new MockResponse(''), 'Unable to save temp file from URL "http://example.com/missing.pdf".'],
       'an unreachable host' => [new MockResponse('', ['error' => 'Could not resolve host']), 'Unable to download file from URL "http://example.com/missing.pdf": Could not resolve host.'],
+      'a message with a period' => [new MockResponse('', ['error' => 'The response is too large.']), 'Unable to download file from URL "http://example.com/missing.pdf": The response is too large.'],
     ];
   }
 

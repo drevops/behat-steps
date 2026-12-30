@@ -145,11 +145,13 @@ class BehatStepsExtensionTest extends UnitTestCase {
     $transport = $container->getDefinition(BehatStepsExtension::TRANSPORT_SERVICE);
     $this->assertSame([HttpClientFactory::class, 'createTransport'], $transport->getFactory());
     $this->assertSame([$expected, 'http://example.com'], $transport->getArguments());
+    $this->assertSame($expected['max_duration'] ?? NULL, $container->getDefinition('behat_steps.http_client_factory')->getArgument(2));
   }
 
   public static function dataProviderProcessDefinesTheTransportFromTheSessions(): \Iterator {
     yield 'a session without options' => [['default' => ['browserkit_http' => NULL]], []];
     yield 'a session with options' => [['default' => ['browserkit_http' => ['http_client_parameters' => ['verify_peer' => FALSE]]]], ['verify_peer' => FALSE]];
+    yield 'a session with a time limit' => [['default' => ['browserkit_http' => ['http_client_parameters' => ['max_duration' => 900]]]], ['max_duration' => 900]];
     yield '2 sessions with the same options' => [
       [
         'default' => ['browserkit_http' => ['http_client_parameters' => ['timeout' => 30]]],
