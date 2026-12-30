@@ -83,7 +83,7 @@ When no step says what a scenario needs, an AI coding agent can write a step of 
 | [Drupal\WebformTrait](#drupalwebformtrait) | 4 | Manage Drupal webforms. |
 | [Drupal\AuthTrait](#drupalauthtrait) | 7 | Creates users and roles, logs them in, and removes them afterward. |
 | [Drupal\EntityLifecycleTrait](#drupalentitylifecycletrait) | 9 | Creates Drupal entities and removes them when the scenario ends. |
-| [Drupal\FixtureFileTrait](#drupalfixturefiletrait) | 1 | Resolves a fixture file path for a file or image field. |
+| [Drupal\FixtureFileTrait](#drupalfixturefiletrait) | 1 | Resolves a fixture file path for a field that stores a file. |
 | [Drupal\QueryTrait](#drupalquerytrait) | 6 | Finds the entities a step reads, asserts on or deletes. |
 | [Drupal\StaticCacheTrait](#drupalstaticcachetrait) | 1 | Clears the static caches a scenario left behind. |
 
@@ -4283,13 +4283,13 @@ Updates the fields of an existing entity
 
 [Source](src/Steps/Helper/Drupal/FixtureFileTrait.php)
 
-> Resolves a fixture file path for a file or image field.
+> Resolves a fixture file path for a field that stores a file.
 
 <details>
   <summary><code>public function fixtureFileExpandEntityFields(string $entity_type, EntityStubInterface $stub): void</code></summary>
 
 <br/>
-Expand fixture file paths for file/image fields on an entity stub
+Expand fixture file paths for the file fields of an entity stub
 <br/><br/>
 
 </details>

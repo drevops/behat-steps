@@ -11,7 +11,7 @@ use DrevOps\BehatSteps\Extension\Drupal\FileFieldTypes;
 use DrevOps\BehatSteps\Steps\Helper\Web\FixtureDirectoryTrait;
 
 /**
- * Resolves a fixture file path for a file or image field.
+ * Resolves a fixture file path for a field that stores a file.
  *
  * A feature names a fixture by its path relative to the fixtures directory.
  * The stored value has to be a path the site can read.
@@ -24,11 +24,13 @@ trait FixtureFileTrait {
   use QueryTrait;
 
   /**
-   * Expand fixture file paths for file/image fields on an entity stub.
+   * Expand fixture file paths for the file fields of an entity stub.
    *
-   * Rewrites fixture paths on 'file' and 'image' field types to absolute
-   * paths under the Mink 'files_path'. With an absolute path, the backend's
-   * 'FileHandler' can read and upload the file during entity creation.
+   * Covers the 'file', 'image' and 'supported_image' field types, and each
+   * type the 'drupal.field_handlers' option maps to a file handler. Rewrites
+   * their fixture paths to absolute paths under the Mink 'files_path'. With an
+   * absolute path, the backend's 'FileHandler' can read and upload the file
+   * during entity creation.
    *
    * A path is taken relative to the fixtures directory, so both
    * 'document.pdf' and 'images/photo.png' resolve. Expansion is skipped when
@@ -52,7 +54,7 @@ trait FixtureFileTrait {
     $field_types = $this->backendFor(EntityDefinitionCapabilityInterface::class)->getEntityFieldTypes($entity_type, $stub->getBundle());
 
     foreach ($stub->getValues() as $name => $value) {
-      if (empty($field_types[$name]) || ($field_types[$name] !== 'image' && $field_types[$name] !== 'file')) {
+      if (!$this->fixtureFileIsFileType($field_types[$name] ?? '')) {
         continue;
       }
 
@@ -150,22 +152,29 @@ trait FixtureFileTrait {
    */
   protected function fixtureFileRequireSavedText(string $value, string $field): void {
     $saved_values = [];
-    $cell = $this->savedValueReplace($value, static function (string $saved_value) use (&$saved_values): string {
+    $cell = (string) $this->savedValueReplace($value, static function (string $saved_value) use (&$saved_values): string {
       $placeholder = "\1" . count($saved_values) . "\2";
       $saved_values[$placeholder] = $saved_value;
 
       return $placeholder;
     });
 
-    $unquoted = preg_replace('/"(?:[^"\\\\]++|\\\\.)*+"/s', '', (string) $cell) ?? throw new \RuntimeException(sprintf('The saved values in the field "%s" cannot be checked: %s.', $field, preg_last_error_msg()));
+    $unquoted = preg_replace('/"(?:[^"\\\\]++|\\\\.)*+"/s', '', $cell) ?? throw new \RuntimeException(sprintf('The saved values in the field "%s" cannot be checked: %s.', $field, preg_last_error_msg()));
 
     foreach ($saved_values as $placeholder => $saved_value) {
-      if (str_contains($unquoted, $placeholder) && strpbrk($saved_value, '[],;"\\') !== FALSE) {
+      if (!str_contains($unquoted, $placeholder)) {
+        continue;
+      }
+
+      if (strpbrk($saved_value, '[],;"\\') !== FALSE) {
         throw new \RuntimeException(sprintf('The saved value "%s" in the field "%s" is outside quotes and holds a character that separates values. Quote it in the step.', $saved_value, $field));
       }
+
+      // A saved value outside the quotes can be part of a key.
+      $cell = str_replace($placeholder, $saved_value, $cell);
     }
 
-    preg_match_all('/target_id\s*:\s*"([^"\\\\]+)"/i', (string) $cell, $matches);
+    preg_match_all('/target_id\s*:\s*"([^"\\\\]+)"/i', $cell, $matches);
 
     foreach ($matches[1] as $path) {
       $this->fixtureFileResolveSavedPath($path, $saved_values, $field);

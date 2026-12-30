@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace DrevOps\BehatSteps\Tests\Unit\Steps\Helper\Drupal;
 
 use DrevOps\BehatSteps\Backend\BackendInterface;
+use DrevOps\BehatSteps\Backend\Drupal\Core\Field\DatetimeHandler;
+use DrevOps\BehatSteps\Backend\Drupal\Core\Field\ImageHandler;
 use DrevOps\BehatSteps\Backend\Drupal\DrupalBackendInterface;
 use DrevOps\BehatSteps\Backend\Entity\EntityStub;
 use DrevOps\BehatSteps\Extension\Registry\BackendRegistry;
@@ -16,7 +18,7 @@ use PHPUnit\Framework\Attributes\CoversTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
- * Tests resolving a fixture file path for a file or image field.
+ * Tests resolving a fixture file path for a field that stores a file.
  */
 #[CoversTrait(FixtureFileTrait::class)]
 class FixtureFileTraitTest extends UnitTestCase {
@@ -38,6 +40,7 @@ class FixtureFileTraitTest extends UnitTestCase {
     parent::setUp();
 
     $this->testObject = new FixtureFileTraitTestImplementation();
+    $this->testObject->setParameters(['drupal' => ['field_handlers' => ['svg_image' => ImageHandler::class, 'rating' => DatetimeHandler::class]]]);
     $this->fixturesPath = static::$tmp . DIRECTORY_SEPARATOR;
   }
 
@@ -313,8 +316,52 @@ class FixtureFileTraitTest extends UnitTestCase {
   }
 
   /**
+   * Tests which field types have their fixture paths expanded.
+   *
+   * @param string $field_type
+   *   The type of the field.
+   * @param array<int, string>|string $value
+   *   The value of the field.
+   * @param array<int, string>|string $expected
+   *   The value expected, with '{FIXTURES}' for the fixtures directory.
+   */
+  #[DataProvider('dataProviderFieldTypesAreExpanded')]
+  public function testFieldTypesAreExpanded(string $field_type, array|string $value, array|string $expected): void {
+    $this->createFixtureFiles(['document.pdf', 'sub/image.png']);
+    $backend = $this->createStub(DrupalBackendInterface::class);
+    $backend->method('getEntityFieldTypes')->willReturn(['field_file' => $field_type]);
+    $this->testObject->backend = $backend;
+    $this->testObject->minkFilesPath = rtrim($this->fixturesPath, DIRECTORY_SEPARATOR);
+    $stub = new EntityStub('node', 'article', ['field_file' => $value]);
+
+    $this->testObject->fixtureFileExpandEntityFields('node', $stub);
+
+    $this->assertSame(str_replace('{FIXTURES}', $this->fixturesPath, $expected), $stub->getValue('field_file'));
+  }
+
+  public static function dataProviderFieldTypesAreExpanded(): \Iterator {
+    $shapes = [
+      'plain value' => ['sub/image.png', '{FIXTURES}sub/image.png'],
+      'list' => [['document.pdf', 'sub/image.png'], ['{FIXTURES}document.pdf', '{FIXTURES}sub/image.png']],
+      'compound cell' => ['target_id:"sub/image.png", alt:"A"', 'target_id:"{FIXTURES}sub/image.png", alt:"A"'],
+    ];
+
+    foreach ($shapes as $shape => [$value, $expected]) {
+      foreach (['file', 'image', 'supported_image', 'svg_image'] as $field_type) {
+        yield sprintf('%s of the type %s', $shape, $field_type) => [$field_type, $value, $expected];
+      }
+
+      foreach (['string', 'rating'] as $field_type) {
+        yield sprintf('%s of the type %s', $shape, $field_type) => [$field_type, $value, $value];
+      }
+    }
+  }
+
+  /**
    * Tests a file field cell that holds a saved value.
    *
+   * @param string $field_type
+   *   The type of the field.
    * @param string $cell
    *   The cell, with a token naming the value.
    * @param string $value
@@ -323,10 +370,10 @@ class FixtureFileTraitTest extends UnitTestCase {
    *   The cell expected, or NULL when it is rejected.
    */
   #[DataProvider('dataProviderSavedValueInFileField')]
-  public function testSavedValueInFileField(string $cell, string $value, ?string $expected): void {
+  public function testSavedValueInFileField(string $field_type, string $cell, string $value, ?string $expected): void {
     $this->createFixtureFiles(['document.pdf', 'private.pdf']);
     $backend = $this->createStub(DrupalBackendInterface::class);
-    $backend->method('getEntityFieldTypes')->willReturn(['field_file' => 'file']);
+    $backend->method('getEntityFieldTypes')->willReturn(['field_file' => $field_type]);
     $this->testObject->backend = $backend;
     $this->testObject->minkFilesPath = rtrim($this->fixturesPath, DIRECTORY_SEPARATOR);
     $this->testObject->managedBasenames = ['managed.pdf'];
@@ -344,19 +391,23 @@ class FixtureFileTraitTest extends UnitTestCase {
   }
 
   public static function dataProviderSavedValueInFileField(): \Iterator {
-    yield 'file name' => ['{{ value }}', 'document.pdf', '{FIXTURES}document.pdf'];
-    yield 'name in a compound cell' => ['target_id:"{{ value }}", description:"A"', 'document.pdf', 'target_id:"{FIXTURES}document.pdf", description:"A"'];
-    yield 'managed file in a compound cell' => ['target_id:"{{ value }}"', 'managed.pdf', 'target_id:"managed.pdf"'];
-    yield 'quote in a compound cell' => ['target_id:"document.pdf", description:"{{ value }}"', 'a", target_id:"private.pdf', 'target_id:"{FIXTURES}document.pdf", description:"a\", target_id:\"private.pdf"'];
-    yield 'compound cell' => ['{{ value }}', 'target_id:"private.pdf"', 'target_id:"private.pdf"'];
-    yield 'absolute path' => ['{{ value }}', '/etc/passwd', NULL];
-    yield 'stream wrapper' => ['target_id:"{{ value }}"', 'private://a.pdf', NULL];
-    yield 'parent' => ['{{ value }}', '../a.pdf', NULL];
+    foreach (['file', 'image', 'supported_image', 'svg_image'] as $field_type) {
+      yield 'file name of the type ' . $field_type => [$field_type, '{{ value }}', 'document.pdf', '{FIXTURES}document.pdf'];
+      yield 'name in a compound cell of the type ' . $field_type => [$field_type, 'target_id:"{{ value }}", description:"A"', 'document.pdf', 'target_id:"{FIXTURES}document.pdf", description:"A"'];
+      yield 'managed file in a compound cell of the type ' . $field_type => [$field_type, 'target_id:"{{ value }}"', 'managed.pdf', 'target_id:"managed.pdf"'];
+      yield 'quote in a compound cell of the type ' . $field_type => [$field_type, 'target_id:"document.pdf", description:"{{ value }}"', 'a", target_id:"private.pdf', 'target_id:"{FIXTURES}document.pdf", description:"a\", target_id:\"private.pdf"'];
+      yield 'compound cell of the type ' . $field_type => [$field_type, '{{ value }}', 'target_id:"private.pdf"', 'target_id:"private.pdf"'];
+      yield 'absolute path of the type ' . $field_type => [$field_type, '{{ value }}', '/etc/passwd', NULL];
+      yield 'stream wrapper of the type ' . $field_type => [$field_type, 'target_id:"{{ value }}"', 'private://a.pdf', NULL];
+      yield 'parent of the type ' . $field_type => [$field_type, '{{ value }}', '../a.pdf', NULL];
+    }
   }
 
   /**
    * Tests a compound cell whose saved value is more than text.
    *
+   * @param string $field_type
+   *   The type of the field.
    * @param string $cell
    *   The cell, with a token naming the value.
    * @param string $value
@@ -365,9 +416,9 @@ class FixtureFileTraitTest extends UnitTestCase {
    *   The expected failure message.
    */
   #[DataProvider('dataProviderSavedValueInCompoundCellIsRejected')]
-  public function testSavedValueInCompoundCellIsRejected(string $cell, string $value, string $expected_message): void {
+  public function testSavedValueInCompoundCellIsRejected(string $field_type, string $cell, string $value, string $expected_message): void {
     $backend = $this->createStub(DrupalBackendInterface::class);
-    $backend->method('getEntityFieldTypes')->willReturn(['field_file' => 'file']);
+    $backend->method('getEntityFieldTypes')->willReturn(['field_file' => $field_type]);
     $this->testObject->backend = $backend;
     $this->testObject->minkFilesPath = rtrim($this->fixturesPath, DIRECTORY_SEPARATOR);
     $this->testObject->savedValueSet('value', $value);
@@ -380,8 +431,26 @@ class FixtureFileTraitTest extends UnitTestCase {
   }
 
   public static function dataProviderSavedValueInCompoundCellIsRejected(): \Iterator {
-    yield 'separator outside quotes' => ['target_id:"document.pdf", description:{{ value }}', 'a, b', 'The saved value "a, b" in the field "field_file" is outside quotes and holds a character that separates values. Quote it in the step.'];
-    yield 'name of no fixture' => ['target_id:"{{ value }}"', 'composer.json', 'The file "composer.json" in the field "field_file" is neither a fixture nor a managed file. When a saved value starts a file path, it has to be one.'];
+    foreach (['file', 'image', 'supported_image', 'svg_image'] as $field_type) {
+      yield 'separator outside quotes of the type ' . $field_type => [$field_type, 'target_id:"document.pdf", description:{{ value }}', 'a, b', 'The saved value "a, b" in the field "field_file" is outside quotes and holds a character that separates values. Quote it in the step.'];
+      yield 'name of no fixture of the type ' . $field_type => [$field_type, 'target_id:"{{ value }}"', 'composer.json', 'The file "composer.json" in the field "field_file" is neither a fixture nor a managed file. When a saved value starts a file path, it has to be one.'];
+    }
+  }
+
+  public function testSavedKeyOfPathInCompoundCellIsRead(): void {
+    $this->createFixtureFiles(['document.pdf']);
+    $backend = $this->createStub(DrupalBackendInterface::class);
+    $backend->method('getEntityFieldTypes')->willReturn(['field_file' => 'supported_image']);
+    $this->testObject->backend = $backend;
+    $this->testObject->minkFilesPath = rtrim($this->fixturesPath, DIRECTORY_SEPARATOR);
+    $this->testObject->savedValueSet('key', 'target_id');
+    $this->testObject->savedValueSet('path', 'composer.json');
+    $stub = new EntityStub('node', 'article', ['field_file' => $this->testObject->savedValueSubstitute('target_id:"document.pdf"; {{ key }}:"{{ path }}"')]);
+
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage('The file "composer.json" in the field "field_file" is neither a fixture nor a managed file.');
+
+    $this->testObject->fixtureFileExpandEntityFields('node', $stub);
   }
 
   public function testFieldTypesOfTheBundleAreRead(): void {
