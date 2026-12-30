@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace DrevOps\BehatSteps\Extension\Auth;
 
+use Behat\Mink\Driver\BrowserKitDriver;
 use Behat\Mink\Element\DocumentElement;
 use Behat\Mink\Element\NodeElement;
 use Behat\Mink\Exception\DriverException;
 use Behat\Mink\Exception\ElementNotFoundException;
 use Behat\Mink\Exception\ExpectationException;
 use Behat\Mink\Mink;
+use DMore\ChromeDriver\ChromeDriver;
 use DrevOps\BehatSteps\Backend\Capability\AuthenticationCapabilityInterface;
 use DrevOps\BehatSteps\Backend\Entity\EntityStubInterface;
 use DrevOps\BehatSteps\Extension\Browser\AllowedHostsTrait;
@@ -266,16 +268,17 @@ final class Authenticator implements AuthenticatorInterface, FastLogoutInterface
    * types the name and the password as text in every case.
    *
    * @throws \RuntimeException
-   *   When the field is a file input.
+   *   When the field is a file input, or the driver cannot type the value as
+   *   text.
    */
   protected function fillLoginField(DocumentElement $page, string $locator, string $value): void {
     $field = $page->findField($locator);
+    $driver = $this->getSession()->getDriver();
 
-    if ($field instanceof NodeElement && SavedValueValidator::isFileInput($field)) {
+    if ($field instanceof NodeElement && SavedValueValidator::isFileInput($field, $driver)) {
       throw new \RuntimeException(sprintf('The login field "%s" is a file input.', $locator));
     }
 
-    $driver = $this->getSession()->getDriver();
     $fill = static function () use ($page, $locator, $value): void {
       $page->fillField($locator, $value);
     };
@@ -284,6 +287,10 @@ final class Authenticator implements AuthenticatorInterface, FastLogoutInterface
       $driver->fillAsText($fill);
 
       return;
+    }
+
+    if (!$driver instanceof BrowserKitDriver && !$driver instanceof ChromeDriver && SavedValueValidator::isPath($value)) {
+      throw new \RuntimeException(sprintf('The browser driver "%s" cannot type a file path into the login field "%s". Use another user name or password, or a browser driver that implements "%s".', $driver::class, $locator, TextInputDriverInterface::class));
     }
 
     $fill();

@@ -10,6 +10,7 @@ use Behat\Mink\Element\NodeElement;
 use DMore\ChromeDriver\ChromeDriver;
 use DrevOps\BehatSteps\Extension\Browser\Driver\TextInputDriverInterface;
 use DrevOps\BehatSteps\Extension\Registry\SavedValueRegistryInterface;
+use Symfony\Component\DomCrawler\Field\FileFormField;
 
 /**
  * Checks where a step may use the saved values in its arguments.
@@ -158,7 +159,7 @@ final readonly class SavedValueValidator {
       return;
     }
 
-    if (self::isFileInput($element)) {
+    if (self::isFileInput($element, $driver)) {
       throw new \RuntimeException('A saved value cannot fill a file input. Use a step that attaches a file.');
     }
 
@@ -186,21 +187,59 @@ final readonly class SavedValueValidator {
       return;
     }
 
-    foreach (preg_split('/[\r\n]+/', $value) ?: [] as $line) {
-      if (preg_match('~^\s*(?:[/\\\\]|[a-z]:[/\\\\]|file:)~i', $line) === 1 || (!str_contains($line, "\0") && is_file($line))) {
-        throw new \RuntimeException(sprintf('The browser driver "%s" cannot type a saved value that is a file path, but the value is "%s". Write the path in the step, or use a browser driver that implements "%s".', $driver::class, $value, TextInputDriverInterface::class));
-      }
+    if (self::isPath($value)) {
+      throw new \RuntimeException(sprintf('The browser driver "%s" cannot type a saved value that is a file path, but the value is "%s". Write the path in the step, or use a browser driver that implements "%s".', $driver::class, $value, TextInputDriverInterface::class));
     }
   }
 
   /**
-   * Whether a field, or another one with its name, is a file input.
+   * Whether a line of a value is a file path.
+   *
+   * @param string $value
+   *   The value.
+   */
+  public static function isPath(string $value): bool {
+    foreach (preg_split('/[\r\n]+/', $value) ?: [] as $line) {
+      if (preg_match('~^\s*(?:[/\\\\]|[a-z]:[/\\\\]|file:)~i', $line) === 1 || (!str_contains($line, "\0") && is_file($line))) {
+        return TRUE;
+      }
+    }
+
+    return FALSE;
+  }
+
+  /**
+   * Whether a field, or the one a driver fills for it, is a file input.
    *
    * @param \Behat\Mink\Element\NodeElement $element
    *   The field.
+   * @param \Behat\Mink\Driver\DriverInterface $driver
+   *   The browser driver that fills the field.
    */
-  public static function isFileInput(NodeElement $element): bool {
-    return strtolower((string) $element->getAttribute('type')) === 'file' || self::sharesNameWithFileInput($element);
+  public static function isFileInput(NodeElement $element, DriverInterface $driver): bool {
+    return strtolower((string) $element->getAttribute('type')) === 'file' || self::sharesNameWithFileInput($element) || self::resolvesToFileInput($element, $driver);
+  }
+
+  /**
+   * Whether BrowserKit finds a file input under the name of a field.
+   *
+   * BrowserKit nests the fields of a form by the brackets in their names, so 2
+   * different names can lead to 1 field. Only the driver knows which one.
+   */
+  protected static function resolvesToFileInput(NodeElement $element, DriverInterface $driver): bool {
+    if (!$driver instanceof BrowserKitDriver) {
+      return FALSE;
+    }
+
+    try {
+      $field = (new \ReflectionMethod($driver, 'getFormField'))->invoke($driver, $element->getXpath());
+    }
+    catch (\Exception) {
+      // The driver throws the same exception when it fills the field.
+      return FALSE;
+    }
+
+    return $field instanceof FileFormField;
   }
 
   /**

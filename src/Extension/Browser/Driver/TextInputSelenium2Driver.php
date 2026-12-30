@@ -18,6 +18,11 @@ use WebDriver\Key;
 final class TextInputSelenium2Driver extends Selenium2Driver implements TextInputDriverInterface {
 
   /**
+   * A date or a time, as the value of a 'date' or a 'time' input.
+   */
+  protected const string DATE_TIME_PATTERN = '/^(?:\d{4,6}-\d\d-\d\d|\d\d:\d\d(?::\d\d(?:\.\d{1,3})?)?)\z/';
+
+  /**
    * The registry that substituted the arguments of the running step.
    */
   protected ?SavedValueRegistryInterface $savedValueRegistry = NULL;
@@ -58,6 +63,14 @@ final class TextInputSelenium2Driver extends Selenium2Driver implements TextInpu
    */
   public function setValue($xpath, $value): void {
     if (!is_string($value) || (!$this->isTextOnly && $this->savedValueRegistry?->mayHoldSavedValue($value) !== TRUE)) {
+      parent::setValue($xpath, $value);
+
+      return;
+    }
+
+    // Firefox assigns the text to a date or a time field without typing it, so
+    // the value has to stay valid. It names no path.
+    if (preg_match(self::DATE_TIME_PATTERN, $value) === 1) {
       parent::setValue($xpath, $value);
 
       return;

@@ -164,6 +164,11 @@ class SavedValueValidatorTest extends UnitTestCase {
     yield 'same name joined to a form' => ['<form id="f"><input id="field" type="text" name="a"></form><input type="file" name="a" form="f">', FALSE];
     yield 'field joined to a form' => ['<form id="f"><input type="file" name="a"></form><input id="field" type="text" name="a" form="f">', FALSE];
     yield 'field without a name' => ['<form><input id="field" type="text"><input type="file"></form>', TRUE];
+    yield 'list and its first item' => ['<form><input id="field" type="text" name="a[]"><input type="file" name="a[0]"></form>', FALSE];
+    yield 'item of a field' => ['<form><input id="field" type="text" name="a"><input type="file" name="a[0]"></form>', FALSE];
+    yield 'item of a nested field' => ['<form><input id="field" type="text" name="a[0][b]"><input type="file" name="a[0][b][0]"></form>', FALSE];
+    yield 'another item' => ['<form><input id="field" type="text" name="a[0]"><input type="file" name="a[1]"></form>', TRUE];
+    yield 'field outside a form' => ['<input id="field" type="text" name="a">', TRUE];
   }
 
   /**
@@ -185,8 +190,8 @@ class SavedValueValidatorTest extends UnitTestCase {
     $element = $this->createStub(NodeElement::class);
     $element->method('getAttribute')->willReturn('text');
     $element->method('findAll')->willReturn([]);
-    /** @var \Behat\Mink\Driver\DriverInterface&\PHPUnit\Framework\MockObject\Stub $driver */
-    $driver = $driver === TextInputDriverInterface::class ? $this->createStubForIntersectionOfInterfaces([DriverInterface::class, $driver]) : $this->createStub($driver);
+    $element->method('getXpath')->willReturn('//input');
+    $driver = $this->createDriver($driver);
 
     if (!$is_accepted) {
       $this->expectException(\RuntimeException::class);
@@ -251,6 +256,27 @@ class SavedValueValidatorTest extends UnitTestCase {
     $this->expectExceptionMessage('A saved value in the roles must not hold a comma, but "editor, admin" does. Write the list in the step.');
 
     $validator->requireSingleItem($registry->substitute('{{ several }}'), 'the roles');
+  }
+
+  /**
+   * Creates a browser driver of a class or an interface.
+   *
+   * @param class-string<\Behat\Mink\Driver\DriverInterface> $driver
+   *   The class or the interface.
+   */
+  protected function createDriver(string $driver): DriverInterface {
+    if ($driver === BrowserKitDriver::class) {
+      return new BrowserKitDriver(new HttpBrowser(new MockHttpClient()));
+    }
+
+    if ($driver !== TextInputDriverInterface::class) {
+      return $this->createStub($driver);
+    }
+
+    /** @var \Behat\Mink\Driver\DriverInterface&\PHPUnit\Framework\MockObject\Stub $stub */
+    $stub = $this->createStubForIntersectionOfInterfaces([DriverInterface::class, $driver]);
+
+    return $stub;
   }
 
 }

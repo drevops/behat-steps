@@ -79,6 +79,34 @@ class TextInputSelenium2DriverTest extends UnitTestCase {
     yield 'value the step built' => [['{{ value }}', 'field'], '/etc/hosts.bak', TRUE];
   }
 
+  /**
+   * Tests that a date and a time stay valid values of their fields.
+   *
+   * @param string $value
+   *   The saved value.
+   * @param bool $is_kept
+   *   Whether the driver sends the value as it is.
+   */
+  #[DataProvider('dataProviderDateStaysValid')]
+  public function testDateStaysValid(string $value, bool $is_kept): void {
+    $registry = new SavedValueRegistry();
+    $registry->set('value', $value);
+    $session = new FieldWebDriverSession('input', 'date', 'date');
+
+    $this->createDriver($session, $registry)->setValue('//input', $registry->substitute('{{ value }}'));
+
+    $this->assertSame([($is_kept ? '' : Key::NULL_KEY) . str_replace("\n", "\n" . Key::NULL_KEY, $value)], $session->typed);
+  }
+
+  public static function dataProviderDateStaysValid(): \Iterator {
+    yield 'date' => ['2026-01-31', TRUE];
+    yield 'time' => ['10:30', TRUE];
+    yield 'time with seconds' => ['10:30:05', TRUE];
+    yield 'date and a path' => ['2026-01-31/a', FALSE];
+    yield 'date and another line' => ["2026-01-31\n/etc/hosts", FALSE];
+    yield 'date and a line feed' => ["2026-01-31\n", FALSE];
+  }
+
   public function testDriverWithoutRegistryKeepsTheValue(): void {
     $session = new FieldWebDriverSession('input', 'file', 'file');
     $driver = $this->createDriver($session);

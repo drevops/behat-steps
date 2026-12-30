@@ -33,6 +33,7 @@ class RegionTraitTest extends UnitTestCase {
     $field = $this->createStub(NodeElement::class);
     $field->method('getAttribute')->willReturn($type);
     $field->method('findAll')->willReturn([]);
+    $field->method('getXpath')->willReturn('//input');
     $region = $this->createMock(NodeElement::class);
     $region->method('findField')->willReturn($type === NULL ? NULL : $field);
     $region->expects($is_accepted ? $this->once() : $this->never())->method('fillField')->with('Name', 'text.txt');

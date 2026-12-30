@@ -217,6 +217,16 @@ class AuthenticatorTest extends UnitTestCase {
     yield 'password' => ['Password', ['Username']];
   }
 
+  public function testLoginRejectsPathOnDriverThatCannotTypeIt(): void {
+    $page = $this->createMock(DocumentElement::class);
+    $page->expects($this->never())->method('fillField');
+
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage('cannot type a file path into the login field "Username".');
+
+    $this->createAuthenticator($this->createSessionMock($page))->login(new EntityStub('user', NULL, ['name' => '/a.txt', 'pass' => 'password']));
+  }
+
   public function testLoginTypesTheCredentialsAsText(): void {
     $is_text = FALSE;
     /** @var \Behat\Mink\Driver\DriverInterface&\PHPUnit\Framework\MockObject\MockObject $driver */
