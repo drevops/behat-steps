@@ -118,6 +118,34 @@ class DrushBackendMethodsTest extends UnitTestCase {
     $backend->createUser($user);
   }
 
+  /**
+   * Tests that a value which Drush would read as an option runs no command.
+   *
+   * @param string $method
+   *   The backend method.
+   * @param array<int, mixed> $arguments
+   *   Its arguments.
+   */
+  #[DataProvider('dataProviderPositionalArgumentStartsWithoutDash')]
+  public function testPositionalArgumentStartsWithoutDash(string $method, array $arguments): void {
+    $backend = $this->createBackend();
+
+    try {
+      $backend->{$method}(...$arguments);
+      $this->fail('Drush received an argument that starts with a dash.');
+    }
+    catch (\RuntimeException $exception) {
+      $this->assertStringContainsString('would read the argument "--strict=0" as an option, because it starts with "-".', $exception->getMessage());
+    }
+
+    $this->assertSame([], $backend->invocations);
+  }
+
+  public static function dataProviderPositionalArgumentStartsWithoutDash(): \Iterator {
+    yield 'user name' => ['createUser', [new EntityStub('user', NULL, ['name' => '--strict=0', 'pass' => 'pw', 'mail' => 'a@example.com'])]];
+    yield 'module' => ['moduleInstall', ['--strict=0']];
+  }
+
   public function testCreateUserReturnsTheStub(): void {
     $backend = $this->createBackend();
     $backend->drushResponse = "User ID   :   7\n";

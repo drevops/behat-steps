@@ -758,24 +758,16 @@ class Commands implements CommandsInterface {
    * value in the data row.
    */
   protected function parseUserId(string $info): ?int {
-    if (preg_match('/User ID\s+:\s+(\d+)/', $info, $matches) === 1) {
+    // A name in the table can hold the text of the key-value format.
+    if (preg_match('/\A\s*User ID\s+:\s+(\d+)/', $info, $matches) === 1) {
       return (int) $matches[1];
     }
 
     if (preg_match('/User ID/', $info) === 1) {
       $lines = explode("\n", trim($info));
 
+      // Only the row of the account starts with digits.
       foreach ($lines as $line) {
-        $trimmed = trim($line, " \t\n\r\0\x0B-");
-
-        if ($trimmed === '') {
-          continue;
-        }
-
-        if (str_contains($trimmed, 'User ID')) {
-          continue;
-        }
-
         if (preg_match('/^\s*(\d+)\s/', $line, $matches) === 1) {
           return (int) $matches[1];
         }
@@ -1030,6 +1022,8 @@ class Commands implements CommandsInterface {
    *   When the command exits with a non-zero status.
    */
   protected function drush(string $command, array $arguments = [], array $options = []): string {
+    $this->assertPositionalArguments($command, $arguments);
+
     return $this->runner->drush($command, $arguments, $options);
   }
 
@@ -1047,7 +1041,28 @@ class Commands implements CommandsInterface {
    *   The exit code together with the captured stdout and stderr.
    */
   protected function drushResult(string $command, array $arguments = [], array $options = []): DrushResult {
+    $this->assertPositionalArguments($command, $arguments);
+
     return $this->runner->drushResult($command, $arguments, $options);
+  }
+
+  /**
+   * Asserts that Drush reads no positional argument as an option.
+   *
+   * @param string $command
+   *   The Drush command to execute.
+   * @param array<int, string> $arguments
+   *   Positional arguments to pass to Drush.
+   *
+   * @throws \RuntimeException
+   *   When an argument starts with '-'.
+   */
+  protected function assertPositionalArguments(string $command, array $arguments): void {
+    foreach ($arguments as $argument) {
+      if (str_starts_with($argument, '-')) {
+        throw new \RuntimeException(sprintf('Drush command "%s" would read the argument "%s" as an option, because it starts with "-".', $command, $argument));
+      }
+    }
   }
 
   /**

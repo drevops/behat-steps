@@ -367,7 +367,7 @@ trait CommandTrait {
       // A numeric operator of '[[ ]]' and an array subscript evaluate the
       // value they receive, as arithmetic does. A quoted '[[' is text, but
       // 'declare' and 'unset' evaluate a subscript in a quoted argument.
-      if ((preg_match('/\[\[(?:(?!\]\]).)*\z/s', $this->commandRemoveQuoted($written), $matches) === 1 && preg_match('/\s-(?:eq|ne|lt|le|gt|ge|v)\s/', $matches[0] . explode(']]', $rest)[0]) === 1) || (preg_match('/\w\[[^\]]*\z/', $written) === 1 && preg_match('/^[^\]]*\]\+?=/', $rest) === 1) || $this->commandHasArithmeticOperand($written)) {
+      if ((preg_match('/\[\[(?:(?!\]\]).)*\z/s', $this->commandRemoveQuoted($written), $matches) === 1 && preg_match('/\s-(?:eq|ne|lt|le|gt|ge|v)\s/', $matches[0] . explode(']]', $rest)[0]) === 1) || (preg_match('/(?:\w|=\((?:[^)]*\s)?)\[[^\]]*\z/', $this->commandMaskTokens($written)) === 1 && preg_match('/^[^\]]*\]\+?=/', $this->commandMaskTokens($rest)) === 1) || $this->commandHasArithmeticOperand($written)) {
         throw new \RuntimeException(sprintf('The shell would evaluate the saved value of the token "%s" as arithmetic. Use "[ ]" to compare numbers, and keep the token out of an array subscript, an integer variable and a variable name.', $piece['text']));
       }
 
@@ -392,6 +392,8 @@ trait CommandTrait {
           throw new \RuntimeException(sprintf('The command could read the saved value "%s" as an option, because the value or the text right before it starts with "-".', $value));
         }
 
+        $this->commandRequireInertAssignment($command, $word ?? '', $value);
+
         // The value isn't shell syntax, so only mark that the word has text.
         $word .= $value === '' ? '' : '.';
       }
@@ -412,6 +414,45 @@ trait CommandTrait {
     }
 
     return [$result, $environment];
+  }
+
+  /**
+   * Require a saved value to stay 1 word in the variable it is assigned to.
+   *
+   * @param string $command
+   *   The whole command.
+   * @param string $word
+   *   The word before the token, such as 'url='. A word that assigns no
+   *   variable is not checked.
+   * @param string $value
+   *   The saved value.
+   *
+   * @throws \RuntimeException
+   *   When the command expands the variable where the value would become an
+   *   option or several words.
+   */
+  protected function commandRequireInertAssignment(string $command, string $word, string $value): void {
+    if (preg_match('/^([a-z_]\w*)\+?=/i', $word, $matches) !== 1) {
+      return;
+    }
+
+    $active = $this->commandRemoveLiterals($command);
+    $variable = '\$(?:\{' . $matches[1] . '\b|' . $matches[1] . '\b)';
+
+    if ($word === $matches[0] && str_starts_with($value, '-') && preg_match('/(?:^|[\s;|&(])["\']?' . $variable . '/', $active) === 1) {
+      throw new \RuntimeException(sprintf('The command could read the saved value "%s" as an option, because the variable "%s" holds it and the value starts with "-".', $value, $matches[1]));
+    }
+
+    if (preg_match('/\s/', $value) !== 1) {
+      return;
+    }
+
+    // Neither '[[ ]]', 'case' nor an assignment splits an unquoted variable.
+    $unquoted = (string) preg_replace('/\[\[.*?\]\]|\bcase\s+\S+\s+in\b/s', '', $this->commandRemoveQuoted($command));
+
+    if (preg_match('/(?<!=)' . $variable . '|-[\w-]*=' . $variable . '/', $unquoted) === 1 || preg_match('/\$\([^)"\']*\s' . $variable . '/', $active) === 1) {
+      throw new \RuntimeException(sprintf('The shell would split the saved value "%s", because the command uses the variable "%s" without quotes. Write "$%2$s" in double quotes.', $value, $matches[1]));
+    }
   }
 
   /**
@@ -445,7 +486,7 @@ trait CommandTrait {
   protected function commandEvaluatesVariable(string $command): bool {
     $active = $this->commandRemoveLiterals($command);
 
-    if (preg_match('/\(\(|\$\[|\$\{(?:!|#?\w+(?:\[|:[^-=+?]))/', $active) === 1) {
+    if (preg_match('/\(\(|\$\[|\$\{(?:!|#?(?:\w+|[@*])(?:\[|:[^-=+?]|@P))/', $active) === 1) {
       return TRUE;
     }
 
@@ -454,9 +495,10 @@ trait CommandTrait {
 
     $patterns = [
       '/\[\[.*\s\-(?:eq|ne|lt|le|gt|ge|v)\s/s',
-      '/' . $start . '(?:declare|typeset|local)\s(?:[^;|&\n]*\s)?-\w*i/',
+      '/' . $start . '(?:declare|typeset|local)\s(?:[^;|&\n]*\s)?-\w*[in]/',
       '/' . $start . 'let\s/',
       '/' . $start . '\w+\[(?!\d+\])[^\]]*\]\+?=/',
+      '/\w=\((?:[^)]*\s)?\[(?!\d+\])[^\]]*\]\+?=/',
     ];
 
     foreach ($patterns as $pattern) {
@@ -465,13 +507,14 @@ trait CommandTrait {
       }
     }
 
-    // These builtins take a variable name, which a variable can hold. The
-    // unquoted text shows that the builtin runs, and the active text shows the
-    // variable inside double quotes.
+    // These builtins take a variable name, which a variable can hold, or which
+    // has a subscript. The unquoted text shows that the builtin runs, and the
+    // active text shows the name inside double quotes.
     $builtins = [
-      'unset\s' => '\bunset\s[^;|&\n]*\$',
-      '(?:\[|test)\s(?:[^;|&\n]*\s)?-v' => '(?:\[|\btest)\s(?:[^;|&\n]*\s)?-v\s*["\']?\$',
-      'printf\s+-v' => '\bprintf\s+-v\s*["\']?\$',
+      '(?:unset|read|mapfile|readarray)\s' => '\b(?:unset|read|mapfile|readarray)\s[^;|&\n]*[$\[]',
+      '(?:declare|typeset|local)\s' => '\b(?:declare|typeset|local)\s+(?:(?:[^\s;|&"]|"[^"]*")+\s+)*"?(?:\$|\w+\[)',
+      '(?:\[|test)\s(?:[^;|&\n]*\s)?-v' => '(?:\[|\btest)\s(?:[^;|&\n]*\s)?-v\s*["\']?(?:\$|\w+\[)',
+      'printf\s+-v' => '\bprintf\s+-v\s*["\']?(?:\$|\w+\[)',
     ];
 
     foreach ($builtins as $builtin => $operand) {
@@ -481,6 +524,21 @@ trait CommandTrait {
     }
 
     return FALSE;
+  }
+
+  /**
+   * Replace each token in a command with an underscore.
+   *
+   * The name of a saved value can hold a quote or a hash, which are no shell
+   * syntax there.
+   *
+   * @param string $command
+   *   The command, or a part of it.
+   */
+  protected function commandMaskTokens(string $command): string {
+    $pieces = $this->savedValueGetRegistry()->split($command);
+
+    return implode('', array_map(static fn(array $piece): string => $piece['value'] === NULL ? $piece['text'] : '_', $pieces));
   }
 
   /**
@@ -495,9 +553,10 @@ trait CommandTrait {
    *   the end of a quote is uncertain then.
    */
   protected function commandRemoveLiterals(string $command): string {
-    $active = (string) preg_replace_callback('/(?<![^\s;|&()])#[^\n]*|\'[^\']*(?:\'|\z)|"(?:\\\\.|[^"\\\\])*(?:"|\z)|\\\\./s', static fn(array $matches): string => $matches[0][0] === '"' ? (string) preg_replace('/\\\\./s', '', $matches[0]) : '', $command);
+    $command = $this->commandMaskTokens($command);
+    $active = (string) preg_replace_callback('/(?<![^\s;|&()])#[^\n]*|\'[^\']*(?:\'|\z)|"(?:\\\\.|[^"\\\\])*(?:"|\z)|\\\\[^\n]#?|\\\\\n(?:(?<=[^\s;|&()]\\\\\n)#)?/s', static fn(array $matches): string => $matches[0][0] === '"' ? (string) preg_replace('/\\\\./s', '', $matches[0]) : '', $command);
 
-    if (preg_match('/`|\$\((?!\()|<<|\$\{(?![^{}\'"\\\\`]*\})/', (string) preg_replace('/\{\{[^{}\r\n]+\}\}/', '_', $active)) === 1) {
+    if (preg_match('/`|\$\((?!\()|<<|\$\{(?![^{}\'"\\\\`]*\})/', $active) === 1) {
       return str_replace("\\\n", '', $command);
     }
 
@@ -523,10 +582,10 @@ trait CommandTrait {
   protected function commandHasArithmeticOperand(string $command): bool {
     $unquoted = $this->commandRemoveQuoted($command);
     $start = $this->commandGetStartPattern();
-    $integer = '(?:declare|typeset|local)\s(?:[^;|&\n]*\s)?-\w*i\w*\s';
+    $integer = '(?:declare|typeset|local)\s(?:[^;|&\n]*\s)?-\w*[in]\w*\s';
 
     $patterns = [
-      '/' . $start . '(?:let|unset)\s[^;|&\n]*\z/',
+      '/' . $start . '(?:let|unset|read|mapfile|readarray)\s[^;|&\n]*\z/',
       '/' . $start . $integer . '[^;|&\n]*\z/',
       '/' . $start . $integer . '.*(?<![^\s;|&(])\w+\+?=[^\s;|&]*\z/s',
       '/' . $start . '(?:\[|test)\s(?:[^;|&\n]*\s)?-v\s+_?\z/',
@@ -538,7 +597,18 @@ trait CommandTrait {
       }
     }
 
-    return preg_match('/\bprintf\s+-v\s*["\']?\{\{[^{}\r\n]+\}\}\z/', $command) === 1;
+    // The name a builtin takes can be quoted, with the token in its subscript.
+    $name = '\s*["\']?(?:\w+\[[^\]]*)?\{\{[^{}\r\n]+\}\}\z';
+
+    if (preg_match('/\bprintf\s+-v' . $name . '/', $command) === 1) {
+      return TRUE;
+    }
+
+    if (preg_match('/' . $start . '(?:\[|test)\s(?:[^;|&\n]*\s)?-v\b/', $unquoted) === 1 && preg_match('/\s-v' . $name . '/', $command) === 1) {
+      return TRUE;
+    }
+
+    return preg_match('/' . $start . '(?:declare|typeset|local)\s[^;|&\n]*\z/', $unquoted) === 1 && preg_match('/\s' . $name . '/', $command) === 1;
   }
 
   /**
@@ -562,9 +632,9 @@ trait CommandTrait {
    *   The command, with an underscore in place of each token.
    */
   protected function commandRemoveQuoted(string $command): string {
-    $command = (string) preg_replace('/\{\{[^{}\r\n]+\}\}/', '_', $command);
+    $command = $this->commandMaskTokens($command);
 
-    return (string) preg_replace('/(?<![^\s;|&()])#[^\n]*|\'[^\']*(?:\'|\z)|"(?:\\\\.|[^"\\\\])*(?:"|\z)|\\\\[^\n]#?|\\\\\n/s', '', $command);
+    return (string) preg_replace('/(?<![^\s;|&()])#[^\n]*|\'[^\']*(?:\'|\z)|"(?:\\\\.|[^"\\\\])*(?:"|\z)|\\\\[^\n]#?|\\\\\n(?:(?<=[^\s;|&()]\\\\\n)#)?/s', '', $command);
   }
 
   /**

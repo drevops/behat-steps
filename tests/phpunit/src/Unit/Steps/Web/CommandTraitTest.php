@@ -104,6 +104,9 @@ class CommandTraitTest extends UnitTestCase {
     yield 'expansion in single quotes' => ["printf '%s' {{ value }} '\${!n}'", 'abc', 'abc${!n}'];
     yield 'escaped expansion in double quotes' => ["printf '%s' {{ value }} \"\\\${!n}\"", 'abc', 'abc${!n}'];
     yield 'arithmetic in a comment' => ["printf '%s' {{ value }} # \$((n + 1))", 'abc', 'abc'];
+    yield 'several words in a quoted variable' => ["n={{ value }}; printf '<%s>' \"\$n\"", 'a b', '<a b>'];
+    yield 'several words in a comparison' => ["n={{ value }}; test \"\$n\" = 'a b' && printf yes", 'a b', 'yes'];
+    yield 'dash in a variable inside a word' => ["n={{ value }}; printf '<%s>' \"a\$n\"", '-x', '<a-x>'];
     yield 'volume option with a variable' => ["n={{ value }}; printf '%s' run -v \"\$n\"", 'abc', 'run-vabc'];
     yield 'comparison as quoted text' => ["printf '%s' '[[ x -eq {{ value }} ]]'", 'abc', '[[ x -eq abc ]]'];
   }
@@ -215,7 +218,56 @@ class CommandTraitTest extends UnitTestCase {
     yield 'variable test' => ['[[ -v {{ value }} ]]', 'a[$(echo injected >&2)]', $arithmetic];
     yield 'array subscript' => ['list[{{ value }}]=1', 'a[$(echo injected >&2)]', $arithmetic];
 
+    yield 'name reference' => ['declare -n ref={{ value }}; echo "$ref"', 'abc', $arithmetic];
+    yield 'name reference to a variable' => ['n={{ value }}; declare -n ref=$n', 'abc', $evaluated];
+    yield 'array subscript in a list' => ['list=([{{ value }}]=1)', 'abc', $arithmetic];
+    yield 'variable name to read into' => ['read "{{ value }}" < /dev/null', 'abc', $arithmetic];
+    yield 'variable name to read lines into' => ['mapfile {{ value }} < /dev/null', 'abc', $arithmetic];
+    yield 'subscript of a quoted name to print to' => ['printf -v "list[{{ value }}]" a', 'abc', $arithmetic];
+    yield 'subscript of a quoted name in a test' => ['[ -v "list[{{ value }}]" ]', 'abc', $arithmetic];
+    yield 'numeric comparison after a continued word and a hash' => ["echo a\\\n#b; [[ {{ value }} -eq 1 ]]", 'abc', $arithmetic];
+
+    yield 'variable holding a name to read into' => ['n={{ value }}; read "$n" < /dev/null', 'abc', $evaluated];
+    yield 'variable holding a name to declare' => ['n={{ value }}; declare "$n"', 'abc', $evaluated];
+    yield 'subscript of a name to declare' => ['n={{ value }}; declare "list[n]=1"', 'abc', $evaluated];
+    yield 'subscript of a name to test' => ['n={{ value }}; [ -v "list[n]" ]', 'abc', $evaluated];
+    yield 'subscript in a list' => ['n={{ value }}; list=([n]=1)', 'abc', $evaluated];
+    yield 'prompt expansion' => ['n={{ value }}; set -- "$n"; echo "${@@P}"', 'abc', $evaluated];
+    yield 'slice of the arguments' => ['n={{ value }}; echo "${@:n}"', 'abc', $evaluated];
+    yield 'arithmetic after an escaped space and a hash' => ['n={{ value }}; echo a\\ #b $((n + 1))', 'abc', $evaluated];
+
+    yield 'option in a variable' => ['n={{ value }}; echo "$n"', '--output=/evil', 'The command could read the saved value "--output=/evil" as an option, because the variable "n" holds it and the value starts with "-".'];
+    yield 'several words in a variable' => ['n={{ value }}; echo $n', 'a b', 'The shell would split the saved value "a b", because the command uses the variable "n" without quotes. Write "$n" in double quotes.'];
+
     yield 'backslash before the token' => ['echo \\{{ value }}', 'a b', 'A backslash comes right before a "{{ name }}" token'];
+  }
+
+  /**
+   * Tests a command whose token names hold shell syntax.
+   *
+   * @param string $name
+   *   The name of the saved value.
+   * @param string $command
+   *   The command, with '%s' for the token.
+   * @param string $message
+   *   The start of the failure message.
+   */
+  #[DataProvider('dataProviderNameOfSavedValueIsNoShellSyntax')]
+  public function testNameOfSavedValueIsNoShellSyntax(string $name, string $command, string $message): void {
+    $this->testObject->savedValueSet($name, 'abc');
+
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage($message);
+
+    $this->testObject->commandRun(sprintf($command, '{{ ' . $name . ' }}'));
+  }
+
+  public static function dataProviderNameOfSavedValueIsNoShellSyntax(): \Iterator {
+    $evaluated = 'The command evaluates a variable as arithmetic';
+    yield 'hash' => ['order #1', 'n=%s; echo $((n + 1))', $evaluated];
+    yield 'single quote' => ["customer's total", 'n=%s; echo $((n + 1))', $evaluated];
+    yield 'double quote' => ['5" pipe', 'n=%s; echo $((n + 1))', $evaluated];
+    yield 'bracket' => ['a]b', 'list[%s]=1', 'The shell would evaluate the saved value'];
   }
 
   /**
