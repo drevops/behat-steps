@@ -301,18 +301,14 @@ trait QueueTrait {
    */
   protected function queueEscapeSavedValues(string $data): string {
     $saved_values = [];
-    $written = $this->savedValueReplace($data, static function (string $saved_value) use (&$saved_values): string {
-      $placeholder = "\1" . count($saved_values) . "\2";
-      $saved_values[$placeholder] = $saved_value;
-
-      return $placeholder;
-    });
+    $written = $this->savedValueExtract($data, $saved_values);
 
     if ($written === NULL) {
       return $data;
     }
 
-    $unquoted = preg_replace('/"(?:[^"\\\\]++|\\\\.)*+"/s', '', $written) ?? throw new \RuntimeException(sprintf('The saved values in the "data" value cannot be checked: %s.', preg_last_error_msg()));
+    // The space keeps the text around a string from forming a placeholder.
+    $unquoted = preg_replace('/"(?:[^"\\\\]++|\\\\.)*+"/s', ' ', $written) ?? throw new \RuntimeException(sprintf('The saved values in the "data" value cannot be checked: %s.', preg_last_error_msg()));
 
     foreach ($saved_values as $placeholder => $saved_value) {
       if (!str_contains($unquoted, $placeholder)) {

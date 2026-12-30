@@ -106,6 +106,39 @@ trait SavedValueTrait {
   }
 
   /**
+   * Rebuild a step argument with a placeholder in place of each saved value.
+   *
+   * A placeholder holds no quote, backslash, bracket, separator or whitespace,
+   * so a parser reads it as text. strtr() with the map puts the values back.
+   *
+   * @param string $text
+   *   The argument, or a table cell, with its tokens already substituted.
+   * @param array<string, string> $saved_values
+   *   The saved values, keyed by placeholder. The values in the text are added
+   *   to it, so several texts can share 1 map.
+   * @param string|null $other_text
+   *   Further text that no placeholder may match, such as the other cells that
+   *   share the map.
+   *
+   * @return string|null
+   *   The rebuilt text, or NULL when the argument holds no saved value.
+   */
+  protected function savedValueExtract(string $text, array &$saved_values, ?string $other_text = NULL): ?string {
+    $index = count($saved_values);
+
+    return $this->savedValueReplace($text, static function (string $saved_value) use ($text, $other_text, &$saved_values, &$index): string {
+      // The text can hold the same characters as a placeholder.
+      do {
+        $placeholder = sprintf('«%d»', $index++);
+      } while (isset($saved_values[$placeholder]) || str_contains($text, $placeholder) || str_contains((string) $other_text, $placeholder));
+
+      $saved_values[$placeholder] = $saved_value;
+
+      return $placeholder;
+    });
+  }
+
+  /**
    * Require the saved values in a path to stay below what the step wrote.
    *
    * A path without a saved value is not checked.
