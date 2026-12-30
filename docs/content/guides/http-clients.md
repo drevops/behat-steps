@@ -178,7 +178,7 @@ Headers and credentials go to the site's own host only. Each cookie goes [where 
 
 ## What the browser session carries
 
-The browser session has the same credentials and step headers as the detached client. Without further settings, BrowserKit and Chrome send both to every host the scenario visits. On a redirect to another host, BrowserKit drops the `Authorization` header but still sends the others. A request to another scheme, host or port carries only the scheme and host of the last page in its `Referer` header.
+The browser session has the same credentials and step headers as the detached client. Without further settings, BrowserKit and Chrome send both to every host the scenario visits. On a redirect to another host, BrowserKit drops the `Authorization` header but still sends the others. When BrowserKit sends a `Referer` header to another scheme, host or port, it holds only the scheme and host of the last page. In Chrome, the referrer policy of the page decides.
 
 To keep both on your site, set the `credential_hosts` option to a list. An empty list means the site only, matched by the scheme, host and port of `base_url`:
 

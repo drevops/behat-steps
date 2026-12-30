@@ -2691,9 +2691,11 @@ When I switch to the root document
 >  <br/><br/>
 >  A document that a schema refers to with `$ref` can load further documents
 >  only from `json-schema.org` and from the sites the schema itself names. A
->  redirect follows the same rule, except from HTTP to HTTPS on the same host.
->  To allow another site, add a reference to 1 of its documents to the schema,
->  for example under `definitions`.
+>  site is a scheme, a host and a port, so `http://example.com` and
+>  `https://example.com` are 2 sites. A redirect follows the same rule, except
+>  from HTTP to HTTPS on the same host. To allow another site, add a reference
+>  to 1 of its documents to the schema, for example under `definitions`. A
+>  schema whose own ID is a relative path can also load local files.
 
 
 <details>
