@@ -173,19 +173,24 @@ These rules apply to every saved value:
 - The token resolves in step arguments, table cells and multi-line text.
 - The value lasts until the scenario ends. Saving under the same name again replaces it.
 - The value is inserted as plain text after every other token has resolved. A saved `[relative:-1 day]` stays as those characters, and a token inside another token, such as `[relative:{{ offset }}]`, doesn't resolve.
-- A saved value stays 1 word in `I run the command` and in the Drush steps, and the shell doesn't run it as code. Both fail when the value could become an option: when it starts with `-`, as a negative number does, or continues an option name, as in `--{{ name }}` or `-s{{ name }}`. A value after `=`, as in `--limit={{ name }}`, is safe.
+- A saved value stays 1 word in `I run the command` and in the Drush steps, and the shell doesn't run it as code. When a command puts the value in a variable first, write that variable in double quotes, as in `"$n"`. Both fail when the value could become an option: when it starts with `-`, as a negative number does, or continues an option name, as in `--{{ name }}` or `-s{{ name }}`. A value after `=`, as in `--limit={{ name }}`, is safe.
 - In `I run the command`, put each token before any command substitution such as `$(...)`, shell arithmetic or here-document. The step fails for a token after one.
 - In `I run the command`, a saved value must be made of digits when the command evaluates a variable as arithmetic, as `$((...))`, `let` and `[[ $n -eq 1 ]]` do, or as a variable name, as `${!n}` does. The step fails for any other value.
 - Keep values you don't control out of commands that evaluate their arguments, such as `sh -c` and `drush php:eval`.
 - `I run the command` also fails for a token in a `[[ ]]` comparison with a numeric operator such as `-eq`, or in an array subscript. Compare numbers with `[ ]`.
 - In a field cell of an entity table, a saved value is text. Its commas, quotes and semicolons don't separate values.
 - In a file field, a file path or a file URI, a saved value can add names and directories below the path you write. The step fails when the value adds a URL scheme, an absolute path or a `..` segment.
-- A saved value can't fill a file input. In the path of a CSV file, it follows the same rule as in a file path.
-- The rules for file paths and file inputs include Mink's own steps: `I attach the file "..." to "..."`, every form of `I fill in "..." with "..."` and `I fill in the following:`. The type of each field is checked once, before the step fills the first one.
+- When a saved value starts a file path, the path must name a fixture. In a file field of an entity, it can also name a managed file. A file URI needs its scheme written in the step, as in `public://{{ name }}`.
+- A step that creates a file at a URI holding a saved value fails when the site already has a file there.
+- A saved value can't fill a file input, or a field that shares its name, or the start of it, with a file input in the same form. In the path of a CSV file, it follows the same rule as in a file path.
+- The rules for file paths and file inputs include Mink's own steps: `I attach the file "..." to "..."`, every form of `I fill in "..." with "..."` and `I fill in the following:`.
+- On Selenium, BrowserKit and Chrome, a text field takes any saved value as text. On any other browser driver, a step that fills a form field with a saved value fails, unless the driver implements `TextInputDriverInterface`. So does a login as a user whose name or password holds one. The `I press the keys` steps send 1 character at a time, so they take a saved value on every driver that can press keys.
+- In a list of roles or permissions, a saved value names 1 item. The step fails when the value holds a comma.
+- In the `data` of a queue item, a saved value inside a JSON string is text. Outside a string, it can be a number, `true`, `false` or `null`.
 - In a multipart field, write the `@` that sends a file in the step. An `@` at the start of a saved value is sent as text.
 - In a JSON schema, write each `$ref` to another document in the step. The step fails when a saved value is part of one.
 - An XSD or RelaxNG schema that holds a saved value can't include or import another document.
-- A saved URL can point to any host. Before you visit it, check its host, because the browser can send the scenario's headers and credentials there. A REST request to a saved URL on another site [leaves them out](http-clients.md#what-the-rest-session-carries).
+- A saved URL can point to any host. Before you visit it, check its host, because the browser can send the scenario's headers and credentials there. A REST request to a saved URL on another site [leaves them out](http-clients.md#what-the-rest-session-carries), and fails when it has a body or a table of query parameters.
 - A name that `mapping.groups` configures is taken, so saving under it fails the step. Pick another name.
 - A `{{ name }}` token that matches no saved value and no mapping fails the step in an argument or a table cell. It stays as written in multi-line text, in a scenario that skips `MappingTrait` and in a context without that trait.
 

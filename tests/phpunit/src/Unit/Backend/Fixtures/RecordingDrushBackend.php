@@ -50,6 +50,18 @@ class RecordingDrushBackend extends DrushBackend {
   public int $drushExitCode = 0;
 
   /**
+   * The standard input of each command that received one.
+   *
+   * @var array<int, string>
+   */
+  public array $inputs = [];
+
+  /**
+   * The canned exit code of each command that receives a standard input.
+   */
+  public int $inputExitCode = 0;
+
+  /**
    * Remaining failure counts keyed by the command name 'drush()' throws on.
    *
    * A count lets a test fail the first call of a command and let a later
@@ -81,6 +93,16 @@ class RecordingDrushBackend extends DrushBackend {
     $this->record($command, $arguments, $options);
 
     return new DrushResult($this->drushExitCode, $this->drushResponses[$command] ?? $this->drushResponse, '');
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function drushResultWithInput(string $input, string $command, array $arguments = [], array $options = []): DrushResult {
+    $this->inputs[] = $input;
+    $this->record($command, $arguments, $options);
+
+    return new DrushResult($this->inputExitCode, $this->drushResponses[$command] ?? '"changed"', '');
   }
 
   /**

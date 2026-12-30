@@ -16,6 +16,7 @@ use Behat\Mink\Exception\ExpectationException;
 use Behat\Step\Then;
 use Behat\Step\When;
 use DrevOps\BehatSteps\Extension\Config\Option;
+use DrevOps\BehatSteps\Extension\Http\LimitedHttpClient;
 use DrevOps\BehatSteps\Extension\Tag;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
@@ -431,20 +432,25 @@ trait FileDownloadTrait {
    * @param string $url
    *   URL to download file from.
    * @param array<string, mixed> $options
-   *   Symfony HttpClient options, merged over the trait's 'timeout'.
+   *   Symfony HttpClient options, merged over the trait's 'timeout',
+   *   'max_duration' and size limit.
    *
    * @return array<string, string>
    *   Array of downloaded file information.
    */
   public function fileDownloadProcess(string $url, array $options = []): array {
-    $browser = $this->httpDetachedClient($options + ['timeout' => $this->fileDownloadGetTimeout()]);
+    $extra = is_array($options['extra'] ?? NULL) ? $options['extra'] : [];
+    $options += ['timeout' => $this->fileDownloadGetTimeout(), 'max_duration' => $this->fileDownloadGetMaxDuration()];
+    $options['extra'] = $extra + [LimitedHttpClient::MAX_SIZE => $this->fileDownloadGetMaxSize() * 1024 * 1024];
+
+    $browser = $this->httpDetachedClient($options);
     $browser->setMaxRedirects(10);
 
     try {
       $browser->request('GET', $url);
     }
     catch (TransportExceptionInterface $exception) {
-      throw new \RuntimeException(sprintf('Unable to download file from URL "%s": %s.', $url, $exception->getMessage()), 0, $exception);
+      throw new \RuntimeException(sprintf('Unable to download file from URL "%s": %s.', $url, rtrim($exception->getMessage(), '.')), 0, $exception);
     }
 
     $response = $browser->getInternalResponse();
@@ -462,6 +468,7 @@ trait FileDownloadTrait {
     $headers = $this->fileDownloadParseHeaders($response->getHeaders());
 
     $directory = $this->fileDownloadGetTempDir();
+    $this->fileDownloadRequireOwnDir($directory);
 
     $url_file_name = parse_url($url, PHP_URL_PATH);
     $url_file_name = $url_file_name ? basename($url_file_name) : $url_file_name;
@@ -473,6 +480,10 @@ trait FileDownloadTrait {
       // @codeCoverageIgnoreStart
       throw new \RuntimeException('Unable to create temp file for downloaded content.');
       // @codeCoverageIgnoreEnd
+    }
+
+    if (is_link($file_path)) {
+      throw new \RuntimeException(sprintf('The downloaded file cannot be written, because "%s" is a link.', $file_path));
     }
 
     $file_name = basename($file_path);
@@ -523,6 +534,29 @@ trait FileDownloadTrait {
   }
 
   /**
+   * Require the download directory to belong to the account of the suite.
+   *
+   * Every account of the machine can create a directory in one that is open to
+   * all, as a shared temporary directory is. A directory elsewhere is not
+   * checked.
+   *
+   * @throws \RuntimeException
+   *   When the directory is a link or belongs to another account.
+   */
+  protected function fileDownloadRequireOwnDir(string $directory): void {
+    $directory = rtrim($directory, '/');
+    $permissions = @fileperms(dirname($directory));
+
+    if ($permissions === FALSE || ($permissions & 0002) === 0) {
+      return;
+    }
+
+    if (is_link($directory) || (function_exists('posix_geteuid') && is_dir($directory) && fileowner($directory) !== posix_geteuid())) {
+      throw new \RuntimeException(sprintf('The download directory "%s" is a link or belongs to another account. Tag the scenario with "@%s" to create it anew, or set the "temp_dir" option to another directory.', $directory, self::FILE_DOWNLOAD_TAG));
+    }
+  }
+
+  /**
    * Prepare temporary directory for file downloads.
    *
    * Only the account that runs the suite can open the directory.
@@ -568,6 +602,20 @@ trait FileDownloadTrait {
   }
 
   /**
+   * Get the longest time, in seconds, a file download may take in total.
+   */
+  public function fileDownloadGetMaxDuration(): int {
+    return $this->getOptionInt('file_download', 'max_duration');
+  }
+
+  /**
+   * Get the size, in megabytes, of the largest file a download may fetch.
+   */
+  public function fileDownloadGetMaxSize(): int {
+    return $this->getOptionInt('file_download', 'max_size');
+  }
+
+  /**
    * Check if a string is a regular expression pattern.
    *
    * @param string $string
@@ -592,6 +640,8 @@ trait FileDownloadTrait {
       new Option('enabled', default: TRUE, description: 'If `TRUE`, empties and creates the `temp_dir` directory before a `@download` scenario and deletes it afterward. If `FALSE`, the download steps need that directory to exist already.'),
       new Option('temp_dir', default: '/tmp/behat_downloads', description: 'The directory the download steps write downloaded files into. A `@download` scenario deletes it, with everything in it, before and after the scenario. A relative path resolves against the working directory, which bootstrapping Drupal in-process changes, so an absolute path is safer.'),
       new Option('timeout', default: 120, description: 'The time, in seconds, a download can go without receiving data before it fails.'),
+      new Option('max_duration', default: 600, description: 'The longest time, in seconds, a download can take in total, redirects included, before it fails. `0` sets no limit, so set it only for a server you trust.'),
+      new Option('max_size', default: 512, description: 'The size, in megabytes, of the largest file a download can fetch before it fails, counted after decompression. `0` sets no limit, so set it only for a server you trust.'),
     ];
   }
 

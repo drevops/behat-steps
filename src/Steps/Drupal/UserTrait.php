@@ -20,6 +20,7 @@ use DrevOps\BehatSteps\Backend\Entity\EntityStubInterface;
 use DrevOps\BehatSteps\Extension\Prerequisite\Prerequisite;
 use DrevOps\BehatSteps\Steps\Helper\Drupal\AuthTrait;
 use DrevOps\BehatSteps\Steps\Helper\Drupal\QueryTrait;
+use DrevOps\BehatSteps\Steps\Helper\Web\SavedValueTrait;
 use DrevOps\BehatSteps\Steps\Helper\Web\StringTrait;
 use DrevOps\BehatSteps\Steps\Helper\Web\TableTransposeTrait;
 
@@ -43,6 +44,7 @@ trait UserTrait {
 
   use AuthTrait;
   use QueryTrait;
+  use SavedValueTrait;
   use StringTrait;
   use TableTransposeTrait;
 
@@ -216,7 +218,7 @@ trait UserTrait {
    */
   #[Given('the role :role has the permission(s) :permissions')]
   public function userCreateRole(string $role, string $permissions): void {
-    $this->userCreateRoleWithPermissions($role, $this->stringSplitCommaSeparated($permissions));
+    $this->userCreateRoleWithPermissions($role, $this->userParsePermissions($permissions));
   }
 
   /**
@@ -238,7 +240,7 @@ trait UserTrait {
         throw new \RuntimeException('Missing required column "name".');
       }
 
-      $this->userCreateRoleWithPermissions($hash['name'], $this->stringSplitCommaSeparated($hash['permissions'] ?: ''));
+      $this->userCreateRoleWithPermissions($hash['name'], $this->userParsePermissions($hash['permissions'] ?: ''));
     }
   }
 
@@ -300,7 +302,7 @@ trait UserTrait {
    */
   #[Given('I am logged in as a user with the permission(s) :permissions')]
   public function userLoginWithPermissions(string $permissions): void {
-    $stub = $this->userCreateWithPermissions(array_filter($this->stringSplitCommaSeparated($permissions)));
+    $stub = $this->userCreateWithPermissions(array_filter($this->userParsePermissions($permissions)));
 
     $this->authLogin($stub);
   }
@@ -809,6 +811,7 @@ trait UserTrait {
     // 'pass' value counts as no password given.
     if (empty($values['pass'])) {
       $values['pass'] = $this->getRandom()->name();
+      $this->savedValueAddWrittenText($values['pass']);
     }
 
     $stub = new EntityStub('user', NULL, $values);
@@ -942,6 +945,24 @@ trait UserTrait {
   }
 
   /**
+   * Parse a permission list into the permissions it names.
+   *
+   * @param string $permissions
+   *   A single permission, or several as a comma-separated list.
+   *
+   * @return array<int, string>
+   *   The permissions, in list order.
+   *
+   * @throws \RuntimeException
+   *   When a saved value in the list holds a comma.
+   */
+  protected function userParsePermissions(string $permissions): array {
+    $this->savedValueRequireSingleItem($permissions, 'the permissions');
+
+    return $this->stringSplitCommaSeparated($permissions);
+  }
+
+  /**
    * Parse a role list into the roles an account can be assigned.
    *
    * @param string $roles
@@ -951,9 +972,12 @@ trait UserTrait {
    *   The roles, in list order, without 'authenticated' or empty entries.
    *
    * @throws \RuntimeException
-   *   When the list names the 'anonymous' role.
+   *   When the list names the 'anonymous' role, or a saved value in it holds a
+   *   comma.
    */
   public function userParseRoles(string $roles): array {
+    $this->savedValueRequireSingleItem($roles, 'the roles');
+
     $parsed = [];
 
     foreach (array_filter($this->stringSplitCommaSeparated($roles)) as $role) {
@@ -1003,6 +1027,7 @@ trait UserTrait {
       'pass' => (string) $this->getRandom()->name(16),
       'mail' => $name . '@example.com',
     ]);
+    array_map($this->savedValueAddWrittenText(...), array_filter($stub->getValues(), is_string(...)));
 
     foreach ($extra_fields as $field => $value) {
       $stub->setValue($field, $value);

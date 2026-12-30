@@ -2304,6 +2304,9 @@ class Core implements CoreInterface, AuthenticationCapabilityInterface, Creation
 
   /**
    * {@inheritdoc}
+   *
+   * A type that no longer holds the collector keeps its handler, because a
+   * configuration teardown can have restored the original one already.
    */
   public function mailStopCollecting(): void {
     $original = \Drupal::configFactory()->getEditable(static::MAIL_ORIGINAL_CONFIG);
@@ -2316,7 +2319,9 @@ class Core implements CoreInterface, AuthenticationCapabilityInterface, Creation
     $recorded = $original->get('interface');
 
     foreach (is_array($recorded) ? $recorded : [] as $type => $handler) {
-      $this->restoreConfigKey($mail, 'interface.' . $type, $handler);
+      if ($mail->get('interface.' . $type) === static::MAIL_COLLECTOR) {
+        $this->restoreConfigKey($mail, 'interface.' . $type, $handler);
+      }
     }
 
     $mail->save();
@@ -2400,8 +2405,11 @@ class Core implements CoreInterface, AuthenticationCapabilityInterface, Creation
     }
 
     $settings = \Drupal::configFactory()->getEditable('mailsystem.settings');
-    $this->restoreConfigKey($settings, 'defaults.sender', $recorded['sender']);
-    $settings->save();
+
+    if ($settings->get('defaults.sender') === static::MAIL_COLLECTOR) {
+      $this->restoreConfigKey($settings, 'defaults.sender', $recorded['sender']);
+      $settings->save();
+    }
   }
 
   /**

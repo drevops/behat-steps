@@ -15,10 +15,14 @@ use DrevOps\BehatSteps\Backend\Entity\EntityStubInterface;
 use DrevOps\BehatSteps\Extension\Browser\AllowedHostsTrait;
 use DrevOps\BehatSteps\Extension\Browser\BrowserCapabilityResolver;
 use DrevOps\BehatSteps\Extension\Browser\Capability\JavascriptCapabilityInterface;
+use DrevOps\BehatSteps\Extension\Browser\Driver\TextInputDriverInterface;
 use DrevOps\BehatSteps\Extension\Browser\MinkAwareTrait;
+use DrevOps\BehatSteps\Extension\Call\SavedValueValidator;
 use DrevOps\BehatSteps\Extension\Config\ParametersTrait;
 use DrevOps\BehatSteps\Extension\Http\SiteUrl;
 use DrevOps\BehatSteps\Extension\Registry\BackendRegistryInterface;
+use DrevOps\BehatSteps\Extension\Registry\SavedValueRegistry;
+use DrevOps\BehatSteps\Extension\Registry\SavedValueRegistryInterface;
 use DrevOps\BehatSteps\Extension\Registry\UserRegistryInterface;
 
 /**
@@ -55,6 +59,8 @@ final class Authenticator implements AuthenticatorInterface, FastLogoutInterface
    *   Mink configuration parameters.
    * @param array<string, mixed> $parameters
    *   Extension parameters.
+   * @param \DrevOps\BehatSteps\Extension\Registry\SavedValueRegistryInterface $savedValueRegistry
+   *   Knows which credentials may hold a saved value.
    */
   public function __construct(
     Mink $mink,
@@ -63,6 +69,7 @@ final class Authenticator implements AuthenticatorInterface, FastLogoutInterface
     protected BasicAuthenticatorInterface $basicAuthenticator,
     array $mink_parameters,
     array $parameters,
+    protected SavedValueRegistryInterface $savedValueRegistry = new SavedValueRegistry(),
   ) {
     $this->setMink($mink);
     $this->setMinkParameters($mink_parameters);
@@ -87,11 +94,11 @@ final class Authenticator implements AuthenticatorInterface, FastLogoutInterface
     $login_value = (string) $user->getValue($login_field);
 
     $page = $session->getPage();
-    $page->fillField($this->getText('username_field'), $login_value);
+    $this->fillLoginField($page, $this->getText('username_field'), $login_value);
 
     // A script can move the page to another host after the visit returns.
     $this->assertPageOnAllowedHost();
-    $page->fillField($this->getText('password_field'), $pass);
+    $this->fillLoginField($page, $this->getText('password_field'), $pass);
 
     $login_element = $this->getLoginElement($page);
 
@@ -255,6 +262,39 @@ final class Authenticator implements AuthenticatorInterface, FastLogoutInterface
     $this->userRegistry->setCurrentUser(FALSE);
 
     $this->backendLogout();
+  }
+
+  /**
+   * Fills a field of the login form.
+   *
+   * An earlier step can create the user from a saved value, so the driver
+   * types the name and the password as text in every case. A driver that
+   * cannot do so gets no credential that may hold a saved value.
+   *
+   * @throws \RuntimeException
+   *   When the field is a file input, or the driver cannot type the value as
+   *   text and the value is a file path or may hold a saved value.
+   */
+  protected function fillLoginField(DocumentElement $page, string $locator, string $value): void {
+    $field = $page->findField($locator);
+    $driver = $this->getSession()->getDriver();
+
+    if ($field instanceof NodeElement && SavedValueValidator::isFileInput($field, $driver)) {
+      throw new \RuntimeException(sprintf('The login field "%s" is a file input.', $locator));
+    }
+
+    $fill = static function () use ($page, $locator, $value): void {
+      $page->fillField($locator, $value);
+    };
+
+    if ($driver instanceof TextInputDriverInterface) {
+      $driver->fillAsText($fill);
+
+      return;
+    }
+
+    (new SavedValueValidator($this->savedValueRegistry))->requireTypedCredential($value, sprintf('the login field "%s"', $locator), $driver);
+    $fill();
   }
 
   /**

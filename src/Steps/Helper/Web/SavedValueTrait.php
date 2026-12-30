@@ -6,6 +6,7 @@ namespace DrevOps\BehatSteps\Steps\Helper\Web;
 
 use Behat\Mink\Element\NodeElement;
 use DrevOps\BehatSteps\Extension\Call\SavedValueValidator;
+use DrevOps\BehatSteps\Extension\Registry\SavedValueOriginInterface;
 use DrevOps\BehatSteps\Extension\Registry\SavedValueRegistry;
 use DrevOps\BehatSteps\Extension\Registry\SavedValueRegistryInterface;
 
@@ -15,6 +16,8 @@ use DrevOps\BehatSteps\Extension\Registry\SavedValueRegistryInterface;
  * Every context of the suite shares the saved values, and they last until the
  * scenario ends. A token resolves in step arguments, table cells and
  * multi-line text, after every other token has been replaced.
+ *
+ * @phpstan-require-extends \Behat\MinkExtension\Context\RawMinkContext
  */
 trait SavedValueTrait {
 
@@ -120,21 +123,76 @@ trait SavedValueTrait {
   }
 
   /**
-   * Require a field that takes a saved value to be no file input.
+   * Whether a saved value supplies the start of a path.
    *
-   * A browser driver reads the value of a file input as a local path and
-   * attaches that file, and the page chooses the type of its fields.
+   * @param string $text
+   *   The argument or the table cell that holds the path.
+   *
+   * @return bool
+   *   TRUE when the step wrote no directory or scheme before the first saved
+   *   value, FALSE when it did or when the path holds no saved value.
+   */
+  protected function savedValueStartsPath(string $text): bool {
+    return $this->savedValueCreateValidator()->startsPath($text);
+  }
+
+  /**
+   * Require the saved values in a comma-separated list to add no item.
+   *
+   * @param string $text
+   *   The argument or the table cell that holds the list.
+   * @param string $subject
+   *   What the list holds, such as 'the roles'.
+   *
+   * @throws \RuntimeException
+   *   When a saved value holds a comma.
+   */
+  protected function savedValueRequireSingleItem(string $text, string $subject): void {
+    $this->savedValueCreateValidator()->requireSingleItem($text, $subject);
+  }
+
+  /**
+   * Require a field that takes a saved value to be no file input.
    *
    * @param \Behat\Mink\Element\NodeElement $element
    *   The field to fill.
    * @param string $value
-   *   The value, as the step received it.
+   *   The value, as the step received it or built it.
    *
    * @throws \RuntimeException
-   *   When the value holds a saved value and the field is a file input.
+   *   When the value may hold a saved value and the field is a file input, or
+   *   the browser driver cannot type the value as text.
    */
   protected function savedValueRequireTextInput(NodeElement $element, string $value): void {
-    $this->savedValueCreateValidator()->requireTextInput($element, $value);
+    $this->savedValueCreateValidator()->requireTextInput($element, $value, $this->getSession()->getDriver());
+  }
+
+  /**
+   * Record a string that the suite made itself as holding no saved value.
+   *
+   * @param string $text
+   *   The string, such as a random password.
+   */
+  protected function savedValueAddWrittenText(string $text): void {
+    $registry = $this->savedValueGetRegistry();
+
+    if ($registry instanceof SavedValueOriginInterface) {
+      $registry->addWrittenText($text);
+    }
+  }
+
+  /**
+   * Keep for later steps which of an entity's values may hold a saved value.
+   *
+   * @param array<string, mixed> $values
+   *   The values, keyed by name.
+   */
+  protected function savedValueKeepOrigins(array $values): void {
+    $registry = $this->savedValueGetRegistry();
+
+    if ($registry instanceof SavedValueOriginInterface) {
+      array_map(static fn(mixed $value) => $registry->keepTextOrigin((string) $value), array_filter($values, is_scalar(...)));
+    }
   }
 
   /**

@@ -106,6 +106,17 @@ class CoreMailMethodsKernelTest extends KernelTestBase {
     $this->assertTrue($this->config('system.mail_original')->isNew());
   }
 
+  public function testMailStopCollectingKeepsHandlerRestoredEarlier(): void {
+    $this->config('system.mail')->set('interface', ['default' => 'weaker_mail', 'contact' => 'weaker_mail'])->save();
+    $this->core->mailStartCollecting(['default', 'contact']);
+    $this->config('system.mail')->set('interface', ['default' => 'php_mail'])->save();
+
+    $this->core->mailStopCollecting();
+
+    $this->assertSame(['default' => 'php_mail'], $this->config('system.mail')->get('interface'));
+    $this->assertTrue($this->config('system.mail_original')->isNew());
+  }
+
   public function testMailStopCollectingDoesNothingWithoutRecord(): void {
     $this->config('system.mail')->set('interface', ['default' => 'php_mail'])->save();
 

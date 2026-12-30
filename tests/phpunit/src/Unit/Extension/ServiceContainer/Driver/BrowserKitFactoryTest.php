@@ -8,6 +8,7 @@ use Behat\Mink\Driver\BrowserKitDriver;
 use Behat\MinkExtension\ServiceContainer\Driver\BrowserKitFactory as UpstreamBrowserKitFactory;
 use DrevOps\BehatSteps\Extension\Http\HttpClientFactory;
 use DrevOps\BehatSteps\Extension\Http\ScopedCookieJar;
+use DrevOps\BehatSteps\Extension\Http\SessionHttpClient;
 use DrevOps\BehatSteps\Extension\Http\SiteHttpBrowser;
 use DrevOps\BehatSteps\Extension\ServiceContainer\Driver\BrowserKitFactory;
 use DrevOps\BehatSteps\Tests\UnitTestCase;
@@ -55,7 +56,8 @@ class BrowserKitFactoryTest extends UnitTestCase {
     $client = new Definition(HttpClientInterface::class, [$browser->getArgument(0), $config['http_client_parameters'] ?? [], '%mink.base_url%']);
     $client->setFactory([HttpClientFactory::class, 'withSiteCredentials']);
     $browser->setClass(SiteHttpBrowser::class);
-    $browser->setArguments([$client, NULL, new Definition(ScopedCookieJar::class), '%mink.base_url%']);
+    $session_client = new Definition(SessionHttpClient::class, [$client, $config['http_client_parameters'] ?? []]);
+    $browser->setArguments([$session_client, NULL, new Definition(ScopedCookieJar::class), '%mink.base_url%']);
 
     $this->assertEquals($expected, (new BrowserKitFactory())->buildDriver($config));
   }
@@ -75,7 +77,12 @@ class BrowserKitFactoryTest extends UnitTestCase {
     $this->assertInstanceOf(Definition::class, $browser);
     $this->assertSame(SiteHttpBrowser::class, $browser->getClass());
 
-    $site_client = $browser->getArgument(0);
+    $session_client = $browser->getArgument(0);
+    $this->assertInstanceOf(Definition::class, $session_client);
+    $this->assertSame(SessionHttpClient::class, $session_client->getClass());
+    $this->assertSame(['verify_peer' => FALSE], $session_client->getArgument(1));
+
+    $site_client = $session_client->getArgument(0);
     $this->assertInstanceOf(Definition::class, $site_client);
 
     $client = $site_client->getArgument(0);

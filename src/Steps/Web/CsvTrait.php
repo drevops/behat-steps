@@ -70,7 +70,7 @@ trait CsvTrait {
     $actual = $this->csvGetHeader($path);
 
     if ($actual !== $expected) {
-      throw new AssertionException(sprintf('The CSV file "%s" has the columns %s, but it should have the columns %s.', $path, $this->csvFormatColumns($actual), $this->csvFormatColumns($expected)));
+      throw new AssertionException(sprintf('The CSV file "%s" has %s, but it should have the columns %s.', $path, $this->csvDescribeColumns($path, $actual), $this->csvFormatColumns($expected)));
     }
   }
 
@@ -504,6 +504,28 @@ trait CsvTrait {
         }
       }
     }
+  }
+
+  /**
+   * Describe the columns of a file for a failure message.
+   *
+   * When a saved value starts the path, only a file with a table extension has
+   * its columns named.
+   *
+   * @param string $path
+   *   The path, as the step received it.
+   * @param array<int, string> $columns
+   *   The column names.
+   *
+   * @return string
+   *   The names, or only their number.
+   */
+  protected function csvDescribeColumns(string $path, array $columns): string {
+    if ($this->savedValueStartsPath($path) && preg_match('/\.(?:csv|tsv|txt)\z/i', $path) !== 1) {
+      return sprintf('%d other column(s)', count($columns));
+    }
+
+    return 'the columns ' . $this->csvFormatColumns($columns);
   }
 
   /**

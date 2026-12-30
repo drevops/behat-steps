@@ -7,6 +7,7 @@ namespace DrevOps\BehatSteps\Extension\ServiceContainer\Driver;
 use Behat\MinkExtension\ServiceContainer\Driver\BrowserKitFactory as UpstreamBrowserKitFactory;
 use DrevOps\BehatSteps\Extension\Http\HttpClientFactory;
 use DrevOps\BehatSteps\Extension\Http\ScopedCookieJar;
+use DrevOps\BehatSteps\Extension\Http\SessionHttpClient;
 use DrevOps\BehatSteps\Extension\Http\SiteHttpBrowser;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\DependencyInjection\Definition;
@@ -47,9 +48,10 @@ final class BrowserKitFactory extends UpstreamBrowserKitFactory {
     $browser = $driver->getArgument(0);
     $client = new Definition(HttpClientInterface::class, [$browser->getArgument(0), $options, '%mink.base_url%']);
     $client->setFactory([HttpClientFactory::class, 'withSiteCredentials']);
+    $session_client = new Definition(SessionHttpClient::class, [$client, $options]);
 
     $browser->setClass(SiteHttpBrowser::class);
-    $browser->setArguments([$client, NULL, new Definition(ScopedCookieJar::class), '%mink.base_url%']);
+    $browser->setArguments([$session_client, NULL, new Definition(ScopedCookieJar::class), '%mink.base_url%']);
 
     $this->sessionOptions[] = ['driver' => $driver, 'options' => $options];
 

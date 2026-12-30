@@ -21,7 +21,10 @@ use DrevOps\BehatSteps\Extension\Auth\AuthenticatorInterface;
 use DrevOps\BehatSteps\Extension\Auth\BasicAuthenticator;
 use DrevOps\BehatSteps\Extension\Auth\FastLogoutInterface;
 use DrevOps\BehatSteps\Extension\Auth\UrlLoginInterface;
+use DrevOps\BehatSteps\Extension\Browser\Driver\TextInputDriverInterface;
 use DrevOps\BehatSteps\Extension\Registry\BackendRegistryInterface;
+use DrevOps\BehatSteps\Extension\Registry\SavedValueRegistry;
+use DrevOps\BehatSteps\Extension\Registry\SavedValueRegistryInterface;
 use DrevOps\BehatSteps\Extension\Registry\UserRegistry;
 use DrevOps\BehatSteps\Extension\Registry\UserRegistryInterface;
 use DrevOps\BehatSteps\Tests\UnitTestCase;
@@ -175,6 +178,123 @@ class AuthenticatorTest extends UnitTestCase {
     yield 'defaults to name when not configured' => [NULL, 'admin'];
     yield 'explicit name uses name' => ['name', 'admin'];
     yield 'mail uses mail' => ['mail', 'admin@example.com'];
+  }
+
+  /**
+   * Tests a login page with a file input in place of a login field.
+   *
+   * @param string $file_field
+   *   The field that is a file input.
+   * @param array<int, string> $expected
+   *   The fields filled before the login stops.
+   */
+  #[DataProvider('dataProviderLoginFillsNoFileInput')]
+  public function testLoginFillsNoFileInput(string $file_field, array $expected): void {
+    $page = $this->createMock(DocumentElement::class);
+    $page->method('findField')->willReturnCallback(function (string $locator) use ($file_field): NodeElement {
+      $field = $this->createStub(NodeElement::class);
+      $field->method('getAttribute')->willReturn($locator === $file_field ? 'file' : 'text');
+      $field->method('findAll')->willReturn([]);
+
+      return $field;
+    });
+    $filled = [];
+    $page->method('fillField')->willReturnCallback(static function (string $field) use (&$filled): void {
+      $filled[] = $field;
+    });
+
+    try {
+      $this->createAuthenticator($this->createSessionMock($page))->login(new EntityStub('user', NULL, ['name' => 'admin', 'pass' => 'password']));
+      $this->fail('A file input was filled.');
+    }
+    catch (\RuntimeException $exception) {
+      $this->assertSame(sprintf('The login field "%s" is a file input.', $file_field), $exception->getMessage());
+    }
+
+    $this->assertSame($expected, $filled);
+  }
+
+  public static function dataProviderLoginFillsNoFileInput(): \Iterator {
+    yield 'user name' => ['Username', []];
+    yield 'password' => ['Password', ['Username']];
+  }
+
+  public function testLoginRejectsPathOnDriverThatCannotTypeIt(): void {
+    $page = $this->createMock(DocumentElement::class);
+    $page->expects($this->never())->method('fillField');
+
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage('cannot type a file path into the login field "Username".');
+
+    $this->createAuthenticator($this->createSessionMock($page))->login(new EntityStub('user', NULL, ['name' => '/a.txt', 'pass' => 'password']));
+  }
+
+  /**
+   * Tests the credentials a driver that cannot type them as text receives.
+   *
+   * @param string $pass
+   *   The password of the user, with its tokens.
+   * @param array<int, string> $expected
+   *   The fields filled.
+   */
+  #[DataProvider('dataProviderLoginTypesNoSavedValueOnOtherDriver')]
+  public function testLoginTypesNoSavedValueOnOtherDriver(string $pass, array $expected): void {
+    $registry = new SavedValueRegistry();
+    $registry->set('pass', 'secret');
+    $user = new EntityStub('user', NULL, ['name' => $registry->substitute('admin'), 'pass' => $registry->substitute($pass)]);
+    // The user comes from an earlier step.
+    $registry->clearSubstitutions();
+
+    $filled = [];
+    $page = $this->createMock(DocumentElement::class);
+    $page->method('findButton')->willReturn($this->createStub(NodeElement::class));
+    $page->method('has')->willReturn(TRUE);
+    $page->method('fillField')->willReturnCallback(static function (string $field) use (&$filled): void {
+      $filled[] = $field;
+    });
+    $session = $this->createSessionMock($page);
+    // @phpstan-ignore method.notFound
+    $session->method('isStarted')->willReturn(TRUE);
+
+    try {
+      $this->createAuthenticator($session, NULL, NULL, NULL, $registry)->login($user);
+    }
+    catch (\RuntimeException $exception) {
+      $this->assertStringContainsString('cannot fill the login field "Password" with a saved value', $exception->getMessage());
+    }
+
+    $this->assertSame($expected, $filled);
+  }
+
+  public static function dataProviderLoginTypesNoSavedValueOnOtherDriver(): \Iterator {
+    yield 'saved password' => ['{{ pass }}', ['Username']];
+    yield 'written password' => ['written', ['Username', 'Password']];
+  }
+
+  public function testLoginTypesTheCredentialsAsText(): void {
+    $is_text = FALSE;
+    /** @var \Behat\Mink\Driver\DriverInterface&\PHPUnit\Framework\MockObject\MockObject $driver */
+    $driver = $this->createMockForIntersectionOfInterfaces([DriverInterface::class, TextInputDriverInterface::class]);
+    $driver->method('fillAsText')->willReturnCallback(static function (callable $fill) use (&$is_text): void {
+      $is_text = TRUE;
+      $fill();
+      $is_text = FALSE;
+    });
+    $filled = [];
+    $page = $this->createMock(DocumentElement::class);
+    $page->method('findButton')->willReturn($this->createStub(NodeElement::class));
+    $page->method('has')->willReturn(TRUE);
+    $page->method('fillField')->willReturnCallback(static function (string $field, string $value) use (&$filled, &$is_text): void {
+      $filled[$field] = [$value, $is_text];
+    });
+
+    $session = $this->createSessionMock($page, $driver);
+    // @phpstan-ignore method.notFound
+    $session->method('isStarted')->willReturn(TRUE);
+
+    $this->createAuthenticator($session)->login(new EntityStub('user', NULL, ['name' => '/a.txt', 'pass' => '/b.txt']));
+
+    $this->assertSame(['Username' => ['/a.txt', TRUE], 'Password' => ['/b.txt', TRUE]], $filled);
   }
 
   public function testLoginThrowsWhenNoSubmitButton(): void {
@@ -1144,8 +1264,10 @@ class AuthenticatorTest extends UnitTestCase {
    *   Optional backend registry override.
    * @param array<string, mixed>|null $parameters
    *   Optional extension parameters override.
+   * @param \DrevOps\BehatSteps\Extension\Registry\SavedValueRegistryInterface $saved_value_registry
+   *   The saved value registry.
    */
-  protected function createAuthenticator(?Session $session = NULL, ?UserRegistryInterface $user_registry = NULL, ?BackendRegistryInterface $backend_registry = NULL, ?array $parameters = NULL): Authenticator {
+  protected function createAuthenticator(?Session $session = NULL, ?UserRegistryInterface $user_registry = NULL, ?BackendRegistryInterface $backend_registry = NULL, ?array $parameters = NULL, SavedValueRegistryInterface $saved_value_registry = new SavedValueRegistry()): Authenticator {
     $session ??= $this->createSessionMock();
     $mink = new Mink(['default' => $session]);
     $mink->setDefaultSessionName('default');
@@ -1156,7 +1278,8 @@ class AuthenticatorTest extends UnitTestCase {
           $backend_registry ?? $this->createBackendRegistryMock(),
           new BasicAuthenticator($mink, static::MINK_PARAMS),
           static::MINK_PARAMS,
-          $parameters ?? static::EXTENSION_PARAMS
+          $parameters ?? static::EXTENSION_PARAMS,
+          $saved_value_registry
       );
   }
 

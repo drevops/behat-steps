@@ -18,7 +18,7 @@ When no step says what a scenario needs, an AI coding agent can write a step of 
 | [DropzoneTrait](#dropzonetrait) | 1 | Simulate a real multi-file drag-and-drop gesture onto a Dropzone target. |
 | [ElementTrait](#elementtrait) | 11 | Interact with HTML elements using CSS selectors and DOM attributes. |
 | [FieldTrait](#fieldtrait) | 17 | Manipulate form fields and verify widget functionality. |
-| [FileDownloadTrait](#filedownloadtrait) | 8 | Test file download functionality with content verification. |
+| [FileDownloadTrait](#filedownloadtrait) | 10 | Test file download functionality with content verification. |
 | [IframeTrait](#iframetrait) | 1 | Switch between iframes and the root document. |
 | [JavascriptTrait](#javascripttrait) | 2 | Automatically detect JavaScript errors during test execution. |
 | [JsonTrait](#jsontrait) | 10 | Assert JSON responses with path, document and schema checks. |
@@ -31,7 +31,7 @@ When no step says what a scenario needs, an AI coding agent can write a step of 
 | [RandomTrait](#randomtrait) | 10 | Replace random-value tokens in step arguments and table cells. |
 | [RegionTrait](#regiontrait) | 4 | Interact with and assert against named page regions. |
 | [ResponsiveTrait](#responsivetrait) | 7 | Test responsive layouts with viewport control. |
-| [RestTrait](#resttrait) | 9 | Test REST APIs with lightweight steps. |
+| [RestTrait](#resttrait) | 10 | Test REST APIs with lightweight steps. |
 | [StorageTrait](#storagetrait) | 6 | Set, remove and assert the browser's local and session storage items. |
 | [TableTrait](#tabletrait) | 10 | Interact with HTML table elements and assert their content. |
 | [WaitTrait](#waittrait) | 8 | Wait for time to pass, AJAX to finish or the page to change. |
@@ -1097,6 +1097,24 @@ Find the first line of the downloaded file that contains a string
 </details>
 
 <details>
+  <summary><code>public function fileDownloadGetMaxDuration(): int</code></summary>
+
+<br/>
+Get the longest time, in seconds, a file download may take in total
+<br/><br/>
+
+</details>
+
+<details>
+  <summary><code>public function fileDownloadGetMaxSize(): int</code></summary>
+
+<br/>
+Get the size, in megabytes, of the largest file a download may fetch
+<br/><br/>
+
+</details>
+
+<details>
   <summary><code>public function fileDownloadGetTempDir(): string</code></summary>
 
 <br/>
@@ -1917,6 +1935,15 @@ Get the scalar at a JSON path in the last REST response
 
 <br/>
 Get the time the last REST response took to arrive
+<br/><br/>
+
+</details>
+
+<details>
+  <summary><code>public function restGetTrustedHosts(): array</code></summary>
+
+<br/>
+Get the hosts that a REST request can take its headers and body to
 <br/><br/>
 
 </details>

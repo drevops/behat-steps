@@ -7,6 +7,7 @@ namespace DrevOps\BehatSteps\Extension\Http;
 use Symfony\Component\BrowserKit\CookieJar;
 use Symfony\Component\BrowserKit\History;
 use Symfony\Component\BrowserKit\HttpBrowser;
+use Symfony\Component\BrowserKit\Response;
 use Symfony\Component\DomCrawler\Crawler;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
@@ -21,9 +22,40 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
  * 'Authorization' and 'Cookie' headers of a request never follow such a
  * redirect, and one that leads to the site gets the site's own credentials only.
  *
+ * A request to another origin than the last page's gets the scheme and host of
+ * that page as its 'Referer', as a browser sends it.
+ *
  * @see \DrevOps\BehatSteps\Extension\Http\HttpClientFactory::withSiteCredentials()
  */
 class SiteHttpBrowser extends HttpBrowser {
+
+  /**
+   * Server parameter of a request that takes no identity of the session.
+   */
+  public const string OMIT_IDENTITY = 'BEHAT_STEPS_OMIT_IDENTITY';
+
+  /**
+   * The memory that parsing a UTF-8 page takes, in copies of its body.
+   */
+  protected const int PARSE_COPIES = 5;
+
+  /**
+   * The memory that parsing a page in another encoding takes.
+   *
+   * The crawler writes each byte outside ASCII as up to 8 characters, and
+   * holds the result twice.
+   */
+  protected const int PARSE_COPIES_ENCODED = 16;
+
+  /**
+   * The client that adds the options of a declared session, or NULL for none.
+   */
+  protected readonly ?SessionHttpClient $sessionClient;
+
+  /**
+   * The client that limits the responses, or NULL for none.
+   */
+  protected readonly ?LimitedHttpClient $limitedClient;
 
   /**
    * The origin of the site, or NULL when the base URL names no host.
@@ -57,6 +89,8 @@ class SiteHttpBrowser extends HttpBrowser {
   public function __construct(HttpClientInterface $client, ?History $history = NULL, ?CookieJar $cookie_jar = NULL, ?string $base_url = NULL) {
     parent::__construct($client, $history, $cookie_jar);
 
+    $this->sessionClient = $client instanceof SessionHttpClient ? $client : NULL;
+    $this->limitedClient = $client instanceof LimitedHttpClient ? $client : NULL;
     $this->siteOrigin = SiteUrl::findOrigin((string) $base_url);
     // The client matches a host with other characters in its encoded form, so
     // it sends the credentials of such a host only from the URL.
@@ -87,6 +121,10 @@ class SiteHttpBrowser extends HttpBrowser {
     $persistent = $this->server;
     $is_cross_origin = $this->redirectingOrigin !== NULL && $this->redirectingOrigin !== $origin;
 
+    if ($this->redirectingOrigin === NULL) {
+      $this->limitedClient?->restart();
+    }
+
     // The parent class merges the persistent parameters into those given.
     if ($is_cross_origin) {
       $server = $this->removeHeaders($server, ['HTTP_AUTHORIZATION', 'HTTP_COOKIE']);
@@ -94,6 +132,17 @@ class SiteHttpBrowser extends HttpBrowser {
     }
 
     $this->redirectingOrigin = NULL;
+
+    // The parent class sends the whole URL of the last page, and repeats the
+    // header on a redirect. A header that the caller sets stays as it is.
+    if (!isset($this->server['HTTP_REFERER']) && ($is_cross_origin || !isset($server['HTTP_REFERER']))) {
+      $referer = $server['HTTP_REFERER'] ?? ($this->getHistory()->isEmpty() ? '' : $this->getHistory()->current()->getUri());
+      $referer_origin = SiteUrl::findOrigin((string) $referer);
+
+      if ($referer_origin !== NULL && $referer_origin !== $origin) {
+        $server['HTTP_REFERER'] = $referer_origin . '/';
+      }
+    }
 
     if ($this->siteCredentials !== NULL && $origin === $this->siteOrigin) {
       $credentials = SiteUrl::findCredentials($url) ?? $this->siteCredentials;
@@ -117,6 +166,36 @@ class SiteHttpBrowser extends HttpBrowser {
     finally {
       $this->server = $persistent;
     }
+  }
+
+  /**
+   * {@inheritdoc}
+   *
+   * A limited response whose parsing does not fit in the memory gets an empty
+   * crawler. Its body stays complete.
+   */
+  protected function createCrawlerFromContent(string $uri, string $content, string $type): ?Crawler {
+    $memory_limit = ini_parse_quantity(ini_get('memory_limit'));
+    $is_utf8 = preg_match('//u', $content) === 1 && preg_match('/<meta[^>]+charset *= *["\']?(?!utf-?8)/i', $content) === 0;
+    $copies = $is_utf8 ? self::PARSE_COPIES : self::PARSE_COPIES_ENCODED;
+
+    if ($this->limitedClient instanceof LimitedHttpClient && $memory_limit > 0 && memory_get_usage(TRUE) + $copies * strlen($content) > $memory_limit) {
+      return new Crawler(NULL, $uri);
+    }
+
+    return parent::createCrawlerFromContent($uri, $content, $type);
+  }
+
+  /**
+   * {@inheritdoc}
+   *
+   * @param \Symfony\Component\BrowserKit\Request $request
+   *   The request to send.
+   */
+  protected function doRequest(object $request): Response {
+    $this->sessionClient?->omitIdentity((bool) ($request->getServer()[self::OMIT_IDENTITY] ?? FALSE));
+
+    return parent::doRequest($request);
   }
 
   /**

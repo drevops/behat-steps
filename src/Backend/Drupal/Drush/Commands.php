@@ -46,6 +46,20 @@ class Commands implements CommandsInterface {
   ];
 
   /**
+   * The code that sets a password read from the standard input.
+   *
+   * It prints 'changed', 'missing' when no user matches, or 'no input' when
+   * the standard input holds no JSON.
+   */
+  protected const string PASSWORD_CODE = '$input = json_decode((string) stream_get_contents(STDIN), TRUE);'
+    . ' if (!is_array($input)) { return "no input"; }'
+    . ' $storage = \Drupal::entityTypeManager()->getStorage("user");'
+    . ' $account = isset($input["uid"]) ? $storage->load($input["uid"]) : current($storage->loadByProperties(["name" => $input["name"]]));'
+    . ' if (!$account || $account->isAnonymous()) { return "missing"; }'
+    . ' $account->setPassword(base64_decode($input["pass"]))->save();'
+    . ' return "changed";';
+
+  /**
    * Sets the runner and the random generator, and registers default aliases.
    *
    * @param \DrevOps\BehatSteps\Backend\Drupal\Capability\DrushCapabilityInterface $runner
@@ -369,10 +383,10 @@ class Commands implements CommandsInterface {
   /**
    * {@inheritdoc}
    *
-   * 'user:create' takes only a name, a password and an email. A 'status' of
-   * 0 runs 'user:block' after it, and a value named after a registered user
-   * alias is left to the alias. Any other value is rejected before an
-   * account is created.
+   * 'user:create' receives the name and the email. The password is set after
+   * it, as 'changePassword()' does. A 'status' of 0 runs 'user:block', and a
+   * value named after a registered user alias is left to the alias. Any other
+   * value is rejected before an account is created.
    *
    * @throws \DrevOps\BehatSteps\Backend\Exception\UnsupportedBackendActionException
    *   When the stub carries a value no Drush command sets.
@@ -400,12 +414,7 @@ class Commands implements CommandsInterface {
     }
 
     $arguments = [(string) $stub->getValue('name')];
-    $options = [
-      'password' => (string) $stub->getValue('pass'),
-      'mail' => (string) $stub->getValue('mail'),
-    ];
-
-    $result = $this->drush('user:create', $arguments, $options);
+    $result = $this->drush('user:create', $arguments, ['mail' => (string) $stub->getValue('mail')]);
     $uid = $this->parseUserId($result);
 
     if (!$uid) {
@@ -414,8 +423,17 @@ class Commands implements CommandsInterface {
 
     $stub->setValue('uid', $uid);
 
+    $password = (string) $stub->getValue('pass');
+
+    if ($password !== '') {
+      $this->changeCreatedUser($stub, 'set the password of', fn() => $this->changePassword('uid', (string) $uid, $password));
+    }
+
     if (in_array($status, [0, '0', FALSE], TRUE)) {
-      $this->blockCreatedUser($stub);
+      $this->changeCreatedUser($stub, 'block', function () use ($stub): void {
+        [$arguments, $lookup] = $this->buildUserLookup($stub);
+        $this->drush('user:block', $arguments, $lookup);
+      });
     }
 
     // The stub stays unsaved, because Drush runs in another process and
@@ -430,29 +448,33 @@ class Commands implements CommandsInterface {
   }
 
   /**
-   * Blocks a user 'createUser()' has just created.
+   * Changes a user 'createUser()' has just created.
    *
    * A failed create returns no stub, so the account is deleted here when the
-   * block fails.
+   * change fails.
    *
    * @param \DrevOps\BehatSteps\Backend\Entity\EntityStubInterface $stub
    *   The stub of the new user, carrying its 'name' and 'uid' values.
+   * @param string $action
+   *   What the change does, as a phrase completing "Drush could not ... the
+   *   user".
+   * @param callable(): void $change
+   *   Runs the change.
    *
    * @throws \RuntimeException
-   *   When 'user:block' fails. The message names the delete failure as well
+   *   When the change fails. The message names the delete failure as well
    *   when the account could not be deleted.
    */
-  protected function blockCreatedUser(EntityStubInterface $stub): void {
+  protected function changeCreatedUser(EntityStubInterface $stub, string $action, callable $change): void {
     try {
-      [$arguments, $lookup] = $this->buildUserLookup($stub);
-      $this->drush('user:block', $arguments, $lookup);
+      $change();
     }
-    catch (\RuntimeException $exception) {
+    catch (\Exception $exception) {
       try {
         $this->deleteUser($stub);
       }
       catch (\RuntimeException $cleanup_exception) {
-        throw new \RuntimeException(sprintf('Drush could not block the user "%s", and could not delete it either. %s %s', $stub->getValue('name'), $exception->getMessage(), $cleanup_exception->getMessage()), 0, $exception);
+        throw new \RuntimeException(sprintf('Drush could not %s the user "%s", and could not delete it either. %s %s', $action, $stub->getValue('name'), $exception->getMessage(), $cleanup_exception->getMessage()), 0, $exception);
       }
 
       throw $exception;
@@ -669,23 +691,57 @@ class Commands implements CommandsInterface {
 
   /**
    * {@inheritdoc}
-   *
-   * 'user:password' takes only a name, so a stub without a 'name' value is
-   * looked up by its id first. An account without a name, such as the
-   * anonymous one, is rejected.
    */
   public function setUserPassword(EntityStubInterface $stub, string $password): void {
-    $name = $stub->getValue('name');
+    [$key, $value] = $this->resolveUserIdentifier($stub);
 
-    if (!is_string($name) || $name === '') {
-      $name = (string) ($this->readUserInformation($stub)['name'] ?? '');
+    $this->changePassword($key, $value, $password);
+  }
+
+  /**
+   * Sets the password of an account.
+   *
+   * 'user:create' and 'user:password' take a password only as an argument.
+   * Evaluated code reads it from the standard input, and Drush runs that on
+   * every supported major and through a remote site alias.
+   *
+   * @param string $key
+   *   What identifies the account: 'uid' or 'name'.
+   * @param string $value
+   *   The id or the name.
+   * @param string $password
+   *   The password.
+   *
+   * @throws \RuntimeException
+   *   When no user has the id or the name, the runner passes no standard
+   *   input, or Drush does not confirm the change.
+   */
+  protected function changePassword(string $key, string $value, string $password): void {
+    if (!$this->runner instanceof InputRunnerInterface) {
+      throw new \RuntimeException(sprintf('Cannot set the password of the user "%s": the Drush runner "%s" does not implement "%s".', $value, $this->runner::class, InputRunnerInterface::class));
     }
 
-    if ($name === '') {
-      throw new \RuntimeException(sprintf('Cannot set the password of the user "%s": Drush printed no name for the account.', $this->resolveUserIdentifier($stub)[1]));
+    $input = json_encode([$key => $value, 'pass' => base64_encode($password)], JSON_THROW_ON_ERROR);
+    $result = $this->runner->drushResultWithInput($input, 'php:eval', [self::PASSWORD_CODE], ['format' => 'json']);
+    // Drush prints a string with or without its JSON quotes, and PHP can print
+    // a notice before it.
+    $answer = preg_match('/(?:^|\n)"?(changed|missing|no input)"?\s*\z/', $result->output, $matches) === 1 ? $matches[1] : NULL;
+
+    if ($result->exitCode === 0 && $answer === 'changed') {
+      return;
     }
 
-    $this->drush('user:password', [$name, $password]);
+    if ($answer === 'missing') {
+      throw new \RuntimeException(sprintf('Cannot set the password of the user "%s": the user does not exist.', $value));
+    }
+
+    if ($answer === 'no input') {
+      throw new \RuntimeException(sprintf('Cannot set the password of the user "%s": the command received no standard input. Set the site alias up to forward it, as "kubectl.interactive: true" does for Kubernetes.', $value));
+    }
+
+    $output = str_replace([$input, base64_encode($password), $password], '[password]', trim($result->output . ' ' . $result->errorOutput));
+
+    throw new \RuntimeException(sprintf('Drush did not set the password of the user "%s". It exited with code %d. Output: %s', $value, $result->exitCode, $output));
   }
 
   /**
@@ -758,24 +814,16 @@ class Commands implements CommandsInterface {
    * value in the data row.
    */
   protected function parseUserId(string $info): ?int {
-    if (preg_match('/User ID\s+:\s+(\d+)/', $info, $matches) === 1) {
+    // A name in the table can hold the text of the key-value format.
+    if (preg_match('/\A\s*User ID\s+:\s+(\d+)/', $info, $matches) === 1) {
       return (int) $matches[1];
     }
 
     if (preg_match('/User ID/', $info) === 1) {
       $lines = explode("\n", trim($info));
 
+      // Only the row of the account starts with digits.
       foreach ($lines as $line) {
-        $trimmed = trim($line, " \t\n\r\0\x0B-");
-
-        if ($trimmed === '') {
-          continue;
-        }
-
-        if (str_contains($trimmed, 'User ID')) {
-          continue;
-        }
-
         if (preg_match('/^\s*(\d+)\s/', $line, $matches) === 1) {
           return (int) $matches[1];
         }
@@ -1030,6 +1078,8 @@ class Commands implements CommandsInterface {
    *   When the command exits with a non-zero status.
    */
   protected function drush(string $command, array $arguments = [], array $options = []): string {
+    $this->assertPositionalArguments($command, $arguments);
+
     return $this->runner->drush($command, $arguments, $options);
   }
 
@@ -1047,7 +1097,28 @@ class Commands implements CommandsInterface {
    *   The exit code together with the captured stdout and stderr.
    */
   protected function drushResult(string $command, array $arguments = [], array $options = []): DrushResult {
+    $this->assertPositionalArguments($command, $arguments);
+
     return $this->runner->drushResult($command, $arguments, $options);
+  }
+
+  /**
+   * Asserts that Drush reads no positional argument as an option.
+   *
+   * @param string $command
+   *   The Drush command to execute.
+   * @param array<int, string> $arguments
+   *   Positional arguments to pass to Drush.
+   *
+   * @throws \RuntimeException
+   *   When an argument starts with '-'.
+   */
+  protected function assertPositionalArguments(string $command, array $arguments): void {
+    foreach ($arguments as $argument) {
+      if (str_starts_with($argument, '-')) {
+        throw new \RuntimeException(sprintf('Drush command "%s" would read the argument "%s" as an option, because it starts with "-".', $command, $argument));
+      }
+    }
   }
 
   /**

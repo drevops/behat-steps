@@ -35,6 +35,7 @@ custom_edit_url: null
 | Option | Type | Default | Tag | Description |
 | --- | --- | --- | --- | --- |
 | `rest.enabled` | boolean | `TRUE` | `@behat-steps-skip:RestTrait` | If `TRUE`, clears the REST headers before each scenario. If `FALSE`, they aren't cleared, which changes nothing, because Behat builds a new context for each scenario and its headers start empty. |
+| `rest.trusted_hosts` | map | `[]` | - | The hosts, besides the site itself, that keep the headers, the credentials and the body of a REST request when a saved value or a redirect takes the request there. The site is the scheme, host and port the request starts from, with or without `www.`, so list a subdomain, or the host itself when it uses another port. An entry is a whole host name, without a scheme, a port, a path or a wildcard, and it matches every port. Every listed host receives the API tokens and the data of the suite, so list only hosts you control. A redirect to another host drops the `Authorization` and `Cookie` headers even when the list holds that host. |
 
 ## Steps
 

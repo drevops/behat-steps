@@ -15,6 +15,7 @@ use DrevOps\BehatSteps\Backend\Drupal\Capability\QueueItemCapabilityInterface;
 use DrevOps\BehatSteps\Extension\Config\Option;
 use DrevOps\BehatSteps\Extension\Prerequisite\Prerequisite;
 use DrevOps\BehatSteps\Steps\Exception\AssertionException;
+use DrevOps\BehatSteps\Steps\Helper\Web\SavedValueTrait;
 use DrevOps\BehatSteps\Steps\Helper\Web\StringTrait;
 
 /**
@@ -33,6 +34,7 @@ use DrevOps\BehatSteps\Steps\Helper\Web\StringTrait;
  */
 trait QueueTrait {
 
+  use SavedValueTrait;
   use StringTrait;
 
   /**
@@ -271,16 +273,57 @@ trait QueueTrait {
    *   The decoded data, with objects as associative arrays.
    *
    * @throws \RuntimeException
-   *   When the data is not valid JSON.
+   *   When the data is not valid JSON, or a saved value outside a JSON string
+   *   is more than 1 number, boolean, string or null.
    */
   protected function queueDecodeData(string $data): mixed {
-    $decoded = json_decode($data, TRUE);
+    $decoded = json_decode($this->queueEscapeSavedValues($data), TRUE);
 
     if (json_last_error() !== JSON_ERROR_NONE) {
       throw new \RuntimeException(sprintf('The "data" value is not valid JSON: %s.', json_last_error_msg()));
     }
 
     return $decoded;
+  }
+
+  /**
+   * Escape the saved values in JSON data, so none of them adds to its shape.
+   *
+   * @param string $data
+   *   The JSON data, as the step received it.
+   *
+   * @return string
+   *   The JSON data, with each saved value inside a string as text.
+   *
+   * @throws \RuntimeException
+   *   When a saved value outside a JSON string is an object, an array or no
+   *   JSON.
+   */
+  protected function queueEscapeSavedValues(string $data): string {
+    $saved_values = [];
+    $written = $this->savedValueReplace($data, static function (string $saved_value) use (&$saved_values): string {
+      $placeholder = "\1" . count($saved_values) . "\2";
+      $saved_values[$placeholder] = $saved_value;
+
+      return $placeholder;
+    });
+
+    if ($written === NULL) {
+      return $data;
+    }
+
+    $unquoted = (string) preg_replace('/"(?:[^"\\\\]|\\\\.)*"/s', '', $written);
+
+    foreach ($saved_values as $placeholder => $saved_value) {
+      if (!str_contains($unquoted, $placeholder)) {
+        $saved_values[$placeholder] = substr((string) json_encode($saved_value, JSON_INVALID_UTF8_SUBSTITUTE), 1, -1);
+      }
+      elseif (!is_scalar(json_decode($saved_value)) && trim($saved_value) !== 'null') {
+        throw new \RuntimeException(sprintf('The saved value "%s" would change the shape of the "data" value. Put its token inside a JSON string.', $saved_value));
+      }
+    }
+
+    return strtr($written, $saved_values);
   }
 
   /**

@@ -865,6 +865,42 @@ class AccessibilityTraitTest extends UnitTestCase {
     $this->assertStringContainsString('<td>' . htmlspecialchars($reason, ENT_QUOTES) . '</td>', $report);
   }
 
+  public function testResultTextIsSanitizedInTheMessageAndEveryReport(): void {
+    $url = 'http://bob:pw@nginx:8080/user/reset/1/1700000000/aB-c_d/login';
+    $html = '<a href="http://example.com/user/reset/1/1700000000/aB-c_d/login">' . "\x1B[31m##[error]</a>";
+    $violation = static::createRawViolation();
+    $violation['violations'][0]['nodes'] = [['target' => [['#host', "a\x1B"]], 'html' => $html]];
+    $sweep = static::createSweep([$url => $violation]);
+
+    try {
+      $sweep->accessibilityAssessPages([$url], 'wcag2a');
+      $this->fail('The sweep should fail on violations.');
+    }
+    catch (ExpectationException $exception) {
+      $output = $exception->getMessage();
+    }
+
+    $sweep->callAggregateCapture('/captured/dir');
+    $output .= $sweep->accessibilityRenderHtmlSections() . $sweep->callRenderJunit() . static::renderSample(AccessibilityTraitSweepTestImplementation::testGetAggregate(), '2026-01-02 03:04');
+
+    $this->assertStringNotContainsString('aB-c_d', $output);
+    $this->assertStringNotContainsString('bob:pw', $output);
+    $this->assertStringNotContainsString("\x1B", $output);
+    $this->assertStringNotContainsString('##[error]', $output);
+    $this->assertSame('http://nginx:8080/user/reset/1/1700000000/***/login', $sweep->testGetResults()[0]['url']);
+    $this->assertSame($url, $sweep->testGetLastCheckedUrl());
+  }
+
+  public function testUrlOfSkippedPageIsSanitized(): void {
+    $url = 'http://bob:pw@nginx:8080/broken';
+    $sweep = static::createSweep([$url => new \RuntimeException('Engine failed.')]);
+    $sweep->testSetAutoMode(TRUE);
+
+    $sweep->accessibilityAssessPages([$url, '/'], 'wcag2a');
+
+    $this->assertSame([['url' => 'http://nginx:8080/broken', 'reason' => 'Engine failed.']], $sweep->testGetSkippedPages());
+  }
+
   public function testAggregateOmitsSkippedSectionWithoutSkippedPages(): void {
     $this->assertStringNotContainsString('Pages not assessed', static::renderSample(static::createSampleAggregate(), '2026-01-02 03:04'));
   }

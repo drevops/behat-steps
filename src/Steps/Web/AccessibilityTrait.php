@@ -1179,9 +1179,10 @@ trait AccessibilityTrait {
 
     $raw = $this->accessibilityRunEngine($rules);
     $url = $this->getSession()->getCurrentUrl();
-    $normalized = $this->accessibilityApplyBaseline($this->accessibilityNormalizeResults($raw), $url);
+    $normalized = $this->accessibilitySanitizeResult($this->accessibilityApplyBaseline($this->accessibilityNormalizeResults($raw), $url));
 
-    $this->accessibilityResults[] = ['url' => $url, 'rules' => $rules, 'result' => $normalized];
+    $printed_url = OutputSanitizer::sanitize($url);
+    $this->accessibilityResults[] = ['url' => $printed_url, 'rules' => $rules, 'result' => $normalized];
     $this->accessibilityLastCheckedUrl = $url;
 
     if ($this->accessibilityGetPrintCli()) {
@@ -1191,11 +1192,28 @@ trait AccessibilityTrait {
         count($normalized['accepted']),
         count($normalized['passes'] ?? []),
         count($normalized['incomplete'] ?? []),
-        $rules
+        OutputSanitizer::sanitize($rules)
       ));
     }
 
     return $normalized;
+  }
+
+  /**
+   * Sanitize the text of a result, which a report quotes.
+   *
+   * @param array<string, mixed> $result
+   *   The normalized result.
+   *
+   * @return array<string, mixed>
+   *   The result without secrets and control characters.
+   */
+  protected function accessibilitySanitizeResult(array $result): array {
+    array_walk_recursive($result, static function (mixed &$value): void {
+      $value = is_string($value) ? OutputSanitizer::sanitize($value) : $value;
+    });
+
+    return $result;
   }
 
   /**
@@ -1537,10 +1555,12 @@ JS;
       try {
         $this->getSession()->visit($url);
         $result = $this->accessibilityAssess($rules);
-        $results[] = ['url' => $this->accessibilityLastCheckedUrl, 'rules' => $rules, 'result' => $result];
+        $assessed_url = OutputSanitizer::sanitize($this->accessibilityLastCheckedUrl);
+        $results[] = ['url' => $assessed_url, 'rules' => $rules, 'result' => $result];
       }
       catch (\Exception $exception) {
-        $skipped[] = ['url' => $url, 'reason' => OutputSanitizer::sanitize($exception->getMessage())];
+        $reason = OutputSanitizer::sanitize($exception->getMessage());
+        $skipped[] = ['url' => OutputSanitizer::sanitize($url), 'reason' => $reason];
       }
     }
 

@@ -10,6 +10,7 @@ use Behat\Mink\Exception\ExpectationException;
 use Behat\Step\Then;
 use Behat\Step\When;
 use DrevOps\BehatSteps\Steps\Helper\Web\HeadingTrait;
+use DrevOps\BehatSteps\Steps\Helper\Web\SavedValueTrait;
 
 /**
  * Interact with and assert against named page regions.
@@ -28,6 +29,7 @@ use DrevOps\BehatSteps\Steps\Helper\Web\HeadingTrait;
 trait RegionTrait {
 
   use HeadingTrait;
+  use SavedValueTrait;
 
   /**
    * Click a link within a region.
@@ -80,7 +82,15 @@ trait RegionTrait {
    */
   #[When('I fill in the field :field with :value in the region :region')]
   public function regionFillField(string $field, string $value, string $region): void {
-    $this->regionGet($region)->fillField($field, $value);
+    $region_element = $this->regionGet($region);
+    $element = $region_element->findField($field);
+
+    if (!$element instanceof NodeElement) {
+      throw new ElementNotFoundException($this->getSession()->getDriver(), 'form field', 'id|name|label|value|placeholder', $field);
+    }
+
+    $this->savedValueRequireTextInput($element, $value);
+    $region_element->fillField($field, $value);
   }
 
   /**

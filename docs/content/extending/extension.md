@@ -66,7 +66,7 @@ To add the extension:
 
 The 2 extension points in this section are meant for package authors. To decorate the transport for 1 context, use [a context override](steps.md#a-context-override-a-flaky-staging-server).
 
-To give every context another HTTP client, such as a tracing client for debugging or a mock client for offline tests, replace the `behat_steps.http_client_factory` service. The container builds your class with the shared transport and the base URL. Your class implements `HttpClientFactoryInterface`, and extending the shipped `HttpClientFactory` keeps the rules that [HTTP clients](../guides/http-clients.md#the-rules-the-clients-follow) describes:
+To give every context another HTTP client, such as a tracing client for debugging or a mock client for offline tests, replace the `behat_steps.http_client_factory` service. The container builds your class with the shared transport, the base URL and the `max_duration` of the `browserkit_http` session, or `NULL` when the session sets none. Your class implements `HttpClientFactoryInterface`, and extending the shipped `HttpClientFactory` keeps the rules that [HTTP clients](../guides/http-clients.md#the-rules-the-clients-follow) describes:
 
 ```php
 public function process(ContainerBuilder $container): void {
@@ -84,6 +84,14 @@ $this->getBrowserCapabilityResolver()
 
 Each context keeps its own resolver, so register the adapter in every context that needs it. The resolver tries your adapter ahead of the shipped ones. [Capabilities of the browser driver](../../../MIGRATION.md#capabilities-of-the-browser-driver) covers writing the adapter itself.
 
+A browser driver that types text into a real browser, other than Mink's own `Selenium2Driver`, also implements `TextInputDriverInterface`. While `fillAsText()` runs its callback, `setValue()` must type a file path as text and never attach the file. Without the interface, these fail on that driver:
+
+- A step that fills a form field with a saved value.
+- A login when the user name or the password is a file path or can hold a saved value. A login with credentials that your feature file writes, or with the random ones a step makes, works.
+- A step that appends to a WYSIWYG field that already has content, when the driver has no JavaScript capability.
+
+A login recognizes a saved value in the text a step receives and in the users that `authCreateUser()` creates. A value of such a user stays refused in the later scenarios of the run, unless a step there writes it. When your own PHP code reads a user name or a password from the page, or changes a saved value and keeps it for a later step, the login can't recognize it, so don't pass such text to `authLogin()` on that driver.
+
 ## Swap a registry or an authenticator
 
 The container builds the 4 registries and 2 authenticators from the classes that `*.class` container parameters name. To put a class of your own in place of 1 of them, set its parameter from your extension. The shipped classes are final, so your class implements the interface. The registry interfaces sit in `DrevOps\BehatSteps\Extension\Registry`, and the authenticator interfaces in `DrevOps\BehatSteps\Extension\Auth`. The following table lists each parameter:
@@ -92,9 +100,9 @@ The container builds the 4 registries and 2 authenticators from the classes that
 | --- | --- | --- | --- |
 | `behat_steps.backend_registry.class` | `BackendRegistry` | `BackendRegistryInterface` | An empty array, followed by 1 `registerBackend()` call for each backend the extension registers |
 | `behat_steps.scenario_tag_registry.class` | `ScenarioTagRegistry` | `ScenarioTagRegistryInterface` | Nothing |
-| `behat_steps.saved_value_registry.class` | `SavedValueRegistry` | `SavedValueRegistryInterface` | Nothing |
+| `behat_steps.saved_value_registry.class` | `SavedValueRegistry` | `SavedValueRegistryInterface`, and optionally `SavedValueOriginInterface` | Nothing |
 | `behat_steps.user_registry.class` | `UserRegistry` | `UserRegistryInterface` | Nothing |
-| `behat_steps.authenticator.class` | `Authenticator` | `AuthenticatorInterface`, and optionally `FastLogoutInterface` and `UrlLoginInterface` | `@mink`, `@behat_steps.user_registry`, `@behat_steps.backend_registry`, `@behat_steps.basic_authenticator`, `%mink.parameters%` and `%behat_steps.parameters%` |
+| `behat_steps.authenticator.class` | `Authenticator` | `AuthenticatorInterface`, and optionally `FastLogoutInterface` and `UrlLoginInterface` | `@mink`, `@behat_steps.user_registry`, `@behat_steps.backend_registry`, `@behat_steps.basic_authenticator`, `%mink.parameters%`, `%behat_steps.parameters%` and `@behat_steps.saved_value_registry` |
 | `behat_steps.basic_authenticator.class` | `BasicAuthenticator` | `BasicAuthenticatorInterface` | `@mink` and `%mink.parameters%` |
 
 Set the parameter in `process()`:
@@ -109,6 +117,12 @@ public function process(ContainerBuilder $container): void {
 ```
 
 Only the class changes. The container builds yours with the arguments and calls the table lists, in that order. Every service and context that receives 1 of these services takes it by its interface, so nothing else needs replacing.
+
+`SavedValueOriginInterface` tells which text of a step can hold a saved value. Without it, your registry keeps working with 3 differences:
+
+- On Selenium, every value is typed as text, so filling in a file input attaches no file.
+- On a browser driver other than Selenium, BrowserKit and Chrome that doesn't implement `TextInputDriverInterface`, a login fails.
+- On such a driver, a form field takes a text that a step builds from a saved value, such as its last part. A step still fails for the saved value itself.
 
 `FastLogoutInterface` changes how `AuthTrait` logs out in the teardown after each scenario:
 

@@ -535,7 +535,7 @@ Every create and delete on a capability interface follows 1 contract, so teardow
 
 ### Which backend serves a capability
 
-A capability sits at the root of `src/Backend` when any backend may provide it, and under `Backend\Drupal` when only a Drupal backend can. 1 rule decides, per capability, whether the Drush backend declares it. The Drush backend declares a capability when a Drush command serves every method of it in full, and never runs `php:eval` to fill a gap. A capability no second backend serves in full stays with the in-process backend. The capabilities the following table marks in-process are therefore exactly what a second backend has to implement itself.
+A capability sits at the root of `src/Backend` when any backend may provide it, and under `Backend\Drupal` when only a Drupal backend can. 1 rule decides, per capability, whether the Drush backend declares it. The Drush backend declares a capability when a Drush command serves every method of it in full, and never runs `php:eval` to fill a gap. A password is the exception: `user:create` and `user:password` take it only as an argument, so constant code in `php:eval` reads it from the standard input. A capability no second backend serves in full stays with the in-process backend. The capabilities the following table marks in-process are therefore exactly what a second backend has to implement itself.
 
 | Capability | Drush | Why |
 | --- | --- | --- |
@@ -572,7 +572,7 @@ A capability sits at the root of `src/Backend` when any backend may provide it, 
 | `SearchIndex` | yes | `search-api:index` |
 | `State` | yes | `state:get`, `state:set` and `state:delete`; no command separates a stored NULL from an absent key, which the Drush backend documents on `stateExists()` |
 | `Term` | in-process | No command creates a term |
-| `User` | yes | `user:create`, `user:block`, `user:cancel`, `user:role:add`, `role:list`, `user:information`, `user:login` and `user:password`; `createUser()` rejects any other value with `UnsupportedBackendActionException`. On Drush 14 only, a failed `user:cancel` falls back to `entity:delete` as an experimental code path |
+| `User` | yes | `user:create`, `user:block`, `user:cancel`, `user:role:add`, `role:list`, `user:information` and `user:login`, and `php:eval` for a password; `createUser()` rejects any other value with `UnsupportedBackendActionException`. On Drush 14 only, a failed `user:cancel` falls back to `entity:delete` as an experimental code path |
 | `UserActivity` | in-process | No `user:` command sets the access or login time |
 | `Workflow` | in-process | No command reads a workflow or moves an entity through it |
 

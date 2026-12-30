@@ -281,7 +281,15 @@ class WebRawContext extends RawMinkContext implements BackendAwareInterface, Exp
       $mink->registerSession(BehatStepsExtension::REST_SESSION, new Session(new BrowserKitDriver($browser, is_string($base_url) ? $base_url : NULL)));
     }
 
-    return $mink->getSession(BehatStepsExtension::REST_SESSION);
+    $session = $mink->getSession(BehatStepsExtension::REST_SESSION);
+
+    // Mink resets started sessions only, and the REST steps use the browser
+    // without visiting a page.
+    if (!$session->isStarted()) {
+      $session->start();
+    }
+
+    return $session;
   }
 
   /**
@@ -302,8 +310,11 @@ class WebRawContext extends RawMinkContext implements BackendAwareInterface, Exp
         $domain = ScopedCookieJar::normalizeHost(ltrim($cookie['domain'] ?? '', '.'));
 
         // A selected iframe of another site has cookies of its own, while the
-        // current URL stays the page's.
-        if ($domain !== '' && $domain !== $host && !str_ends_with($host, '.' . $domain)) {
+        // current URL stays the page's. Without a leading dot, a cookie is for
+        // its exact host only.
+        $covers_subdomains = str_starts_with($cookie['domain'] ?? '', '.') && str_ends_with($host, '.' . $domain);
+
+        if ($domain !== '' && $domain !== $host && !$covers_subdomains) {
           continue;
         }
 

@@ -14,6 +14,7 @@ use DrevOps\BehatSteps\Extension\Config\Option;
 use DrevOps\BehatSteps\Steps\Helper\Web\FixtureDirectoryTrait;
 use DrevOps\BehatSteps\Steps\Helper\Web\PageChangeTrait;
 use DrevOps\BehatSteps\Steps\Helper\Web\PageTrait;
+use DrevOps\BehatSteps\Steps\Helper\Web\SavedValueTrait;
 use DrevOps\BehatSteps\Steps\Helper\Web\StringTrait;
 
 /**
@@ -43,6 +44,7 @@ trait MediaLibraryTrait {
   use FixtureDirectoryTrait;
   use PageChangeTrait;
   use PageTrait;
+  use SavedValueTrait;
   use StringTrait;
 
   /**
@@ -150,7 +152,7 @@ trait MediaLibraryTrait {
    */
   #[When('I upload the file :file in the media library field :field')]
   public function mediaLibraryUploadFile(string $file, string $field): void {
-    $path = $this->fixtureDirectoryGetFile($file);
+    $path = $this->mediaLibraryGetFixture($file);
 
     $this->mediaLibraryOpen($field);
     $this->mediaLibraryAttachFile($path, $field);
@@ -345,6 +347,7 @@ trait MediaLibraryTrait {
     $submit = $page->find('css', '#media-library-content .views-exposed-form [type="submit"]');
 
     if ($item === NULL && $filter !== NULL && $submit !== NULL) {
+      $this->savedValueRequireTextInput($filter, $name);
       $filter->setValue($name);
       $submit->click();
       $this->mediaLibraryWaitForRequest();
@@ -360,6 +363,28 @@ trait MediaLibraryTrait {
     }
 
     return $item;
+  }
+
+  /**
+   * Get the path of the fixture to upload.
+   *
+   * The upload can type the name of the file into a field. The name counts as
+   * written when the path in the step holds no saved value.
+   *
+   * @param string $file
+   *   The path, as the step received it.
+   *
+   * @return string
+   *   The absolute path.
+   */
+  protected function mediaLibraryGetFixture(string $file): string {
+    $path = $this->fixtureDirectoryGetFile($file);
+
+    if ($this->savedValueReplace($file, strval(...)) === NULL) {
+      $this->savedValueAddWrittenText(basename($path));
+    }
+
+    return $path;
   }
 
   /**
@@ -392,6 +417,7 @@ trait MediaLibraryTrait {
 
     foreach ($this->getSession()->getPage()->findAll('css', $selector) as $input) {
       if ($input->getValue() === '') {
+        $this->savedValueRequireTextInput($input, $value);
         $input->setValue($value);
       }
     }

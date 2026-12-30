@@ -16,6 +16,7 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
  *
  * The transport carries the connection options the 'browserkit_http' session
  * declares and the credentials in the base URL, scoped to the site's own host.
+ * Each browser limits the size and the total time of a response.
  *
  * @see \DrevOps\BehatSteps\Extension\ServiceContainer\Driver\BrowserKitFactory
  */
@@ -36,10 +37,14 @@ class HttpClientFactory implements HttpClientFactoryInterface {
    * @param string|null $baseUrl
    *   The site's base URL. A detached browser sends its headers and
    *   credentials to this host only.
+   * @param float|null $maxDuration
+   *   The time limit, in seconds, of a browser whose caller sets no
+   *   'max_duration', or NULL for the default. 0 sets no limit.
    */
   public function __construct(
     protected HttpClientInterface $transport,
     protected readonly ?string $baseUrl = NULL,
+    protected readonly ?float $maxDuration = NULL,
   ) {}
 
   /**
@@ -96,7 +101,7 @@ class HttpClientFactory implements HttpClientFactoryInterface {
    * {@inheritdoc}
    */
   public function createBare(array $options = []): AbstractBrowser {
-    $browser = new SiteHttpBrowser($this->withOptions($this->transport, $options), NULL, new ScopedCookieJar(), $this->baseUrl);
+    $browser = new SiteHttpBrowser($this->limit($this->withOptions($this->transport, $options), $options), NULL, new ScopedCookieJar(), $this->baseUrl);
     $browser->setMaxRedirects(self::MAX_REDIRECTS);
 
     return $browser;
@@ -114,7 +119,7 @@ class HttpClientFactory implements HttpClientFactoryInterface {
       $transport = new ScopingHttpClient($transport, [$pattern => $site_options]);
     }
 
-    $browser = new SiteHttpBrowser($transport, NULL, $this->cookieJar($identity), $this->baseUrl);
+    $browser = new SiteHttpBrowser($this->limit($transport, $options), NULL, $this->cookieJar($identity), $this->baseUrl);
     $browser->setMaxRedirects(self::MAX_REDIRECTS);
 
     return $browser;
@@ -128,6 +133,22 @@ class HttpClientFactory implements HttpClientFactoryInterface {
     $factory->transport = $decorator($this->transport);
 
     return $factory;
+  }
+
+  /**
+   * Returns a client that limits the size and the total time of a response.
+   *
+   * @param \Symfony\Contracts\HttpClient\HttpClientInterface $client
+   *   The client to extend.
+   * @param array<string, mixed> $options
+   *   The options of the browser. 'max_duration' and 'max_size' under 'extra'
+   *   replace the defaults, and 0 sets no limit.
+   */
+  protected function limit(HttpClientInterface $client, array $options): HttpClientInterface {
+    $max_size = $options['extra'][LimitedHttpClient::MAX_SIZE] ?? LimitedHttpClient::DEFAULT_MAX_SIZE;
+    $max_duration = $options['max_duration'] ?? $this->maxDuration ?? LimitedHttpClient::DEFAULT_MAX_DURATION;
+
+    return new LimitedHttpClient($client, (int) $max_size, (float) $max_duration);
   }
 
   /**

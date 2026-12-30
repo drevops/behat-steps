@@ -18,6 +18,8 @@ use Behat\Step\Given;
 use Behat\Step\Then;
 use Behat\Step\When;
 use DrevOps\BehatSteps\Extension\Browser\Capability\JavascriptCapabilityInterface;
+use DrevOps\BehatSteps\Extension\Browser\Driver\TextInputDriverInterface;
+use DrevOps\BehatSteps\Extension\Call\SavedValueValidator;
 use DrevOps\BehatSteps\Extension\Config\Option;
 use DrevOps\BehatSteps\Extension\Tag;
 use DrevOps\BehatSteps\Steps\Helper\Web\PageChangeTrait;
@@ -199,20 +201,9 @@ trait FieldTrait {
    */
   #[When('I fill in the color field :field with :value')]
   public function fieldFillColor(string $field, string $value): void {
-    $field_js = json_encode($field, JSON_UNESCAPED_SLASHES);
-    $value_js = json_encode($value, JSON_UNESCAPED_SLASHES);
-    $script = <<<JS
-      (function() {
-        var element = document.querySelector({$field_js});
-        if (!element) {
-          throw new Error('Element not found: ' + {$field_js});
-        }
-        element.value = {$value_js};
-        var event = new Event('change', { bubbles: true });
-        element.dispatchEvent(event);
-      })();
-JS;
-    $this->getSession()->evaluateScript($script);
+    $this->savedValueCreateValidator()->requireTypedText($value, $this->getSession()->getDriver());
+
+    $this->fieldSetColorValue($field, $value);
   }
 
   /**
@@ -249,7 +240,13 @@ JS;
     $element = $this->fieldGetWysiwyg($this->stringFixStepArgument($field));
 
     $this->savedValueRequireTextInput($element, $value);
-    $this->fieldSetWysiwygValue($element, $this->fieldGetWysiwygValue($element) . $this->stringFixStepArgument($value));
+    $content = $this->fieldGetWysiwygValue($element);
+
+    if ($content !== '' && !$this->browserDriverHas(JavascriptCapabilityInterface::class) && !SavedValueValidator::typesText($this->getSession()->getDriver())) {
+      throw new \RuntimeException(sprintf('The browser driver "%s" cannot append to the WYSIWYG field "%s", because it does not promise to type every value as text. Fill in the whole value, or use a browser driver that implements "%s".', $this->getSession()->getDriver()::class, $field, TextInputDriverInterface::class));
+    }
+
+    $this->fieldSetWysiwygValue($element, $content . $this->stringFixStepArgument($value));
   }
 
   /**
@@ -933,6 +930,31 @@ JS;
     }
 
     return $element;
+  }
+
+  /**
+   * Set the value of a color field through a script of the page.
+   *
+   * @param string $field
+   *   The CSS selector of the field.
+   * @param string $value
+   *   The color.
+   */
+  protected function fieldSetColorValue(string $field, string $value): void {
+    $field_js = json_encode($field, JSON_UNESCAPED_SLASHES);
+    $value_js = json_encode($value, JSON_UNESCAPED_SLASHES);
+    $script = <<<JS
+      (function() {
+        var element = document.querySelector({$field_js});
+        if (!element) {
+          throw new Error('Element not found: ' + {$field_js});
+        }
+        element.value = {$value_js};
+        var event = new Event('change', { bubbles: true });
+        element.dispatchEvent(event);
+      })();
+JS;
+    $this->getSession()->evaluateScript($script);
   }
 
   /**

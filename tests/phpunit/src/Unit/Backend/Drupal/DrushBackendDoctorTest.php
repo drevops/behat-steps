@@ -67,6 +67,26 @@ class DrushBackendDoctorTest extends UnitTestCase {
     yield 'another option stays' => ['dr', static::DRUSH_STUB, '--uri-other=1 -v', ['--format=json', '--no-ansi', '--uri-other=1', '-v', ...$tail]];
   }
 
+  /**
+   * Tests that the binary which runs a command receives its standard input.
+   *
+   * @param string $drush
+   *   The body of the 'drush' binary.
+   */
+  #[DataProvider('dataProviderStandardInput')]
+  public function testStandardInput(string $drush): void {
+    $root = $this->createProject($drush, 'cat');
+    $backend = new DrushBackend(NULL, $root, $root . '/bin/drush');
+
+    $this->assertSame('a "secret"', $backend->drushResultWithInput('a "secret"', 'php:eval', ['return 1;'])->output);
+    $this->assertSame('', $backend->drushResult('php:eval', ['return 1;'])->output);
+  }
+
+  public static function dataProviderStandardInput(): \Iterator {
+    yield 'drush' => ['cat'];
+    yield 'dr after the switch' => [static::DRUSH_STUB];
+  }
+
   public function testBackendKeepsRunningDrAfterTheSwitch(): void {
     $root = $this->createProject(static::DRUSH_STUB, static::PRINT_ARGUMENTS);
     $backend = new DrushBackend(NULL, $root, $root . '/bin/drush');

@@ -78,6 +78,37 @@ class CsvTraitTest extends UnitTestCase {
   }
 
   /**
+   * Tests how much of a file with other columns the failure quotes.
+   *
+   * @param string $path
+   *   The path, with a token naming the value.
+   * @param string $value
+   *   The saved value.
+   * @param string $expected_message
+   *   The expected failure message.
+   */
+  #[DataProvider('dataProviderColumnsInTheFailure')]
+  public function testColumnsInTheFailure(string $path, string $value, string $expected_message): void {
+    $this->writeFixture('data/report.csv', "a,b\n");
+    $this->writeFixture('data/notes', "a,b\n");
+    $this->writeFixture('notes', "a,b\n");
+    $this->writeFixture('report.csv', "a,b\n");
+    $this->testObject->savedValueSet('value', $value);
+
+    $this->expectException(AssertionException::class);
+    $this->expectExceptionMessage($expected_message);
+
+    $this->testObject->csvAssertHasColumns($this->testObject->savedValueSubstitute($path), new TableNode([['c']]));
+  }
+
+  public static function dataProviderColumnsInTheFailure(): \Iterator {
+    yield 'written path' => ['notes', '', 'The CSV file "notes" has the columns "a", "b", but it should have the columns "c".'];
+    yield 'saved name of a table' => ['{{ value }}', 'report.csv', 'The CSV file "report.csv" has the columns "a", "b", but it should have the columns "c".'];
+    yield 'saved name in a written directory' => ['data/{{ value }}', 'notes', 'The CSV file "data/notes" has the columns "a", "b", but it should have the columns "c".'];
+    yield 'saved name of another file' => ['{{ value }}', 'notes', 'The CSV file "notes" has 2 other column(s), but it should have the columns "c".'];
+  }
+
+  /**
    * Tests parsing CSV content into records.
    *
    * @param string $content

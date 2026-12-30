@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace DrevOps\BehatSteps\Tests\Unit\Backend\Drupal;
 
 use ConsumerProject\Backend\Alias\LoginAlias;
+use DrevOps\BehatSteps\Backend\Drupal\Capability\DrushCapabilityInterface;
 use DrevOps\BehatSteps\Backend\Drupal\Drush\Commands;
+use DrevOps\BehatSteps\Backend\Drupal\Drush\InputRunnerInterface;
 use DrevOps\BehatSteps\Backend\Drupal\DrushBackend;
 use DrevOps\BehatSteps\Backend\Entity\EntityStub;
 use DrevOps\BehatSteps\Backend\Exception\UnsupportedBackendActionException;
+use DrevOps\BehatSteps\Backend\Random\RandomGenerator;
 use DrevOps\BehatSteps\Backend\Random\RandomGeneratorInterface;
 use DrevOps\BehatSteps\Tests\Unit\Backend\Fixtures\ParserExposingDrushBackend;
 use DrevOps\BehatSteps\Tests\Unit\Backend\Fixtures\RecordingDrushBackend;
@@ -16,6 +19,7 @@ use DrevOps\BehatSteps\Tests\UnitTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
+use Symfony\Component\Process\Process;
 
 /**
  * Exercises every 'DrushBackend' public method to guarantee line coverage.
@@ -118,6 +122,34 @@ class DrushBackendMethodsTest extends UnitTestCase {
     $backend->createUser($user);
   }
 
+  /**
+   * Tests that a value which Drush would read as an option runs no command.
+   *
+   * @param string $method
+   *   The backend method.
+   * @param array<int, mixed> $arguments
+   *   Its arguments.
+   */
+  #[DataProvider('dataProviderPositionalArgumentStartsWithoutDash')]
+  public function testPositionalArgumentStartsWithoutDash(string $method, array $arguments): void {
+    $backend = $this->createBackend();
+
+    try {
+      $backend->{$method}(...$arguments);
+      $this->fail('Drush received an argument that starts with a dash.');
+    }
+    catch (\RuntimeException $exception) {
+      $this->assertStringContainsString('would read the argument "--strict=0" as an option, because it starts with "-".', $exception->getMessage());
+    }
+
+    $this->assertSame([], $backend->invocations);
+  }
+
+  public static function dataProviderPositionalArgumentStartsWithoutDash(): \Iterator {
+    yield 'user name' => ['createUser', [new EntityStub('user', NULL, ['name' => '--strict=0', 'pass' => 'pw', 'mail' => 'a@example.com'])]];
+    yield 'module' => ['moduleInstall', ['--strict=0']];
+  }
+
   public function testCreateUserReturnsTheStub(): void {
     $backend = $this->createBackend();
     $backend->drushResponse = "User ID   :   7\n";
@@ -189,16 +221,16 @@ class DrushBackendMethodsTest extends UnitTestCase {
   public static function dataProviderCreateUserRunsTheCommandsTheValuesNeed(): \Iterator {
     $base = ['name' => 'bob', 'pass' => 'pw', 'mail' => 'bob@ex.co'];
 
-    yield 'base values only' => [$base, ['user:create']];
-    yield 'a post-create alias value' => [$base + ['roles' => ['editor']], ['user:create', 'role:list', 'user:role:add']];
-    yield 'a pre-create alias value' => [['login' => 'bob', 'pass' => 'pw'], ['user:create']];
-    yield 'status 1 as a string' => [$base + ['status' => '1'], ['user:create']];
-    yield 'status 1 as an integer' => [$base + ['status' => 1], ['user:create']];
-    yield 'status TRUE' => [$base + ['status' => TRUE], ['user:create']];
-    yield 'status 0 as a string' => [$base + ['status' => '0'], ['user:create', 'user:block']];
-    yield 'status 0 as an integer' => [$base + ['status' => 0], ['user:create', 'user:block']];
-    yield 'status FALSE' => [$base + ['status' => FALSE], ['user:create', 'user:block']];
-    yield 'status 0 and a role' => [$base + ['status' => '0', 'roles' => ['editor']], ['user:create', 'user:block', 'role:list', 'user:role:add']];
+    yield 'base values only' => [$base, ['user:create', 'php:eval']];
+    yield 'a post-create alias value' => [$base + ['roles' => ['editor']], ['user:create', 'php:eval', 'role:list', 'user:role:add']];
+    yield 'a pre-create alias value' => [['login' => 'bob', 'pass' => 'pw'], ['user:create', 'php:eval']];
+    yield 'status 1 as a string' => [$base + ['status' => '1'], ['user:create', 'php:eval']];
+    yield 'status 1 as an integer' => [$base + ['status' => 1], ['user:create', 'php:eval']];
+    yield 'status TRUE' => [$base + ['status' => TRUE], ['user:create', 'php:eval']];
+    yield 'status 0 as a string' => [$base + ['status' => '0'], ['user:create', 'php:eval', 'user:block']];
+    yield 'status 0 as an integer' => [$base + ['status' => 0], ['user:create', 'php:eval', 'user:block']];
+    yield 'status FALSE' => [$base + ['status' => FALSE], ['user:create', 'php:eval', 'user:block']];
+    yield 'status 0 and a role' => [$base + ['status' => '0', 'roles' => ['editor']], ['user:create', 'php:eval', 'user:block', 'role:list', 'user:role:add']];
   }
 
   /**
@@ -266,13 +298,13 @@ class DrushBackendMethodsTest extends UnitTestCase {
     }
 
     $this->assertSame($expected_commands, array_column($backend->invocations, 'command'));
-    $this->assertSame([], $backend->invocations[2]['arguments']);
-    $this->assertSame('7', $backend->invocations[2]['options']['uid'] ?? NULL);
+    $this->assertSame([], $backend->invocations[3]['arguments']);
+    $this->assertSame('7', $backend->invocations[3]['options']['uid'] ?? NULL);
   }
 
   public static function dataProviderCreateUserDeletesTheUserWhenBlockingFails(): \Iterator {
-    yield 'the user is deleted' => [['user:block' => 1], ['user:create', 'user:block', 'user:cancel'], 'Drush command "user:block" exited with code 1.'];
-    yield 'the delete fails too' => [['user:block' => 1, 'user:cancel' => 1], ['user:create', 'user:block', 'user:cancel', 'user:information'], 'Drush could not block the user "bob", and could not delete it either. Drush command "user:block" exited with code 1. Drush command "user:cancel" exited with code 1.'];
+    yield 'the user is deleted' => [['user:block' => 1], ['user:create', 'php:eval', 'user:block', 'user:cancel'], 'Drush command "user:block" exited with code 1.'];
+    yield 'the delete fails too' => [['user:block' => 1, 'user:cancel' => 1], ['user:create', 'php:eval', 'user:block', 'user:cancel', 'user:information'], 'Drush could not block the user "bob", and could not delete it either. Drush command "user:block" exited with code 1. Drush command "user:cancel" exited with code 1.'];
   }
 
   /**
@@ -740,7 +772,7 @@ class DrushBackendMethodsTest extends UnitTestCase {
     yield 'deleteUser' => ['deleteUser', [$user], 'user:cancel'];
     yield 'addUserRole' => ['addUserRole', [$user, 'admin'], 'role:list', static::buildRoleListOutput(['admin' => 'Admin'])];
     yield 'getUserRoles' => ['getUserRoles', [$user], 'user:information', '{"7":{"uid":"7","name":"alice","roles":["authenticated"]}}'];
-    yield 'setUserPassword' => ['setUserPassword', [$user, 'new-password'], 'user:password'];
+    yield 'setUserPassword' => ['setUserPassword', [$user, 'new-password'], 'php:eval'];
     yield 'cronRun' => ['cronRun', [], 'core:cron'];
     yield 'moduleInstall' => ['moduleInstall', ['dblog'], 'pm:install'];
     yield 'moduleUninstall' => ['moduleUninstall', ['dblog'], 'pm:uninstall'];
@@ -1292,37 +1324,151 @@ class DrushBackendMethodsTest extends UnitTestCase {
     $backend->getUserRoles(new EntityStub('user'));
   }
 
-  public function testSetUserPasswordPassesTheNameTheStubCarries(): void {
+  /**
+   * Tests that a password reaches Drush through its standard input only.
+   *
+   * @param array<string, mixed> $values
+   *   The values of the user stub.
+   * @param array<string, string> $expected
+   *   What the input is expected to identify the account by.
+   */
+  #[DataProvider('dataProviderSetUserPasswordSendsTheStandardInput')]
+  public function testSetUserPasswordSendsTheStandardInput(array $values, array $expected): void {
     $backend = $this->createBackend();
 
-    $backend->setUserPassword(new EntityStub('user', NULL, ['uid' => 7, 'name' => 'alice']), 'correct horse');
+    $backend->setUserPassword(new EntityStub('user', NULL, $values), 'correct "horse"');
 
-    $this->assertSame([['command' => 'user:password', 'arguments' => ['alice', 'correct horse'], 'options' => []]], $backend->invocations);
+    $this->assertSame([$expected + ['pass' => base64_encode('correct "horse"')]], array_map(static fn(string $input): mixed => json_decode($input, TRUE), $backend->inputs));
+    $this->assertSame(['php:eval'], array_column($backend->invocations, 'command'));
+    $this->assertStringNotContainsString('horse', (string) json_encode($backend->invocations));
   }
 
-  public function testSetUserPasswordLooksUpTheNameOfNamelessStub(): void {
-    $backend = $this->createBackend();
-    $backend->drushResponses = ['user:information' => '{"7":{"uid":"7","name":"alice","roles":["authenticated"]}}'];
-
-    $backend->setUserPassword(new EntityStub('user', NULL, ['uid' => 7]), 'correct horse');
-
-    $this->assertSame(['user:information', 'user:password'], array_column($backend->invocations, 'command'));
-    $this->assertSame(['alice', 'correct horse'], $backend->invocations[1]['arguments']);
+  public static function dataProviderSetUserPasswordSendsTheStandardInput(): \Iterator {
+    yield 'id' => [['uid' => 7], ['uid' => '7']];
+    yield 'id and name' => [['uid' => 7, 'name' => 'alice'], ['uid' => '7']];
+    yield 'name' => [['name' => 'alice'], ['name' => 'alice']];
+    yield 'name starting with a dash' => [['name' => '--strict=0'], ['name' => '--strict=0']];
   }
 
-  public function testSetUserPasswordRejectsAccountWithoutName(): void {
+  public function testCreateUserSendsThePasswordThroughTheStandardInput(): void {
     $backend = $this->createBackend();
-    $backend->drushResponses = ['user:information' => '{"0":{"uid":"0","name":"","roles":["anonymous"]}}'];
+    $backend->drushResponse = "User ID   :   7\n";
+
+    $backend->createUser(new EntityStub('user', NULL, ['name' => 'bob', 'pass' => 'correct horse', 'mail' => 'bob@ex.co']));
+
+    $this->assertSame(['{"uid":"7","pass":"' . base64_encode('correct horse') . '"}'], $backend->inputs);
+    $this->assertSame(['command' => 'user:create', 'arguments' => ['bob'], 'options' => ['mail' => 'bob@ex.co']], $backend->invocations[0]);
+    $this->assertStringNotContainsString('horse', (string) json_encode($backend->invocations));
+  }
+
+  public function testSetUserPasswordAcceptsAnswerAfterNotice(): void {
+    $backend = $this->createBackend();
+    $backend->drushResponses = ['php:eval' => "Deprecated: a notice.\nchanged\n"];
+
+    $backend->setUserPassword(new EntityStub('user', NULL, ['uid' => 7]), "correct \xff horse");
+
+    $this->assertCount(1, $backend->inputs);
+  }
+
+  public function testCreateUserWithoutPasswordSetsNone(): void {
+    $backend = $this->createBackend();
+    $backend->drushResponse = "User ID   :   7\n";
+
+    $backend->createUser(new EntityStub('user', NULL, ['name' => 'bob', 'mail' => 'bob@ex.co']));
+
+    $this->assertSame(['user:create'], array_column($backend->invocations, 'command'));
+  }
+
+  public function testCreateUserDeletesTheUserWhenThePasswordIsNotSet(): void {
+    $backend = $this->createBackend();
+    $backend->drushResponse = "User ID   :   7\n";
+    $backend->drushResponses = ['php:eval' => '"no input"'];
 
     try {
-      $backend->setUserPassword(new EntityStub('user', NULL, ['uid' => 0]), 'correct horse');
-      $this->fail('An account without a name was accepted.');
+      $backend->createUser(new EntityStub('user', NULL, ['name' => 'bob', 'pass' => 'correct horse', 'mail' => 'bob@ex.co']));
+      $this->fail('A user without a password was created.');
     }
     catch (\RuntimeException $exception) {
-      $this->assertSame('Cannot set the password of the user "0": Drush printed no name for the account.', $exception->getMessage());
+      $this->assertStringContainsString('the command received no standard input', $exception->getMessage());
     }
 
-    $this->assertSame(['user:information'], array_column($backend->invocations, 'command'));
+    $this->assertSame(['user:create', 'php:eval', 'user:cancel'], array_column($backend->invocations, 'command'));
+  }
+
+  /**
+   * Tests the answers of Drush that leave the password unchanged.
+   *
+   * @param int $exit_code
+   *   The exit code.
+   * @param string $output
+   *   The output.
+   * @param string $expected
+   *   The expected exception message.
+   */
+  #[DataProvider('dataProviderSetUserPasswordFails')]
+  public function testSetUserPasswordFails(int $exit_code, string $output, string $expected): void {
+    $backend = $this->createBackend();
+    $backend->inputExitCode = $exit_code;
+    $backend->drushResponses = ['php:eval' => $output];
+
+    try {
+      $backend->setUserPassword(new EntityStub('user', NULL, ['uid' => 7]), 'correct horse');
+      $this->fail('An unchanged password was accepted.');
+    }
+    catch (\RuntimeException $exception) {
+      $this->assertSame($expected, $exception->getMessage());
+    }
+  }
+
+  public static function dataProviderSetUserPasswordFails(): \Iterator {
+    yield 'no such user' => [0, '"missing"', 'Cannot set the password of the user "7": the user does not exist.'];
+    yield 'input not forwarded' => [0, '"no input"', 'Cannot set the password of the user "7": the command received no standard input. Set the site alias up to forward it, as "kubectl.interactive: true" does for Kubernetes.'];
+    yield 'answer inside a line' => [0, 'Nothing changed', 'Drush did not set the password of the user "7". It exited with code 0. Output: Nothing changed'];
+    yield 'other output' => [0, 'A notice.', 'Drush did not set the password of the user "7". It exited with code 0. Output: A notice.'];
+    yield 'failure that repeats the password' => [1, 'Bad value: correct horse', 'Drush did not set the password of the user "7". It exited with code 1. Output: Bad value: [password]'];
+    yield 'failure after the change' => [1, '"changed"', 'Drush did not set the password of the user "7". It exited with code 1. Output: "changed"'];
+  }
+
+  public function testSetUserPasswordNeedsRunnerThatPassesInput(): void {
+    $runner = $this->createMock(DrushCapabilityInterface::class);
+    $runner->expects($this->never())->method('drush');
+    $runner->expects($this->never())->method('drushResult');
+
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage(sprintf('does not implement "%s".', InputRunnerInterface::class));
+
+    (new Commands($runner, new RandomGenerator()))->setUserPassword(new EntityStub('user', NULL, ['uid' => 7]), 'correct horse');
+  }
+
+  /**
+   * Tests what the evaluated code does with its standard input.
+   *
+   * @param string $input
+   *   The standard input.
+   * @param string $expected
+   *   What the code prints.
+   */
+  #[DataProvider('dataProviderPasswordCode')]
+  public function testPasswordCode(string $input, string $expected): void {
+    $code = (new \ReflectionClassConstant(Commands::class, 'PASSWORD_CODE'))->getValue();
+    $site = <<<'CODE'
+class Account { public function __construct(public int $id) {} public function isAnonymous() { return $this->id === 0; } public function setPassword($pass) { echo $this->id, ":", $pass, " "; return $this; } public function save() {} }
+class Drupal { public static function entityTypeManager() { return new self(); } public function getStorage($type) { return $this; } public function load($id) { return $id === "9" ? NULL : new Account((int) $id); } public function loadByProperties($properties) { return $properties["name"] === "alice" ? [7 => new Account(7)] : []; } }
+CODE;
+    $process = new Process([PHP_BINARY, '-r', $site . ' echo eval(' . var_export((string) $code, TRUE) . ');']);
+    $process->setInput($input);
+    $process->mustRun();
+
+    $this->assertSame($expected, $process->getOutput());
+  }
+
+  public static function dataProviderPasswordCode(): \Iterator {
+    yield 'id' => ['{"uid":"7","pass":"YSBi"}', '7:a b changed'];
+    yield 'name' => ['{"name":"alice","pass":"YSBi"}', '7:a b changed'];
+    yield 'missing id' => ['{"uid":"9","pass":"YSBi"}', 'missing'];
+    yield 'missing name' => ['{"name":"bob","pass":"YSBi"}', 'missing'];
+    yield 'anonymous user' => ['{"uid":"0","pass":"YSBi"}', 'missing'];
+    yield 'no input' => ['', 'no input'];
   }
 
   public function testCacheInvalidateTagsJoinsTheTags(): void {

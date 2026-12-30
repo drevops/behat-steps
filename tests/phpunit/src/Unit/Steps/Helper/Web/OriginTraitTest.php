@@ -105,7 +105,7 @@ class OriginTraitTest extends UnitTestCase {
   }
 
   /**
-   * Tests that the visit to another host carries no identity.
+   * Tests that the visit to another origin carries no identity.
    *
    * @param string $origin
    *   The origin to return to.
@@ -130,7 +130,8 @@ class OriginTraitTest extends UnitTestCase {
   public static function dataProviderCleanEachDropsIdentity(): \Iterator {
     yield 'another host' => ['https://evil.test', TRUE, ['setBasicAuth', 'setRequestHeader', 'visit']];
     yield 'another host without credentials support' => ['https://evil.test', FALSE, ['setRequestHeader', 'visit']];
-    yield 'another port of the site' => ['https://example.com:8443', TRUE, ['visit']];
+    yield 'another port of the site' => ['https://example.com:8443', TRUE, ['setBasicAuth', 'setRequestHeader', 'visit']];
+    yield 'the site without encryption' => ['http://example.com', TRUE, ['setBasicAuth', 'setRequestHeader', 'visit']];
   }
 
   public function testCleanEachContinuesPastFailure(): void {

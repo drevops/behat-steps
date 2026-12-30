@@ -1586,7 +1586,8 @@ JS;
       if (!document.activeElement || document.activeElement === document.body) {
         return '__NONE__';
       }
-      return document.activeElement.outerHTML.substring(0, 200);
+      const html = document.activeElement.outerHTML;
+      return html.length > 200 ? html.substring(0, 200) + '...' : html;
 JS;
     $result = (string) $this->elementExecuteJs($selector, $script);
 

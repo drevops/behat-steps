@@ -218,6 +218,31 @@ class WatchdogTraitTest extends UnitTestCase {
     $this->assertDoesNotMatchRegularExpression('/192\.0\.2\.7|referrer|token|backtrace|password/', $error);
   }
 
+  /**
+   * Tests that a message with a rendered backtrace is quoted without it.
+   *
+   * @param string $message
+   *   The message of the entry.
+   * @param string $expected
+   *   The message expected in the error.
+   */
+  #[DataProvider('dataProviderErrorLeavesOutRenderedBacktrace')]
+  public function testErrorLeavesOutRenderedBacktrace(string $message, string $expected): void {
+    $drupal = $this->createStub(DrupalBackendInterface::class);
+    $drupal->method('moduleIsEnabled')->willReturn(TRUE);
+    $drupal->method('logRead')->willReturn([['wid' => 6, 'message' => $message]]);
+    $context = $this->createContext(['drupal' => $drupal]);
+    $context->watchdogBeforeScenario($this->createBeforeScenarioScope());
+
+    $this->assertStringContainsString('[message] => ' . $expected . "\n", $context->watchdogClearErrors()[6]);
+  }
+
+  public static function dataProviderErrorLeavesOutRenderedBacktrace(): \Iterator {
+    yield 'backtrace' => ["Error: Boom in a() (line 3 of /app/a.php). #0 /app/a.php(3): a('b')\n#1 {main}", 'Error: Boom in a() (line 3 of /app/a.php).'];
+    yield 'backtrace in markup' => ['Error: Boom. <pre class="backtrace">#0 [internal function]: a()</pre>', 'Error: Boom.'];
+    yield 'no backtrace' => ['Order #0 failed (3)', 'Order #0 failed (3)'];
+  }
+
   public function testLastStepFailsWithTheErrorsLoggedSinceTheStart(): void {
     $drupal = $this->createStub(DrupalBackendInterface::class);
     $drupal->method('moduleIsEnabled')->willReturn(TRUE);

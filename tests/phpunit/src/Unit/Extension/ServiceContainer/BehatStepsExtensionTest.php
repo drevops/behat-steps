@@ -6,7 +6,6 @@ namespace DrevOps\BehatSteps\Tests\Unit\Extension\ServiceContainer;
 
 use Behat\Behat\Context\ServiceContainer\ContextExtension;
 use Behat\Mink\Driver\BrowserKitDriver;
-use Behat\Mink\Driver\Selenium2Driver;
 use Behat\MinkExtension\ServiceContainer\MinkExtension;
 use Behat\Testwork\Exception\ServiceContainer\ExceptionExtension;
 use Behat\Testwork\ServiceContainer\ExtensionManager;
@@ -14,6 +13,7 @@ use DMore\ChromeDriver\ChromeDriver;
 use DMore\ChromeDriver\ChromePage;
 use DMore\ChromeExtension\Behat\ServiceContainer\Driver\ChromeFactory;
 use DrevOps\BehatSteps\Extension\Browser\Driver\ScopedChromeDriver;
+use DrevOps\BehatSteps\Extension\Browser\Driver\TextInputSelenium2Driver;
 use DrevOps\BehatSteps\Extension\Drupal\ServiceContainer\DrupalBackendProvider;
 use DrevOps\BehatSteps\Extension\Generator\ClassGenerator;
 use DrevOps\BehatSteps\Extension\Http\CredentialScope;
@@ -31,6 +31,7 @@ use Symfony\Component\Config\Definition\Builder\ArrayNodeDefinition;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
+use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\HttpClient\HttpClient;
 
 /**
@@ -86,7 +87,9 @@ class BehatStepsExtensionTest extends UnitTestCase {
     $this->assertInstanceOf(Definition::class, $driver);
     $browser = $driver->getArgument(0);
     $this->assertInstanceOf(Definition::class, $browser);
-    $site_client = $browser->getArgument(0);
+    $session_client = $browser->getArgument(0);
+    $this->assertInstanceOf(Definition::class, $session_client);
+    $site_client = $session_client->getArgument(0);
     $this->assertInstanceOf(Definition::class, $site_client);
     $client = $site_client->getArgument(0);
     $this->assertInstanceOf(Definition::class, $client);
@@ -143,11 +146,13 @@ class BehatStepsExtensionTest extends UnitTestCase {
     $transport = $container->getDefinition(BehatStepsExtension::TRANSPORT_SERVICE);
     $this->assertSame([HttpClientFactory::class, 'createTransport'], $transport->getFactory());
     $this->assertSame([$expected, 'http://example.com'], $transport->getArguments());
+    $this->assertSame($expected['max_duration'] ?? NULL, $container->getDefinition('behat_steps.http_client_factory')->getArgument(2));
   }
 
   public static function dataProviderProcessDefinesTheTransportFromTheSessions(): \Iterator {
     yield 'a session without options' => [['default' => ['browserkit_http' => NULL]], []];
     yield 'a session with options' => [['default' => ['browserkit_http' => ['http_client_parameters' => ['verify_peer' => FALSE]]]], ['verify_peer' => FALSE]];
+    yield 'a session with a time limit' => [['default' => ['browserkit_http' => ['http_client_parameters' => ['max_duration' => 900]]]], ['max_duration' => 900]];
     yield '2 sessions with the same options' => [
       [
         'default' => ['browserkit_http' => ['http_client_parameters' => ['timeout' => 30]]],
@@ -221,7 +226,8 @@ class BehatStepsExtensionTest extends UnitTestCase {
     $this->assertSame($expected_browser, $browser->getClass());
     $this->assertSame($expected_chrome, $drivers['chrome']->getClass());
     $this->assertSame(SiteHttpBrowser::class, $rest_browser->getClass());
-    $this->assertSame(Selenium2Driver::class, $drivers['selenium2']->getClass());
+    $this->assertSame(TextInputSelenium2Driver::class, $drivers['selenium2']->getClass());
+    $this->assertEquals([['setSavedValueRegistry', [new Reference('behat_steps.saved_value_registry')]]], $drivers['selenium2']->getMethodCalls());
 
     if ($hosts === NULL) {
       return;

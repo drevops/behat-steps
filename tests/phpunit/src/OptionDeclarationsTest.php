@@ -163,7 +163,7 @@ class OptionDeclarationsTest extends UnitTestCase {
   public static function dataProviderOptionReadersAreFound(): array {
     return [
       'an accessor' => [CommandTrait::class, ['commandGetTimeout']],
-      'an accessor per option' => [FileDownloadTrait::class, ['fileDownloadGetTempDir', 'fileDownloadGetTimeout']],
+      'an accessor per option' => [FileDownloadTrait::class, ['fileDownloadGetMaxDuration', 'fileDownloadGetMaxSize', 'fileDownloadGetTempDir', 'fileDownloadGetTimeout']],
       'an accessor read by 2 hooks' => [WatchdogTrait::class, ['watchdogGetFailOnErrors']],
       'an accessor a computing helper calls' => [MappingTrait::class, ['mappingGetGroups']],
       'only the enabled option' => [BasicAuthTrait::class, []],

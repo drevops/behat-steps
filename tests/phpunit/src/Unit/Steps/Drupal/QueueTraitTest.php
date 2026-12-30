@@ -33,6 +33,41 @@ class QueueTraitTest extends UnitTestCase {
     $this->assertSame([['queueAddItem', ['behat_test', ['nid' => 1, 'tags' => ['a']]]]], $backend->calls);
   }
 
+  /**
+   * Tests that a saved value adds no member to the data.
+   *
+   * @param string $data
+   *   The data, with a token naming the value.
+   * @param string $value
+   *   The saved value.
+   * @param mixed $expected
+   *   The data expected in the queue, or NULL when it is rejected.
+   */
+  #[DataProvider('dataProviderSavedValueInData')]
+  public function testSavedValueInData(string $data, string $value, mixed $expected): void {
+    $backend = new RecordingQueueBackend();
+    $context = $this->createContext($backend);
+    $context->savedValueSet('value', $value);
+
+    if ($expected === NULL) {
+      $this->expectException(\RuntimeException::class);
+      $this->expectExceptionMessage(sprintf('The saved value "%s" would change the shape of the "data" value. Put its token inside a JSON string.', $value));
+    }
+
+    $context->queueAddItem('behat_test', new TableNode([['data', $context->savedValueSubstitute($data)]]));
+
+    $this->assertSame([['queueAddItem', ['behat_test', $expected]]], $backend->calls);
+  }
+
+  public static function dataProviderSavedValueInData(): \Iterator {
+    yield 'text in a string' => ['{"a":"x {{ value }}"}', 'b "c" \\', ['a' => 'x b "c" \\']];
+    yield 'quote and members in a string' => ['{"a":"{{ value }}"}', '1","b":"2', ['a' => '1","b":"2']];
+    yield 'number' => ['{"a":{{ value }}}', '42', ['a' => 42]];
+    yield 'null' => ['{"a":{{ value }}}', 'null', ['a' => NULL]];
+    yield 'object' => ['{"a":{{ value }}}', '{"b":1}', NULL];
+    yield 'members' => ['{"a":{{ value }}}', '1,"b":2', NULL];
+  }
+
   public function testAddItemWithoutDataQueuesAnEmptyObject(): void {
     $backend = new RecordingQueueBackend();
 

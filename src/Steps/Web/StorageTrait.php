@@ -12,6 +12,7 @@ use Behat\Step\Then;
 use DrevOps\BehatSteps\Extension\Browser\Capability\JavascriptCapabilityInterface;
 use DrevOps\BehatSteps\Extension\Config\Option;
 use DrevOps\BehatSteps\Steps\Helper\Web\OriginTrait;
+use DrevOps\BehatSteps\Steps\Helper\Web\StringTrait;
 
 /**
  * Set, remove and assert the browser's local and session storage items.
@@ -36,6 +37,7 @@ use DrevOps\BehatSteps\Steps\Helper\Web\OriginTrait;
 trait StorageTrait {
 
   use OriginTrait;
+  use StringTrait;
 
   /**
    * The area that outlives the browser window.
@@ -314,7 +316,7 @@ trait StorageTrait {
     }
 
     if ($actual !== $value) {
-      throw new ExpectationException(sprintf('The %s storage item "%s" has the value "%s", but it should have the value "%s".', $area, $name, $actual, $value), $this->getSession()->getDriver());
+      throw new ExpectationException(sprintf('The %s storage item "%s" has the value "%s", but it should have the value "%s".', $area, $name, $this->stringFormatToken($actual), $value), $this->getSession()->getDriver());
     }
   }
 

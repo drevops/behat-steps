@@ -10,6 +10,7 @@ use DrevOps\BehatSteps\Backend\Capability\CreationAliasCapabilityInterface;
 use DrevOps\BehatSteps\Backend\Drupal\Drush\Commands;
 use DrevOps\BehatSteps\Backend\Drupal\Drush\CommandsInterface;
 use DrevOps\BehatSteps\Backend\Drupal\Drush\DrushResult;
+use DrevOps\BehatSteps\Backend\Drupal\Drush\InputRunnerInterface;
 use DrevOps\BehatSteps\Backend\Entity\EntityStubInterface;
 use DrevOps\BehatSteps\Backend\Exception\BootstrapException;
 use DrevOps\BehatSteps\Backend\Experimental\ExperimentalAwareInterface;
@@ -25,7 +26,7 @@ use Symfony\Component\Process\Process;
  * The backend runs each Drush command, and forwards every capability call to
  * the commands of the Drush major it detects.
  */
-class DrushBackend implements DrushBackendInterface, CreationAliasCapabilityInterface, ExperimentalAwareInterface {
+class DrushBackend implements DrushBackendInterface, CreationAliasCapabilityInterface, ExperimentalAwareInterface, InputRunnerInterface {
 
   /**
    * Lowest Drush major the backend supports.
@@ -100,6 +101,11 @@ class DrushBackend implements DrushBackendInterface, CreationAliasCapabilityInte
    * @var array<string, string>
    */
   protected array $environment = [];
+
+  /**
+   * The standard input of the running command, or NULL for none.
+   */
+  protected ?string $input = NULL;
 
   /**
    * Sets the drush alias or root path.
@@ -598,6 +604,22 @@ class DrushBackend implements DrushBackendInterface, CreationAliasCapabilityInte
   }
 
   /**
+   * {@inheritdoc}
+   *
+   * Drush forwards its standard input to a remote site alias.
+   */
+  public function drushResultWithInput(string $input, string $command, array $arguments = [], array $options = []): DrushResult {
+    $this->input = $input;
+
+    try {
+      return $this->drushResult($command, $arguments, $options);
+    }
+    finally {
+      $this->input = NULL;
+    }
+  }
+
+  /**
    * Runs a command through the current binary.
    *
    * @param string $command
@@ -777,6 +799,7 @@ class DrushBackend implements DrushBackendInterface, CreationAliasCapabilityInte
   protected function runProcess(array $argv): Process {
     $process = new Process($argv, NULL, $this->environment);
     $process->setTimeout(3600);
+    $process->setInput($this->input);
     $process->run();
 
     return $process;

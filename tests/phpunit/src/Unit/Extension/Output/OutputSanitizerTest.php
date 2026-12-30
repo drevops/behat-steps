@@ -30,6 +30,11 @@ class OutputSanitizerTest extends UnitTestCase {
     yield 'CI command' => ["::error::fake\n  ::set-output::a\n##[error]b", "\\::error::fake\n  \\::set-output::a\n# #[error]b"];
     yield 'CI command inside a line' => ['prefix ##[add-mask]failure ###[a]', 'prefix # #[add-mask]failure ## #[a]'];
     yield 'CI command after a Unicode space' => ["\u{A0}::error::a", "\u{A0}\\::error::a"];
+    yield 'named CI command inside a line' => ['a ##vso[task.x]b ##TeamCity[c]', 'a # #vso[task.x]b # #TeamCity[c]'];
+    yield 'style tag of Behat inside a CI command' => ['#{-stdout}#[error]a {+Failed_x}b', '#{ -stdout}#[error]a { +Failed_x}b'];
+    yield 'style tag of Behat before a CI command' => ['{-failed}::error::a', '{ -failed}::error::a'];
+    yield 'link tag of Behat' => ['<href=http://a>b</>', '< href=http://a>b</>'];
+    yield 'braces that are no style tag' => ['{-1} {+} {a-b} {-a: 1}', '{-1} {+} {a-b} {-a: 1}'];
     yield 'hashes without a bracket' => ['## Heading [a]', '## Heading [a]'];
     yield 'CI command after a carriage return' => ["a\r\n::error::b", "a\n\\::error::b"];
     yield 'colons inside a line' => ['Class::method()', 'Class::method()'];

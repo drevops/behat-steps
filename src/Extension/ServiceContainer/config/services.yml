@@ -49,6 +49,7 @@ services:
       - "@behat_steps.basic_authenticator"
       - "%mink.parameters%"
       - "%behat_steps.parameters%"
+      - "@behat_steps.saved_value_registry"
   behat_steps.user_registry:
     class: "%behat_steps.user_registry.class%"
   behat_steps.scenario_tag_registry:
@@ -64,6 +65,8 @@ services:
       - { name: call.call_filter, priority: 100 }
   behat_steps.failure_message_filter:
     class: "%behat_steps.failure_message_filter.class%"
+    arguments:
+      - "@behat_steps.saved_value_registry"
     tags:
       - { name: call.result_filter }
   behat_steps.failure_stringer:

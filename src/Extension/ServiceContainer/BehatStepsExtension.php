@@ -7,6 +7,7 @@ namespace DrevOps\BehatSteps\Extension\ServiceContainer;
 use Behat\Behat\Context\ServiceContainer\ContextExtension;
 use Behat\Mink\Driver\BrowserKitDriver;
 use Behat\Mink\Driver\CoreDriver;
+use Behat\Mink\Driver\Selenium2Driver;
 use Behat\Mink\Element\DocumentElement as UpstreamDocumentElement;
 use Behat\MinkExtension\ServiceContainer\MinkExtension;
 use Behat\Testwork\ServiceContainer\Extension as ExtensionInterface;
@@ -15,6 +16,7 @@ use DMore\ChromeDriver\ChromeDriver;
 use DMore\ChromeDriver\ChromePage;
 use DrevOps\BehatSteps\Extension\Auth\Authenticator;
 use DrevOps\BehatSteps\Extension\Browser\Driver\ScopedChromeDriver;
+use DrevOps\BehatSteps\Extension\Browser\Driver\TextInputSelenium2Driver;
 use DrevOps\BehatSteps\Extension\Browser\Element\DocumentElement;
 use DrevOps\BehatSteps\Extension\Drupal\ServiceContainer\DrupalBackendProvider;
 use DrevOps\BehatSteps\Extension\Generator\ClassGenerator;
@@ -29,6 +31,7 @@ use Symfony\Component\Config\FileLocator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\Loader\YamlFileLoader;
+use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
@@ -133,6 +136,7 @@ final class BehatStepsExtension implements ExtensionInterface {
     $this->processClassGenerator($container);
     $this->processHttpClient($container);
     $this->processCredentialScope($container);
+    $this->processTextInput($container);
   }
 
   /**
@@ -563,6 +567,7 @@ final class BehatStepsExtension implements ExtensionInterface {
     $definition->setFactory([HttpClientFactory::class, 'createTransport']);
 
     $container->setDefinition(self::TRANSPORT_SERVICE, $definition);
+    $container->getDefinition('behat_steps.http_client_factory')->setArgument(2, $options['max_duration'] ?? NULL);
   }
 
   /**
@@ -689,6 +694,17 @@ final class BehatStepsExtension implements ExtensionInterface {
     foreach (['setBasicAuth', 'setRequestHeader'] as $method) {
       if (!method_exists($class, $method) || (new \ReflectionMethod($class, $method))->getDeclaringClass()->getName() !== CoreDriver::class) {
         throw new InvalidConfigurationException(sprintf('The "credential_hosts" setting under "%s" cannot limit the session "%s", because its browser driver "%s" is not one that Behat Steps can limit. Remove the setting or the session.', self::CONFIG_KEY, $name, $class));
+      }
+    }
+  }
+
+  /**
+   * Makes each Selenium2 session type the saved values as text.
+   */
+  protected function processTextInput(ContainerBuilder $container): void {
+    foreach ($this->collectSessionDrivers($container) as $driver) {
+      if ($driver->getClass() === Selenium2Driver::class) {
+        $driver->setClass(TextInputSelenium2Driver::class)->addMethodCall('setSavedValueRegistry', [new Reference('behat_steps.saved_value_registry')]);
       }
     }
   }

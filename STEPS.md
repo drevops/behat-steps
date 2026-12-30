@@ -2448,6 +2448,8 @@ Then the radio button "edit-field-choice-option-b" should not be selected
 | `file_download.enabled` | boolean | `TRUE` | `@behat-steps-skip:FileDownloadTrait` | If `TRUE`, empties and creates the `temp_dir` directory before a `@download` scenario and deletes it afterward. If `FALSE`, the download steps need that directory to exist already. |
 | `file_download.temp_dir` | string | `'/tmp/behat_downloads'` | - | The directory the download steps write downloaded files into. A `@download` scenario deletes it, with everything in it, before and after the scenario. A relative path resolves against the working directory, which bootstrapping Drupal in-process changes, so an absolute path is safer. |
 | `file_download.timeout` | integer | `120` | - | The time, in seconds, a download can go without receiving data before it fails. |
+| `file_download.max_duration` | integer | `600` | - | The longest time, in seconds, a download can take in total, redirects included, before it fails. `0` sets no limit, so set it only for a server you trust. |
+| `file_download.max_size` | integer | `512` | - | The size, in megabytes, of the largest file a download can fetch before it fails, counted after decompression. `0` sets no limit, so set it only for a server you trust. |
 
 <details>
   <summary><code>@When I download the file from the URL :url</code></summary>
@@ -4739,6 +4741,7 @@ When I set the viewport to "375" by "667"
 | Option | Type | Default | Tag | Description |
 | --- | --- | --- | --- | --- |
 | `rest.enabled` | boolean | `TRUE` | `@behat-steps-skip:RestTrait` | If `TRUE`, clears the REST headers before each scenario. If `FALSE`, they aren't cleared, which changes nothing, because Behat builds a new context for each scenario and its headers start empty. |
+| `rest.trusted_hosts` | map | `[]` | - | The hosts, besides the site itself, that keep the headers, the credentials and the body of a REST request when a saved value or a redirect takes the request there. The site is the scheme, host and port the request starts from, with or without `www.`, so list a subdomain, or the host itself when it uses another port. An entry is a whole host name, without a scheme, a port, a path or a wildcard, and it matches every port. Every listed host receives the API tokens and the data of the suite, so list only hosts you control. A redirect to another host drops the `Authorization` and `Cookie` headers even when the list holds that host. |
 
 <details>
   <summary><code>@Given the REST header :name has the value :value</code></summary>

@@ -49,7 +49,9 @@ final class OutputSanitizer {
    *
    * - A control character other than a line feed or a tab becomes a space.
    * - A line that a CI runner reads as a command starts with a backslash.
-   * - '##[' gets a space, because a CI runner finds it anywhere in a line.
+   * - '##[', '##vso[' and '##teamcity[' get a space, because a CI runner finds
+   *   them anywhere in a line.
+   * - A style tag of Behat, such as '{+failed}' or '<href=', gets a space.
    *
    * @param string $text
    *   The text to print.
@@ -61,7 +63,10 @@ final class OutputSanitizer {
     $text = str_replace("\r\n", "\n", mb_scrub($text, 'UTF-8'));
     $text = (string) preg_replace('/[^\P{Cc}\n\t]+/u', ' ', $text);
 
-    $text = str_replace('##[', '# #[', $text);
+    // Behat removes its markup from the text after this method has run, so
+    // break the markup before the CI commands.
+    $text = (string) preg_replace(['/\{(?=[+-][a-z_-]+\})/i', '/<(?=href=)/i'], ['{ ', '< '], $text);
+    $text = (string) preg_replace('/##(?=(?:vso|teamcity)?\[)/i', '# #', $text);
 
     return (string) preg_replace('/^([^\S\n]*)(?=::)/mu', '$1\\', $text);
   }

@@ -47,7 +47,7 @@ class FileDownloadTraitTest extends UnitTestCase {
     $this->assertSame('report.csv', $info['file_name']);
     $this->assertSame('text/csv', $info['content_type']);
     $this->assertStringEqualsFile($info['file_path'], 'a,b');
-    $this->assertSame(['max_duration' => 30, 'timeout' => 120], $this->testObject->detachedOptions);
+    $this->assertSame(['max_duration' => 30, 'timeout' => 120, 'extra' => ['max_size' => 512 * 1024 * 1024]], $this->testObject->detachedOptions);
   }
 
   public function testProcessNamesTheFileAfterTheUrl(): void {
@@ -59,13 +59,21 @@ class FileDownloadTraitTest extends UnitTestCase {
     $this->assertStringEqualsFile($info['file_path'], '%PDF');
   }
 
-  public function testProcessTimeoutComesFromTheOption(): void {
-    $object = new FileDownloadTraitTestImplementation(['file_download' => ['temp_dir' => static::$tmp, 'timeout' => 300]]);
+  public function testProcessKeepsTheSizeLimitBesideOtherExtraOptions(): void {
+    $this->testObject->response = new MockResponse('content');
+
+    $this->testObject->fileDownloadProcess('http://example.com/report.txt', ['extra' => ['trace_content' => FALSE]]);
+
+    $this->assertSame(['trace_content' => FALSE, 'max_size' => 512 * 1024 * 1024], $this->testObject->detachedOptions['extra']);
+  }
+
+  public function testProcessLimitsComeFromTheOptions(): void {
+    $object = new FileDownloadTraitTestImplementation(['file_download' => ['temp_dir' => static::$tmp, 'timeout' => 300, 'max_duration' => 0, 'max_size' => 3]]);
     $object->response = new MockResponse('content');
 
     $object->fileDownloadProcess('http://example.com/files/large.zip');
 
-    $this->assertSame(['timeout' => 300], $object->detachedOptions);
+    $this->assertSame(['timeout' => 300, 'max_duration' => 0, 'extra' => ['max_size' => 3 * 1024 * 1024]], $object->detachedOptions);
   }
 
   /**
@@ -92,6 +100,7 @@ class FileDownloadTraitTest extends UnitTestCase {
       'an error status with an empty body' => [new MockResponse('', ['http_code' => 401]), 'The URL "http://example.com/missing.pdf" returned HTTP status 401.'],
       'an empty body' => [new MockResponse(''), 'Unable to save temp file from URL "http://example.com/missing.pdf".'],
       'an unreachable host' => [new MockResponse('', ['error' => 'Could not resolve host']), 'Unable to download file from URL "http://example.com/missing.pdf": Could not resolve host.'],
+      'a message with a period' => [new MockResponse('', ['error' => 'The response is too large.']), 'Unable to download file from URL "http://example.com/missing.pdf": The response is too large.'],
     ];
   }
 
@@ -217,6 +226,56 @@ class FileDownloadTraitTest extends UnitTestCase {
 
     $this->assertFalse(is_link($directory));
     $this->assertDirectoryExists($directory);
+  }
+
+  public function testDownloadDoesNotFollowLinkToTheFile(): void {
+    $this->writeFixture('outside.txt', 'kept');
+    mkdir(static::$tmp . '/downloads');
+    symlink(static::$tmp . '/outside.txt', static::$tmp . '/downloads/report.csv');
+    $context = new FileDownloadTraitTestImplementation(['file_download' => ['temp_dir' => static::$tmp . '/downloads']]);
+    $context->response = new MockResponse('new', ['response_headers' => ['Content-Disposition: attachment; filename="report.csv"']]);
+
+    try {
+      $context->fileDownloadProcess('http://example.com/export');
+      $this->fail('The download followed a link.');
+    }
+    catch (\RuntimeException $exception) {
+      $this->assertSame(sprintf('The downloaded file cannot be written, because "%s" is a link.', static::$tmp . '/downloads/report.csv'), $exception->getMessage());
+    }
+
+    $this->assertStringEqualsFile(static::$tmp . '/outside.txt', 'kept');
+  }
+
+  /**
+   * Tests a download directory that is a link.
+   *
+   * @param int $permissions
+   *   The permissions of the parent directory.
+   * @param bool $is_accepted
+   *   Whether the file is downloaded.
+   */
+  #[DataProvider('dataProviderDirectoryInSharedParent')]
+  public function testDirectoryInSharedParent(int $permissions, bool $is_accepted): void {
+    mkdir(static::$tmp . '/target');
+    mkdir(static::$tmp . '/shared');
+    chmod(static::$tmp . '/shared', $permissions);
+    symlink(static::$tmp . '/target', static::$tmp . '/shared/downloads');
+    $context = new FileDownloadTraitTestImplementation(['file_download' => ['temp_dir' => static::$tmp . '/shared/downloads/']]);
+    $context->response = new MockResponse('content');
+
+    if (!$is_accepted) {
+      $this->expectException(\RuntimeException::class);
+      $this->expectExceptionMessage(sprintf('The download directory "%s" is a link or belongs to another account. Tag the scenario with "@download"', static::$tmp . '/shared/downloads'));
+    }
+
+    $this->assertFileExists($context->fileDownloadProcess('http://example.com/a.txt')['file_path']);
+  }
+
+  public static function dataProviderDirectoryInSharedParent(): array {
+    return [
+      'parent open to every account' => [01777, FALSE],
+      'parent of the account' => [0755, TRUE],
+    ];
   }
 
   public function testDirectoryCreatedInTheMeantimeIsRejected(): void {

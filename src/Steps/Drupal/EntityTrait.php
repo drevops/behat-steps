@@ -7,6 +7,8 @@ namespace DrevOps\BehatSteps\Steps\Drupal;
 use Behat\Behat\Hook\Scope\BeforeScenarioScope;
 use Behat\Gherkin\Node\TableNode;
 use Behat\Hook\BeforeScenario;
+use Behat\Mink\Element\NodeElement;
+use Behat\Mink\Exception\ElementNotFoundException;
 use Behat\Step\Given;
 use Behat\Step\Then;
 use Behat\Step\When;
@@ -203,14 +205,23 @@ trait EntityTrait {
    *   The bundle of the referenced entity, or NULL for every bundle.
    *
    * @throws \RuntimeException
-   *   When the bundle does not exist or no entity has the label.
+   *   When the bundle does not exist, no entity has the label, or the label
+   *   holds a saved value that the field cannot take as text.
    * @throws \Behat\Mink\Exception\ElementNotFoundException
    *   When the page has no such field.
    */
   public function entityFillAutocompleteField(string $field, string $entity_type, string $label, ?string $bundle = NULL): void {
     $id = $this->entityGetIdByLabel($entity_type, $label, $bundle);
 
-    $this->getSession()->getPage()->fillField($field, $this->entityFormatAutocompleteValue($label, $id));
+    $page = $this->getSession()->getPage();
+    $element = $page->findField($field);
+
+    if (!$element instanceof NodeElement) {
+      throw new ElementNotFoundException($this->getSession()->getDriver(), 'form field', 'id|name|label|value|placeholder', $field);
+    }
+
+    $this->savedValueRequireTextInput($element, $label);
+    $page->fillField($field, $this->entityFormatAutocompleteValue($label, $id));
   }
 
   /**
