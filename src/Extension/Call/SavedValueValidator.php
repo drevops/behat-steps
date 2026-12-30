@@ -205,10 +205,12 @@ final readonly class SavedValueValidator {
   }
 
   /**
-   * Requires a user name or a password to hold no saved value.
+   * Requires no path or saved value in a credential unless typesText() is TRUE.
    *
-   * An earlier step can have set the text, so the saved values of the whole
-   * scenario count.
+   * When typesText() is TRUE for the driver, the value is not checked.
+   *
+   * An earlier step or scenario can have set the text, so
+   * mayHoldSavedValueOfScenario() decides whether it may hold a saved value.
    *
    * @param string $value
    *   The user name or the password.
@@ -218,8 +220,9 @@ final readonly class SavedValueValidator {
    *   The browser driver that fills the field.
    *
    * @throws \RuntimeException
-   *   When typesText() is FALSE for the driver, and the value is a file path
-   *   or may hold a saved value.
+   *   When typesText() is FALSE for the driver, and either a line of the value
+   *   is a file path, the value may hold a saved value, or the registry does
+   *   not implement SavedValueOriginInterface.
    */
   public function requireTypedCredential(string $value, string $subject, DriverInterface $driver): void {
     if (self::typesText($driver)) {
