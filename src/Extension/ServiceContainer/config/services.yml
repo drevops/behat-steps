@@ -64,6 +64,8 @@ services:
       - { name: call.call_filter, priority: 100 }
   behat_steps.failure_message_filter:
     class: "%behat_steps.failure_message_filter.class%"
+    arguments:
+      - "@behat_steps.saved_value_registry"
     tags:
       - { name: call.result_filter }
   behat_steps.failure_stringer:

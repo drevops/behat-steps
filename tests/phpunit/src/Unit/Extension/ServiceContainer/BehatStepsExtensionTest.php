@@ -86,7 +86,9 @@ class BehatStepsExtensionTest extends UnitTestCase {
     $this->assertInstanceOf(Definition::class, $driver);
     $browser = $driver->getArgument(0);
     $this->assertInstanceOf(Definition::class, $browser);
-    $site_client = $browser->getArgument(0);
+    $session_client = $browser->getArgument(0);
+    $this->assertInstanceOf(Definition::class, $session_client);
+    $site_client = $session_client->getArgument(0);
     $this->assertInstanceOf(Definition::class, $site_client);
     $client = $site_client->getArgument(0);
     $this->assertInstanceOf(Definition::class, $client);

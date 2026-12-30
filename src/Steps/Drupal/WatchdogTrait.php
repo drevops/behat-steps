@@ -220,6 +220,11 @@ trait WatchdogTrait {
       $entry['location'] = preg_replace('/[?#].*/s', '', $entry['location']);
     }
 
+    // A backend that renders the message puts the backtrace into its text.
+    if (is_string($entry['message'] ?? NULL)) {
+      $entry['message'] = preg_replace('/\s*(?:<pre[^>]*>\s*)?#0 (?:\{main\}|\[internal function\]|[^\n]*?\(\d+\):).*/s', '', $entry['message']);
+    }
+
     if (is_array($entry['variables'] ?? NULL)) {
       $entry['variables'] = array_filter($entry['variables'], static fn(int|string $name): bool => !str_contains((string) $name, 'backtrace'), ARRAY_FILTER_USE_KEY);
     }

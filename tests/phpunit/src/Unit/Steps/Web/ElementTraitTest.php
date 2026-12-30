@@ -101,6 +101,15 @@ class ElementTraitTest extends UnitTestCase {
     ];
   }
 
+  public function testKeyboardFocusFailureMarksCutMarkup(): void {
+    $this->page->method('find')->willReturn($this->createStub(NodeElement::class));
+    $this->driver->expects($this->once())->method('evaluateScript')->with($this->stringContains("html.length > 200 ? html.substring(0, 200) + '...' : html"))->willReturn('<a href="/a">A</a>');
+
+    $this->expectException(ExpectationException::class);
+
+    $this->testObject->elementAssertHasKeyboardFocus('#field');
+  }
+
   public function testSaveAttributeKeepsAnEmptyValue(): void {
     $element = $this->createMock(NodeElement::class);
     $element->method('getAttribute')->with('alt')->willReturn('');
