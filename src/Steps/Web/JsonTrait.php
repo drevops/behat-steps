@@ -1349,11 +1349,8 @@ trait JsonTrait {
   /**
    * Collect the references of a schema and the IDs that can be a base.
    *
-   * The validator resolves a relative ID to a local file, and then the
-   * references below the ID, so such an ID counts only with a reference below
-   * it. A local reference can name any part of the schema, so the references in
-   * the values of 'enum', 'const' and 'default' count too. A relative ID in the
-   * values of 'enum' and 'const' is no base.
+   * A local reference can name any part of the schema, so the references in the
+   * values of 'enum', 'const' and 'default' count too.
    *
    * @param mixed $schema
    *   The decoded schema, or a part of it.
@@ -1374,12 +1371,47 @@ trait JsonTrait {
         $is_nested_value = $is_value || (in_array($key, ['enum', 'const'], TRUE) && !in_array($keyword, static::JSON_SCHEMA_MAPS, TRUE));
         array_push($references, ...$this->jsonCollectReferences($value, is_int($key) ? $keyword : $key, $is_nested_value));
       }
-      elseif (is_string($value) && ($key === '$ref' || (in_array($key, ['$id', 'id'], TRUE) && (preg_match('~^\s*(?:[a-z][a-z0-9+.-]*:|[/\\\\])~i', $value) === 1 || (!$is_value && $this->jsonHasReference($schema)))))) {
+      elseif (is_string($value) && $this->jsonIsReference($key, $value, $schema, $is_value)) {
         $references[] = $value;
       }
     }
 
     return $references;
+  }
+
+  /**
+   * Whether a member of a schema is a reference or an ID that can be a base.
+   *
+   * The validator resolves a relative ID to a local file, and then the
+   * references below the ID, so such an ID counts only with a reference below
+   * it. A relative ID in the values of 'enum' and 'const' is no base.
+   *
+   * @param int|string $key
+   *   The key of the member.
+   * @param string $value
+   *   The value of the member.
+   * @param array<array-key, mixed> $schema
+   *   The part of the decoded schema that holds the member.
+   * @param bool $is_value
+   *   Whether the part belongs to a value of 'enum' or 'const'.
+   */
+  protected function jsonIsReference(int|string $key, string $value, array $schema, bool $is_value): bool {
+    if ($key === '$ref') {
+      return TRUE;
+    }
+
+    if (!in_array($key, ['$id', 'id'], TRUE)) {
+      return FALSE;
+    }
+
+    $is_absolute = preg_match('~^\s*(?:[a-z][a-z0-9+.-]*:|[/\\\\])~i', $value) === 1;
+
+    if ($is_absolute) {
+      return TRUE;
+    }
+
+    // The search walks the whole part, so it runs only after the other checks.
+    return !$is_value && $this->jsonHasReference($schema);
   }
 
   /**
