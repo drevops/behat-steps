@@ -21,7 +21,7 @@ use PHPUnit\Framework\Attributes\Group;
 class EntityFieldParserTest extends UnitTestCase {
 
   /**
-   * The kind the classifier stub reports for each field it knows.
+   * The kind the classifier stub reports for each field.
    */
   protected const FIELD_KINDS = [
     'field_text' => 'configurable',
@@ -293,7 +293,7 @@ class EntityFieldParserTest extends UnitTestCase {
   }
 
   /**
-   * Create a parser for 'node' over a classifier that knows FIELD_KINDS.
+   * Create a parser for 'node' over a classifier that reports FIELD_KINDS.
    *
    * @param string|null $bundle
    *   The bundle of the stub being parsed, or NULL for none.
