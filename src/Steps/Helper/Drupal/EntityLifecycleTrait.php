@@ -538,7 +538,7 @@ trait EntityLifecycleTrait {
    * @param \DrevOps\BehatSteps\Backend\Entity\EntityStubInterface $stub
    *   The stub, mutated in place.
    * @param \DrevOps\BehatSteps\Backend\Drupal\Capability\EntityDefinitionCapabilityInterface $backend
-   *   The backend that knows the type of each field.
+   *   The backend that provides the type of each field.
    *
    * @return array<string, string>
    *   The saved values, keyed by placeholder.
@@ -608,7 +608,7 @@ trait EntityLifecycleTrait {
    *   The parsed stub, with a placeholder in place of each saved value. The
    *   path of a fixture that a saved value starts becomes absolute.
    * @param \DrevOps\BehatSteps\Backend\Drupal\Capability\EntityDefinitionCapabilityInterface $backend
-   *   The backend that knows the type of each field.
+   *   The backend that provides the type of each field.
    * @param array<string, string> $saved_values
    *   The saved values, keyed by placeholder.
    *
@@ -682,7 +682,7 @@ trait EntityLifecycleTrait {
    * @param \DrevOps\BehatSteps\Backend\Entity\EntityStubInterface $stub
    *   The stub. Its bundle is a property of it, or a value in it.
    * @param \DrevOps\BehatSteps\Backend\Drupal\Capability\EntityDefinitionCapabilityInterface $backend
-   *   The backend that knows the type of each field.
+   *   The backend that provides the type of each field.
    *
    * @return array<string, string>
    *   The field types, keyed by field name.

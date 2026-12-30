@@ -364,10 +364,7 @@ trait CommandTrait {
       $written .= $piece['text'];
       $rest = substr($command, strlen($written));
 
-      // A numeric operator of '[[ ]]' and an array subscript evaluate the
-      // value they receive, as arithmetic does. A quoted '[[' is text, but
-      // 'declare' and 'unset' evaluate a subscript in a quoted argument.
-      if ((preg_match('/\[\[(?:(?!\]\]).)*\z/s', $this->commandRemoveQuoted($written), $matches) === 1 && preg_match('/\s-(?:eq|ne|lt|le|gt|ge|v)\s/', $matches[0] . explode(']]', $rest)[0]) === 1) || (preg_match('/(?:\w|=\((?:[^)]*\s)?)\[[^\]]*\z/', $this->commandMaskTokens($written)) === 1 && preg_match('/^[^\]]*\]\+?=/', $this->commandMaskTokens($rest)) === 1) || $this->commandHasArithmeticOperand($written)) {
+      if ($this->commandHasEvaluatedToken($written, $rest)) {
         throw new \RuntimeException(sprintf('The shell would evaluate the saved value of the token "%s" as arithmetic. Use "[ ]" to compare numbers, and keep the token out of an array subscript, an integer variable and a variable name.', $piece['text']));
       }
 
@@ -385,10 +382,7 @@ trait CommandTrait {
       }
 
       if ($quote !== '#') {
-        // The value can start an option or continue its name up to the '='. A
-        // variable before the dashes can be empty or end in a space.
-        // A brace expansion makes a word of each item in it.
-        if ($value !== '' && (preg_match('/^-[^=]*\z/', $word ?? '') === 1 || preg_match('/(^|\$((?<nested>\{(?:[^{}]++|(?&nested))*\})|\w+|[^\w{])' . ($this->commandHasOpenBrace($written) ? '|[{,]' : '') . ')-+.?\z/s', $word . $value[0]) === 1)) {
+        if ($this->commandIsOptionPart($written, $word ?? '', $value)) {
           throw new \RuntimeException(sprintf('The command could read the saved value "%s" as an option, because the value or the text right before it starts with "-".', $value));
         }
 
@@ -414,6 +408,58 @@ trait CommandTrait {
     }
 
     return [$result, $environment];
+  }
+
+  /**
+   * Whether a shell evaluates the value of a token as arithmetic.
+   *
+   * A numeric operator of '[[ ]]' and an array subscript evaluate the value
+   * they receive, as arithmetic does. A quoted '[[' is text, but 'declare' and
+   * 'unset' evaluate a subscript in a quoted argument.
+   *
+   * @param string $written
+   *   The command up to and including the token.
+   * @param string $rest
+   *   The command after the token.
+   */
+  protected function commandHasEvaluatedToken(string $written, string $rest): bool {
+    if (preg_match('/\[\[(?:(?!\]\]).)*\z/s', $this->commandRemoveQuoted($written), $matches) === 1 && preg_match('/\s-(?:eq|ne|lt|le|gt|ge|v)\s/', $matches[0] . explode(']]', $rest)[0]) === 1) {
+      return TRUE;
+    }
+
+    if (preg_match('/(?:\w|=\((?:[^)]*\s)?)\[[^\]]*\z/', $this->commandMaskTokens($written)) === 1 && preg_match('/^[^\]]*\]\+?=/', $this->commandMaskTokens($rest)) === 1) {
+      return TRUE;
+    }
+
+    return $this->commandHasArithmeticOperand($written);
+  }
+
+  /**
+   * Whether a command could read a saved value as a part of an option.
+   *
+   * The value can start an option or continue its name up to the '='.
+   *
+   * @param string $written
+   *   The command up to and including the token.
+   * @param string $word
+   *   The word before the token.
+   * @param string $value
+   *   The saved value.
+   */
+  protected function commandIsOptionPart(string $written, string $word, string $value): bool {
+    if ($value === '') {
+      return FALSE;
+    }
+
+    if (preg_match('/^-[^=]*\z/', $word) === 1) {
+      return TRUE;
+    }
+
+    // A variable before the dashes can be empty or end in a space. A brace
+    // expansion makes a word of each item in it.
+    $brace = $this->commandHasOpenBrace($written) ? '|[{,]' : '';
+
+    return preg_match('/(^|\$((?<nested>\{(?:[^{}]++|(?&nested))*\})|\w+|[^\w{])' . $brace . ')-+.?\z/s', $word . $value[0]) === 1;
   }
 
   /**
@@ -666,10 +712,10 @@ trait CommandTrait {
 
     // The environment argument of proc_open() drops every empty variable, so
     // set the variables here for the command to inherit.
-    $previous = [];
+    $original = [];
 
     foreach ($environment as $name => $value) {
-      $previous[$name] = getenv($name);
+      $original[$name] = getenv($name);
       putenv($name . '=' . $value);
     }
 
@@ -677,7 +723,7 @@ trait CommandTrait {
       $process = proc_open($command, $descriptors, $pipes);
     }
     finally {
-      foreach ($previous as $name => $value) {
+      foreach ($original as $name => $value) {
         putenv($value === FALSE ? $name : $name . '=' . $value);
       }
     }

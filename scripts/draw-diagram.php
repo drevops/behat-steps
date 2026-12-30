@@ -991,10 +991,10 @@ function draw_diagram_problems(string $diagram): array {
   $contents = (string) file_get_contents($diagram);
   $document = new \DOMDocument();
 
-  $previous = libxml_use_internal_errors(TRUE);
+  $original = libxml_use_internal_errors(TRUE);
   $is_loaded = $contents !== '' && $document->loadXML($contents);
   libxml_clear_errors();
-  libxml_use_internal_errors($previous);
+  libxml_use_internal_errors($original);
 
   $xpath = new \DOMXPath($document);
   $pages = $is_loaded ? $xpath->query('/mxfile/diagram') : FALSE;

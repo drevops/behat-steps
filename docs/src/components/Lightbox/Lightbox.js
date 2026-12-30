@@ -283,8 +283,8 @@ const ImageLink = ({ image, ...props }) => {
 };
 
 // A link to an image file that holds only an image with alt text opens that
-// image in the lightbox. Every link tells the images inside it that a link
-// holds them.
+// image in the lightbox. Every link sets the context that marks the images
+// inside it as linked.
 export const LightboxLink = (props) => {
   const image = isImageFile(props.href) ? imageOf(props.children) : null;
 

@@ -289,7 +289,7 @@ final readonly class SavedValueValidator {
    * Whether BrowserKit finds a file input under the name of a field.
    *
    * BrowserKit nests the fields of a form by the brackets in their names, so 2
-   * different names can lead to 1 field. Only the driver knows which one.
+   * different names can lead to 1 field. Only the driver can find that field.
    */
   protected static function resolvesToFileInput(NodeElement $element, DriverInterface $driver): bool {
     if (!$driver instanceof BrowserKitDriver) {

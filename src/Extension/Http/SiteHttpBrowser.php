@@ -124,7 +124,7 @@ class SiteHttpBrowser extends HttpBrowser {
   public function request(string $method, string $uri, array $parameters = [], array $files = [], array $server = [], ?string $content = NULL, bool $change_history = TRUE): Crawler {
     $url = $this->getAbsoluteUri($uri);
     $origin = SiteUrl::findOrigin($url);
-    $persistent = $this->server;
+    $original_server = $this->server;
     $is_cross_origin = $this->redirectingOrigin !== NULL && $this->redirectingOrigin !== $origin;
 
     if ($this->redirectingOrigin === NULL) {
@@ -175,7 +175,7 @@ class SiteHttpBrowser extends HttpBrowser {
       return parent::request($method, $uri, $parameters, $files, $server, $content, $change_history);
     }
     finally {
-      $this->server = $persistent;
+      $this->server = $original_server;
     }
   }
 

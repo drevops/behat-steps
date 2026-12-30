@@ -353,7 +353,7 @@ class CommandTraitTest extends UnitTestCase {
   }
 
   public function testCommandWithSavedValueKeepsEmptyVariables(): void {
-    $previous = getenv('BEHAT_STEPS_SAVED_VALUE_1');
+    $original = getenv('BEHAT_STEPS_SAVED_VALUE_1');
     putenv('BEHAT_STEPS_TEST_EMPTY=');
     putenv('BEHAT_STEPS_SAVED_VALUE_1=outer');
     $this->testObject->savedValueSet('empty', '');
@@ -366,7 +366,7 @@ class CommandTraitTest extends UnitTestCase {
     }
     finally {
       putenv('BEHAT_STEPS_TEST_EMPTY');
-      putenv($previous === FALSE ? 'BEHAT_STEPS_SAVED_VALUE_1' : 'BEHAT_STEPS_SAVED_VALUE_1=' . $previous);
+      putenv($original === FALSE ? 'BEHAT_STEPS_SAVED_VALUE_1' : 'BEHAT_STEPS_SAVED_VALUE_1=' . $original);
     }
   }
 

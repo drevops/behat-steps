@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace DrevOps\BehatSteps\Extension\Registry;
 
 /**
- * Interface for saved value registries that know where a text comes from.
+ * Interface for saved value registries that record where a text comes from.
  */
 interface SavedValueOriginInterface {
 
@@ -40,7 +40,7 @@ interface SavedValueOriginInterface {
   public function addWrittenText(string $text): void;
 
   /**
-   * Keeps what is known about a string for later steps and scenarios.
+   * Keeps the origin of a string for later steps and scenarios.
    *
    * @param string $text
    *   The string, such as the password of a user that the step creates.

@@ -7,7 +7,7 @@ namespace DrevOps\BehatSteps\Extension\Drupal;
 use DrevOps\BehatSteps\Backend\Drupal\Core\Field\FileHandler;
 
 /**
- * Tells which field types take the path of a file as their value.
+ * Lists the field types that take the path of a file as their value.
  */
 final class FileFieldTypes {
 

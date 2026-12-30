@@ -60,7 +60,7 @@ final class Authenticator implements AuthenticatorInterface, FastLogoutInterface
    * @param array<string, mixed> $parameters
    *   Extension parameters.
    * @param \DrevOps\BehatSteps\Extension\Registry\SavedValueRegistryInterface $savedValueRegistry
-   *   Knows which credentials may hold a saved value.
+   *   The registry that records which credentials may hold a saved value.
    */
   public function __construct(
     Mink $mink,
