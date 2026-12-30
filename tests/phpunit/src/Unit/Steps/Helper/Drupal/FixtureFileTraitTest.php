@@ -398,6 +398,8 @@ class FixtureFileTraitTest extends UnitTestCase {
       yield 'quote in a compound cell of the type ' . $field_type => [$field_type, 'target_id:"document.pdf", description:"{{ value }}"', 'a", target_id:"private.pdf', 'target_id:"{FIXTURES}document.pdf", description:"a\", target_id:\"private.pdf"'];
       yield 'text beside a token of the type ' . $field_type => [$field_type, 'target_id:"document.pdf", alt:[a:b] ; target_id : "a\\\\{{ value }}"', 'b"c', 'target_id:"{FIXTURES}document.pdf", alt:[a:b] ; target_id : "a\\\\b\"c"'];
       yield 'line break beside a colon of the type ' . $field_type => [$field_type, "target_id:\"document.pdf\", description\n:\n\"{{ value }}\"", 'A', "target_id:\"{FIXTURES}document.pdf\", description\n:\n\"A\""];
+      yield 'written control characters of the type ' . $field_type => [$field_type, "target_id:\"document.pdf\", description:\"\x010\x02 {{ value }}\"", 'a"b', "target_id:\"{FIXTURES}document.pdf\", description:\"\x010\x02 a\\\"b\""];
+      yield 'written text that reads as a placeholder of the type ' . $field_type => [$field_type, 'target_id:"document.pdf", description:"«0» {{ value }}"', 'a"b', 'target_id:"{FIXTURES}document.pdf", description:"«0» a\"b"'];
       yield 'fixture with a quote of the type ' . $field_type => [$field_type, 'target_id:"{{ value }}"', 'a"b.pdf', 'target_id:"{FIXTURES}a\"b.pdf"'];
       yield 'fixture with a quote in a written directory of the type ' . $field_type => [$field_type, 'sub/{{ value }}', 'a"b.pdf', '{FIXTURES}sub/a"b.pdf'];
       yield 'compound cell of the type ' . $field_type => [$field_type, '{{ value }}', 'target_id:"private.pdf"', 'target_id:"private.pdf"'];

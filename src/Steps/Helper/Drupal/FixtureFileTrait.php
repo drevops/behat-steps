@@ -166,12 +166,7 @@ trait FixtureFileTrait {
    */
   protected function fixtureFileExpandSavedCell(string $value, string $field): ?string {
     $saved_values = [];
-    $cell = (string) $this->savedValueReplace($value, static function (string $saved_value) use (&$saved_values): string {
-      $placeholder = "\1" . count($saved_values) . "\2";
-      $saved_values[$placeholder] = $saved_value;
-
-      return $placeholder;
-    });
+    $cell = (string) $this->savedValueExtract($value, $saved_values);
     $escaped_values = array_map(static fn(string $saved_value): string => addcslashes($saved_value, '"\\'), $saved_values);
 
     // Each match is 1 column: its key, a quoted string or a '[...]' token

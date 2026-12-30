@@ -51,6 +51,43 @@ class SavedValueTraitTest extends UnitTestCase {
     $this->assertNull($context->callReplace('written'));
   }
 
+  /**
+   * Tests the placeholders that take the place of the saved values.
+   *
+   * @param array<int, string> $texts
+   *   The texts that share 1 map, with a token naming each value.
+   * @param array<int, string|null> $expected
+   *   The expected texts.
+   * @param array<string, string> $expected_values
+   *   The expected saved values, keyed by placeholder.
+   */
+  #[DataProvider('dataProviderExtractKeepsWrittenText')]
+  public function testExtractKeepsWrittenText(array $texts, array $expected, array $expected_values): void {
+    $context = new SavedValueTraitTestImplementation();
+    $context->savedValueSet('name', 'a"b');
+    $context->savedValueSet('placeholder', '«0»');
+    $texts = array_map($context->savedValueSubstitute(...), $texts);
+
+    [$extracted, $saved_values] = $context->callExtract($texts);
+
+    $this->assertSame($expected, $extracted);
+    $this->assertSame($expected_values, $saved_values);
+
+    foreach ($extracted as $index => $text) {
+      $this->assertSame($texts[$index], strtr($text ?? $texts[$index], $saved_values));
+    }
+  }
+
+  public static function dataProviderExtractKeepsWrittenText(): \Iterator {
+    yield 'no saved value' => [['written «0»'], [NULL], []];
+    yield 'saved values' => [['{{ name }}, {{ name }}'], ['«0», «1»'], ['«0»' => 'a"b', '«1»' => 'a"b']];
+    yield 'written placeholder' => [['«0» {{ name }} «2» {{ name }}'], ['«0» «1» «2» «3»'], ['«1»' => 'a"b', '«3»' => 'a"b']];
+    yield 'saved placeholder' => [['{{ placeholder }} {{ name }}'], ['«1» «2»'], ['«1»' => '«0»', '«2»' => 'a"b']];
+    yield 'parts of a placeholder beside a saved value' => [['«{{ name }}» «0{{ name }}0»'], ['««0»» «0«1»0»'], ['«0»' => 'a"b', '«1»' => 'a"b']];
+    yield 'more than 10 saved values' => [[str_repeat('{{ name }}', 11)], ['«0»«1»«2»«3»«4»«5»«6»«7»«8»«9»«10»'], array_fill_keys(['«0»', '«1»', '«2»', '«3»', '«4»', '«5»', '«6»', '«7»', '«8»', '«9»', '«10»'], 'a"b')];
+    yield 'several texts' => [['{{ name }}', 'written «1»', '{{ name }}'], ['«0»', NULL, '«2»'], ['«0»' => 'a"b', '«2»' => 'a"b']];
+  }
+
   public function testRulesReadTheSavedValuesOfTheContext(): void {
     $context = new SavedValueTraitTestImplementation();
     $context->savedValueSet('value', '../secret');
@@ -174,6 +211,26 @@ class SavedValueTraitTestImplementation extends RawMinkContext {
    */
   public function callReplace(string $text): ?string {
     return $this->savedValueReplace($text, static fn(string $value): string => '<' . strtoupper($value) . '>');
+  }
+
+  /**
+   * Replace the saved values in several texts that share 1 map.
+   *
+   * @param array<int, string> $texts
+   *   The texts.
+   *
+   * @return array{0: array<int, string|null>, 1: array<string, string>}
+   *   The rebuilt texts and the saved values, keyed by placeholder.
+   */
+  public function callExtract(array $texts): array {
+    $saved_values = [];
+    $extracted = [];
+
+    foreach ($texts as $text) {
+      $extracted[] = $this->savedValueExtract($text, $saved_values, implode("\n", $texts));
+    }
+
+    return [$extracted, $saved_values];
   }
 
   /**

@@ -550,7 +550,6 @@ trait EntityLifecycleTrait {
     $saved_values = [];
     $types = NULL;
     $field = '';
-    $index = 0;
     $written = '';
     $values = $stub->getValues();
     array_walk_recursive($values, static function (mixed $value) use (&$written): void {
@@ -565,16 +564,7 @@ trait EntityLifecycleTrait {
         continue;
       }
 
-      $cell = $this->savedValueReplace($value, static function (string $saved_value) use (&$saved_values, &$index, $written): string {
-        // A cell can hold the same text as a placeholder.
-        do {
-          $placeholder = sprintf('«%d»', $index++);
-        } while (str_contains($written, $placeholder));
-
-        $saved_values[$placeholder] = $saved_value;
-
-        return $placeholder;
-      });
+      $cell = $this->savedValueExtract($value, $saved_values, $written);
 
       if ($cell === NULL) {
         continue;

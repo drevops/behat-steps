@@ -301,12 +301,7 @@ trait QueueTrait {
    */
   protected function queueEscapeSavedValues(string $data): string {
     $saved_values = [];
-    $written = $this->savedValueReplace($data, static function (string $saved_value) use (&$saved_values): string {
-      $placeholder = "\1" . count($saved_values) . "\2";
-      $saved_values[$placeholder] = $saved_value;
-
-      return $placeholder;
-    });
+    $written = $this->savedValueExtract($data, $saved_values);
 
     if ($written === NULL) {
       return $data;

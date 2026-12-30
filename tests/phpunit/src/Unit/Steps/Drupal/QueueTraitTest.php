@@ -62,12 +62,29 @@ class QueueTraitTest extends UnitTestCase {
   public static function dataProviderSavedValueInData(): \Iterator {
     yield 'text in a string' => ['{"a":"x {{ value }}"}', 'b "c" \\', ['a' => 'x b "c" \\']];
     yield 'quote and members in a string' => ['{"a":"{{ value }}"}', '1","b":"2', ['a' => '1","b":"2']];
+    yield 'written text that reads as a placeholder' => ['{"a":"«0» {{ value }}"}', 'b "c"', ['a' => '«0» b "c"']];
     yield 'number' => ['{"a":{{ value }}}', '42', ['a' => 42]];
     yield 'null' => ['{"a":{{ value }}}', 'null', ['a' => NULL]];
     yield 'text at the end of a long string' => ['{"a":"' . str_repeat('x', 100000) . '{{ value }}"}', '","b":"', ['a' => str_repeat('x', 100000) . '","b":"']];
     yield 'object after a long string' => ['{"a":"' . str_repeat('x', 100000) . '","b":{{ value }}}', '{"c":1}', NULL];
     yield 'object' => ['{"a":{{ value }}}', '{"b":1}', NULL];
     yield 'members' => ['{"a":{{ value }}}', '1,"b":2', NULL];
+  }
+
+  public function testWrittenControlCharactersAreNotReplacedBySavedValue(): void {
+    $backend = new RecordingQueueBackend();
+    $context = $this->createContext($backend);
+    $context->savedValueSet('value', 'saved');
+
+    try {
+      $context->queueAddItem('behat_test', new TableNode([['data', $context->savedValueSubstitute("{\"a\":\"\x010\x02\",\"b\":\"{{ value }}\"}")]]));
+      $this->fail('Invalid data was queued.');
+    }
+    catch (\RuntimeException $exception) {
+      $this->assertSame('The "data" value is not valid JSON: Control character error, possibly incorrectly encoded.', $exception->getMessage());
+    }
+
+    $this->assertSame([], $backend->calls);
   }
 
   public function testAddItemWithoutDataQueuesAnEmptyObject(): void {
