@@ -144,6 +144,18 @@ class TextInputSelenium2DriverTest extends UnitTestCase {
     $this->assertSame([Key::NULL_KEY . '/etc/hosts', '/a.txt'], $session->typed);
   }
 
+  public function testNestedCallKeepsTheTextOnlyMode(): void {
+    $session = new FieldWebDriverSession('input', 'text', 'text');
+    $driver = $this->createDriver($session);
+
+    $driver->fillAsText(static function () use ($driver): void {
+      $driver->fillAsText(static fn() => $driver->setValue('//input', '/a.txt'));
+      $driver->setValue('//input', '/b.txt');
+    });
+
+    $this->assertSame([Key::NULL_KEY . '/a.txt', Key::NULL_KEY . '/b.txt'], $session->typed);
+  }
+
   /**
    * Tests the fields that take a value without typing it.
    *

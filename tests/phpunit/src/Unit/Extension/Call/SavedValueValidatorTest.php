@@ -89,6 +89,13 @@ class SavedValueValidatorTest extends UnitTestCase {
     yield 'parent in a list' => ['a.pdf, {{ value }}', '../b.pdf', FALSE];
     yield 'parent after a column name' => ['target_id:{{ value }}', '../b.pdf', FALSE];
     yield 'data URI' => ['{{ value }}', 'data:,text.html', FALSE];
+    yield 'data URI in a list' => ['a.pdf,{{ value }}', 'data:,text.html', FALSE];
+    yield 'data URI after a written at sign' => ['@{{ value }}', 'data:,text.html', FALSE];
+    yield 'name that ends like the data scheme' => ['reports/{{ value }}', 'metadata:report.pdf', TRUE];
+    yield 'data URI before a written scheme that it turns into a name' => ['{{ value }}data:,tail', 'data:,payload meta', FALSE];
+    yield 'end of a data scheme' => ['da{{ value }}', 'ta:,a', FALSE];
+    yield 'written data URI' => ['data:,{{ value }}', 'text', TRUE];
+    yield 'written end of a name' => ['{{ value }}data:a', 'meta', TRUE];
     yield 'data URI in another letter case' => ['{{ value }}', 'DATA:text/plain,a', FALSE];
     yield 'absolute path after a written at sign' => ['@{{ value }}', '/etc/passwd', FALSE];
     yield 'parent after a written at sign' => ['@{{ value }}', '../a', FALSE];
@@ -112,7 +119,6 @@ class SavedValueValidatorTest extends UnitTestCase {
     $registry->set('value', 'text.txt');
     $element = $this->createStub(NodeElement::class);
     $element->method('getAttribute')->willReturn($type);
-    $element->method('findAll')->willReturn([]);
 
     if (!$is_accepted) {
       $this->expectException(\RuntimeException::class);
@@ -164,7 +170,8 @@ class SavedValueValidatorTest extends UnitTestCase {
     yield 'another name in the form' => ['<form><input id="field" type="text" name="a"><input type="file" name="b"></form>', TRUE];
     yield 'same name in another form' => ['<form><input id="field" type="text" name="a"></form><form><input type="file" name="a"></form>', TRUE];
     yield 'same name joined to a form' => ['<form id="f"><input id="field" type="text" name="a"></form><input type="file" name="a" form="f">', FALSE];
-    yield 'field joined to a form' => ['<form id="f"><input type="file" name="a"></form><input id="field" type="text" name="a" form="f">', FALSE];
+    yield 'same name joined to another form' => ['<form id="f"><input id="field" type="text" name="a"><input type="file" name="a" form="g"></form><form id="g"></form>', TRUE];
+    yield 'field joined to a form' => ['<form id="f"><input type="file" name="a"></form><input id="field" type="text" name="a" form="f">', TRUE];
     yield 'field without a name' => ['<form><input id="field" type="text"><input type="file"></form>', TRUE];
     yield 'list and its first item' => ['<form><input id="field" type="text" name="a[]"><input type="file" name="a[0]"></form>', FALSE];
     yield 'item of a field' => ['<form><input id="field" type="text" name="a"><input type="file" name="a[0]"></form>', FALSE];
@@ -191,7 +198,6 @@ class SavedValueValidatorTest extends UnitTestCase {
     $registry->set('value', $saved);
     $element = $this->createStub(NodeElement::class);
     $element->method('getAttribute')->willReturn('text');
-    $element->method('findAll')->willReturn([]);
     $element->method('getXpath')->willReturn('//input');
     $driver = $this->createDriver($driver);
 

@@ -16,6 +16,7 @@ use DrevOps\BehatSteps\Backend\Random\RandomGeneratorInterface;
 use DrevOps\BehatSteps\Tests\Unit\Backend\Fixtures\ParserExposingDrushBackend;
 use DrevOps\BehatSteps\Tests\Unit\Backend\Fixtures\RecordingDrushBackend;
 use DrevOps\BehatSteps\Tests\UnitTestCase;
+use Drush\Drush;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -1447,14 +1448,21 @@ class DrushBackendMethodsTest extends UnitTestCase {
    *   The standard input.
    * @param string $expected
    *   What the code prints.
+   * @param bool|null $is_simulated
+   *   Whether Drush simulates its commands, or NULL when it cannot tell.
    */
   #[DataProvider('dataProviderPasswordCode')]
-  public function testPasswordCode(string $input, string $expected): void {
+  public function testPasswordCode(string $input, string $expected, ?bool $is_simulated = FALSE): void {
     $code = (new \ReflectionClassConstant(Commands::class, 'PASSWORD_CODE'))->getValue();
     $site = <<<'CODE'
 class Account { public function __construct(public int $id) {} public function isAnonymous() { return $this->id === 0; } public function setPassword($pass) { echo $this->id, ":", $pass, " "; return $this; } public function save() {} }
 class Drupal { public static function entityTypeManager() { return new self(); } public function getStorage($type) { return $this; } public function load($id) { return $id === "9" ? NULL : new Account((int) $id); } public function loadByProperties($properties) { return $properties["name"] === "alice" ? [7 => new Account(7)] : []; } }
 CODE;
+
+    if ($is_simulated !== NULL) {
+      $site .= ' class DrushDouble { public static function simulate() { return ' . var_export($is_simulated, TRUE) . '; } } class_alias("DrushDouble", "' . Drush::class . '");';
+    }
+
     $process = new Process([PHP_BINARY, '-r', $site . ' echo eval(' . var_export((string) $code, TRUE) . ');']);
     $process->setInput($input);
     $process->mustRun();
@@ -1465,6 +1473,8 @@ CODE;
   public static function dataProviderPasswordCode(): \Iterator {
     yield 'id' => ['{"uid":"7","pass":"YSBi"}', '7:a b changed'];
     yield 'name' => ['{"name":"alice","pass":"YSBi"}', '7:a b changed'];
+    yield 'simulated run' => ['{"uid":"7","pass":"YSBi"}', 'changed', TRUE];
+    yield 'Drush without a simulation helper' => ['{"uid":"7","pass":"YSBi"}', '7:a b changed', NULL];
     yield 'missing id' => ['{"uid":"9","pass":"YSBi"}', 'missing'];
     yield 'missing name' => ['{"name":"bob","pass":"YSBi"}', 'missing'];
     yield 'anonymous user' => ['{"uid":"0","pass":"YSBi"}', 'missing'];

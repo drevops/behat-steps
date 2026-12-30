@@ -182,7 +182,7 @@ These rules apply to every saved value:
 - In a file field, a file path or a file URI, a saved value can add names and directories below the path you write. The step fails when the value adds a URL scheme, an absolute path or a `..` segment.
 - When a saved value starts a file path, the path must name a fixture. In a file field of an entity, it can also name a managed file. A file URI needs its scheme written in the step, as in `public://{{ name }}`.
 - A step that creates a file at a URI holding a saved value fails when the site already has a file there.
-- A saved value can't fill a file input, or a field that shares its name, or the start of it, with a file input in the same form. In the path of a CSV file, it follows the same rule as in a file path.
+- A saved value can't fill a file input. Without a real browser, it also can't fill a field when the browser driver finds a file input under the name of that field. In the path of a CSV file, it follows the same rule as in a file path.
 - The rules for file paths and file inputs include Mink's own steps: `I attach the file "..." to "..."`, every form of `I fill in "..." with "..."` and `I fill in the following:`.
 - On Selenium, BrowserKit and Chrome, a text field takes any saved value as text. On any other browser driver, a step that fills a form field with a saved value fails, unless the driver implements `TextInputDriverInterface`. So does a login as a user whose name or password holds one. The `I press the keys` steps send 1 character at a time, so they take a saved value on every driver that can press keys.
 - In a list of roles or permissions, a saved value names 1 item. The step fails when the value holds a comma.

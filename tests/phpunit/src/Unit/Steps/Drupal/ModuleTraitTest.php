@@ -84,7 +84,10 @@ class ModuleTraitTest extends UnitTestCase {
     $backend->expects($this->once())->method('moduleInstall')->willReturnCallback(static function () use (&$is_enabled): void {
       $is_enabled = TRUE;
     });
-    $backend->expects($this->once())->method('configGetData')->with('shield.settings')->willReturn($settings);
+    $backend->method('configExists')->willReturnCallback(static function () use (&$is_enabled, $settings): bool {
+      return $is_enabled && $settings !== [];
+    });
+    $backend->expects($settings === [] ? $this->never() : $this->once())->method('configGetData')->with('shield.settings')->willReturn($settings);
     $backend->expects($is_restored ? $this->once() : $this->never())->method('configSetData')->with('shield.settings', $settings);
 
     $context = $this->createContext($backend);
@@ -153,18 +156,41 @@ class ModuleTraitTest extends UnitTestCase {
     yield '2 fail' => [['a', 'b'], 'Failed to enable module "a": Failed a..' . PHP_EOL . 'Failed to enable module "b": Failed b..'];
   }
 
-  public function testAfterScenarioKeepsSettingsRestoredEarlier(): void {
+  /**
+   * Tests settings that another teardown restored before the module.
+   *
+   * @param array<string, string> $settings
+   *   The restored settings.
+   * @param bool $is_failing
+   *   Whether the module cannot be enabled again.
+   */
+  #[DataProvider('dataProviderAfterScenarioKeepsSettingsRestoredEarlier')]
+  public function testAfterScenarioKeepsSettingsRestoredEarlier(array $settings, bool $is_failing): void {
     $enabled = new \ArrayObject(['shield' => TRUE]);
     /** @var \ArrayObject<string, array<string, string>> $config */
     $config = new \ArrayObject(['shield.settings' => ['user' => 'weaker']]);
-    $context = $this->createContext($this->createSiteBackend($enabled, $config));
+    $context = $this->createContext($this->createSiteBackend($enabled, $config, [], $is_failing));
+    $message = NULL;
 
     $context->moduleEnsureDisabled('shield');
-    $config['shield.settings'] = ['user' => 'admin'];
-    $context->moduleAfterScenario($this->createAfterScenarioScope());
+    $config['shield.settings'] = $settings;
 
-    $this->assertTrue($enabled['shield']);
-    $this->assertSame(['user' => 'admin'], $config['shield.settings']);
+    try {
+      $context->moduleAfterScenario($this->createAfterScenarioScope());
+    }
+    catch (\RuntimeException $exception) {
+      $message = $exception->getMessage();
+    }
+
+    $this->assertSame($is_failing ? 'Failed to enable module "shield": The code is missing..' : NULL, $message);
+    $this->assertSame(!$is_failing, $enabled['shield']);
+    $this->assertSame($settings, $config['shield.settings']);
+  }
+
+  public static function dataProviderAfterScenarioKeepsSettingsRestoredEarlier(): \Iterator {
+    yield 'settings' => [['user' => 'admin'], FALSE];
+    yield 'empty settings' => [[], FALSE];
+    yield 'settings of a module that fails to install' => [['user' => 'admin'], TRUE];
   }
 
   /**
@@ -208,15 +234,21 @@ class ModuleTraitTest extends UnitTestCase {
    *   The configuration objects.
    * @param array<string, string> $dependents
    *   The module that depends on another one, keyed by the other one.
+   * @param bool $is_failing
+   *   Whether every installation fails.
    */
-  protected function createSiteBackend(\ArrayObject $enabled, \ArrayObject $config, array $dependents = []): BackendInterface {
+  protected function createSiteBackend(\ArrayObject $enabled, \ArrayObject $config, array $dependents = [], bool $is_failing = FALSE): BackendInterface {
     /** @var \DrevOps\BehatSteps\Backend\BackendInterface&\DrevOps\BehatSteps\Backend\Drupal\Capability\ModuleCapabilityInterface&\DrevOps\BehatSteps\Backend\Drupal\Capability\ConfigCapabilityInterface&\PHPUnit\Framework\MockObject\MockObject $backend */
     $backend = $this->createMockForIntersectionOfInterfaces([BackendInterface::class, ModuleCapabilityInterface::class, ConfigCapabilityInterface::class]);
     $backend->method('moduleIsPresent')->willReturn(TRUE);
     $backend->method('moduleIsEnabled')->willReturnCallback(static fn(string $module): bool => (bool) $enabled[$module]);
-    $backend->method('moduleInstall')->willReturnCallback(static function (string $module) use ($enabled, $config): void {
+    $backend->method('moduleInstall')->willReturnCallback(static function (string $module) use ($enabled, $config, $is_failing): void {
       if (isset($config[$module . '.settings'])) {
         throw new \RuntimeException('The configuration exists.');
+      }
+
+      if ($is_failing) {
+        throw new \RuntimeException('The code is missing.');
       }
 
       $enabled[$module] = TRUE;

@@ -551,8 +551,12 @@ trait FileDownloadTrait {
       return;
     }
 
-    if (is_link($directory) || (function_exists('posix_geteuid') && is_dir($directory) && fileowner($directory) !== posix_geteuid())) {
-      throw new \RuntimeException(sprintf('The download directory "%s" is a link or belongs to another account. Tag the scenario with "@%s" to create it anew, or set the "temp_dir" option to another directory.', $directory, self::FILE_DOWNLOAD_TAG));
+    $is_link = is_link($directory);
+
+    if ($is_link || (function_exists('posix_geteuid') && is_dir($directory) && fileowner($directory) !== posix_geteuid())) {
+      $problem = $is_link ? sprintf('is a link. Tag the scenario with "@%s" to create it anew', self::FILE_DOWNLOAD_TAG) : 'belongs to another account. Ask its owner to remove it';
+
+      throw new \RuntimeException(sprintf('The download directory "%s" %s, or set the "temp_dir" option to another directory.', $directory, $problem));
     }
   }
 

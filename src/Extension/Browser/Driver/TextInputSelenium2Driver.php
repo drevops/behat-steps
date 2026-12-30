@@ -44,13 +44,14 @@ final class TextInputSelenium2Driver extends Selenium2Driver implements TextInpu
    * {@inheritdoc}
    */
   public function fillAsText(callable $fill): void {
+    $is_text_only = $this->isTextOnly;
     $this->isTextOnly = TRUE;
 
     try {
       $fill();
     }
     finally {
-      $this->isTextOnly = FALSE;
+      $this->isTextOnly = $is_text_only;
     }
   }
 

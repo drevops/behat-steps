@@ -265,7 +265,7 @@ class FileDownloadTraitTest extends UnitTestCase {
 
     if (!$is_accepted) {
       $this->expectException(\RuntimeException::class);
-      $this->expectExceptionMessage(sprintf('The download directory "%s" is a link or belongs to another account. Tag the scenario with "@download"', static::$tmp . '/shared/downloads'));
+      $this->expectExceptionMessage(sprintf('The download directory "%s" is a link. Tag the scenario with "@download"', static::$tmp . '/shared/downloads'));
     }
 
     $this->assertFileExists($context->fileDownloadProcess('http://example.com/a.txt')['file_path']);

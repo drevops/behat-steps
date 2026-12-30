@@ -222,7 +222,7 @@ trait WatchdogTrait {
 
     // A backend that renders the message puts the backtrace into its text.
     if (is_string($entry['message'] ?? NULL)) {
-      $entry['message'] = preg_replace('/\s*(?:<pre[^>]*>\s*)?#0 (?:\{main\}|\[internal function\]|[^\n]*?\(\d+\):).*/s', '', $entry['message']);
+      $entry['message'] = preg_replace('/\s*(?:<pre[^>]*>\s*)?#0 (?:\{main\}|\[internal function\]|(?:[a-z][a-z0-9+.-]*:)?[\/\\\\][^\n]*?\(\d+\):).*/is', '', $entry['message']);
     }
 
     if (is_array($entry['variables'] ?? NULL)) {

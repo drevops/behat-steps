@@ -726,7 +726,10 @@ trait RestTrait {
       $current = $browser->getInternalRequest()->getUri();
       $target = preg_match('~^[/\\\\]{2}~', $location) === 1 ? parse_url($current, PHP_URL_SCHEME) . ':' . $location : $location;
 
-      if (preg_match('/^[a-z][a-z0-9+.-]*:/i', $target) === 1 && !$this->restIsTrustedSite($current, $target)) {
+      // The browser repeats the marker that an earlier redirect added.
+      $is_omitted = !isset($server[SiteHttpBrowser::OMIT_IDENTITY]) && isset($browser->getInternalRequest()->getServer()[SiteHttpBrowser::OMIT_IDENTITY]);
+
+      if (preg_match('/^[a-z][a-z0-9+.-]*:/i', $target) === 1 && ($is_omitted || !$this->restIsTrustedSite($current, $target))) {
         // The browser holds back the session's own credentials only on a
         // redirect that it follows itself, repeating the last request.
         $identity = $this->restIsTrustedSite($start, $target) ? [] : [SiteHttpBrowser::OMIT_IDENTITY => TRUE];
@@ -965,7 +968,7 @@ trait RestTrait {
   protected function restConfigSchema(): array {
     return [
       new Option('enabled', default: TRUE, description: "If `TRUE`, clears the REST headers before each scenario. If `FALSE`, they aren't cleared, which changes nothing, because Behat builds a new context for each scenario and its headers start empty."),
-      new Option('trusted_hosts', default: [], description: 'The hosts, besides the site itself, that keep the headers, the credentials and the body of a REST request when a saved value or a redirect takes the request there. The site is the scheme, host and port the request starts from, with or without `www.`, so list a subdomain, or the host itself when it uses another port. An entry is a whole host name, without a scheme, a port, a path or a wildcard, and it matches every port. Every listed host receives the API tokens and the data of the suite, so list only hosts you control. A redirect to another host drops the `Authorization` and `Cookie` headers even when the list holds that host.'),
+      new Option('trusted_hosts', default: [], description: 'The hosts, besides the site itself, that keep the headers, the credentials and the body of a REST request when a saved value or a redirect takes the request there. The site is the scheme, host and port the request starts from, with or without `www.`, so list a subdomain, or the host itself when it uses another port. An entry is a whole host name, without a scheme, a port, a path or a wildcard, and it matches every port. Every listed host receives the API tokens and the data of the suite, so list only hosts you control. A redirect to another scheme, host or port drops the `Authorization` and `Cookie` headers even when the list holds its host. A change from HTTPS to HTTP drops the other credentials and the body too, whatever the list holds.'),
     ];
   }
 

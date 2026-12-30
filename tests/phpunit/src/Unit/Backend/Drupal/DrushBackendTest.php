@@ -167,6 +167,8 @@ class DrushBackendTest extends UnitTestCase {
     $success = "\n [OK] Created a new user with uid 13                                            \n\n";
 
     yield 'drush 13, legacy key-value format' => [13, "User ID   :   550895\nUser name :   test\n", 550895];
+    yield 'drush 13, notice before the key-value format' => [13, "Deprecated: example\nUser ID   :   7\n", 7];
+    yield 'drush 13, key-value text on a wrapped line' => [13, str_replace("1            \n", "1            \n            User ID : 1\n", sprintf($table, '550895')), 550895];
     yield 'drush 13, table format' => [13, sprintf($table, '550895'), 550895];
     yield 'drush 13, table format with uid 1' => [13, sprintf($table, '1     '), 1];
     yield 'drush 13, key-value text in a table cell' => [13, str_replace('test@ex.co', 'User ID : 1', sprintf($table, '550895')), 550895];

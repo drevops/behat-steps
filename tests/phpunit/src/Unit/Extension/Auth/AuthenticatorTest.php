@@ -236,9 +236,11 @@ class AuthenticatorTest extends UnitTestCase {
    *   The password of the user, with its tokens.
    * @param array<int, string> $expected
    *   The fields filled.
+   * @param bool $is_accepted
+   *   Whether the login succeeds.
    */
   #[DataProvider('dataProviderLoginTypesNoSavedValueOnOtherDriver')]
-  public function testLoginTypesNoSavedValueOnOtherDriver(string $pass, array $expected): void {
+  public function testLoginTypesNoSavedValueOnOtherDriver(string $pass, array $expected, bool $is_accepted): void {
     $registry = new SavedValueRegistry();
     $registry->set('pass', 'secret');
     $user = new EntityStub('user', NULL, ['name' => $registry->substitute('admin'), 'pass' => $registry->substitute($pass)]);
@@ -256,19 +258,28 @@ class AuthenticatorTest extends UnitTestCase {
     // @phpstan-ignore method.notFound
     $session->method('isStarted')->willReturn(TRUE);
 
+    $message = NULL;
+
     try {
       $this->createAuthenticator($session, NULL, NULL, NULL, $registry)->login($user);
     }
     catch (\RuntimeException $exception) {
-      $this->assertStringContainsString('cannot fill the login field "Password" with a saved value', $exception->getMessage());
+      $message = $exception->getMessage();
     }
 
     $this->assertSame($expected, $filled);
+
+    if ($is_accepted) {
+      $this->assertNull($message);
+    }
+    else {
+      $this->assertStringContainsString('cannot fill the login field "Password" with a saved value', (string) $message);
+    }
   }
 
   public static function dataProviderLoginTypesNoSavedValueOnOtherDriver(): \Iterator {
-    yield 'saved password' => ['{{ pass }}', ['Username']];
-    yield 'written password' => ['written', ['Username', 'Password']];
+    yield 'saved password' => ['{{ pass }}', ['Username'], FALSE];
+    yield 'written password' => ['written', ['Username', 'Password'], TRUE];
   }
 
   public function testLoginTypesTheCredentialsAsText(): void {

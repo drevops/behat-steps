@@ -7,6 +7,7 @@ namespace DrevOps\BehatSteps\Tests\Unit\Extension\Http;
 use DrevOps\BehatSteps\Extension\Http\HttpClientFactory;
 use DrevOps\BehatSteps\Extension\Http\HttpIdentity;
 use DrevOps\BehatSteps\Extension\Http\LimitedHttpClient;
+use DrevOps\BehatSteps\Extension\Http\SiteHttpBrowser;
 use DrevOps\BehatSteps\Tests\UnitTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -244,6 +245,25 @@ class LimitedHttpClientTest extends UnitTestCase {
     $this->assertCount(3, $durations);
     $this->assertLessThan(99.99, $durations[1]);
     $this->assertEqualsWithDelta(100, $durations[2], 0.01);
+  }
+
+  public function testRedirectToGivenUrlSharesTheTimeLimit(): void {
+    $durations = [];
+    $transport = new MockHttpClient(static function (string $method, string $url, array $options) use (&$durations): MockResponse {
+      $durations[] = $options['max_duration'];
+      usleep(20000);
+
+      return new MockResponse('', ['http_code' => 302, 'response_headers' => ['Location: /b']]);
+    });
+    $browser = (new HttpClientFactory($transport, 'http://example.com'))->createBare(['max_duration' => 100]);
+    $this->assertInstanceOf(SiteHttpBrowser::class, $browser);
+    $browser->followRedirects(FALSE);
+
+    $browser->request('GET', 'http://example.com/a');
+    $browser->followRedirectTo('http://example.com/b');
+
+    $this->assertCount(2, $durations);
+    $this->assertLessThan(99.99, $durations[1]);
   }
 
 }

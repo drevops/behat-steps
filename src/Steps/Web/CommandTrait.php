@@ -554,7 +554,7 @@ trait CommandTrait {
    */
   protected function commandRemoveLiterals(string $command): string {
     $command = $this->commandMaskTokens($command);
-    $active = (string) preg_replace_callback('/(?<![^\s;|&()])#[^\n]*|\'[^\']*(?:\'|\z)|"(?:\\\\.|[^"\\\\])*(?:"|\z)|\\\\[^\n]#?|\\\\\n(?:(?<=[^\s;|&()]\\\\\n)#)?/s', static fn(array $matches): string => $matches[0][0] === '"' ? (string) preg_replace('/\\\\./s', '', $matches[0]) : '', $command);
+    $active = preg_replace_callback('/(?<![^\s;|&()])#[^\n]*|\'[^\']*(?:\'|\z)|"(?:\\\\.|[^"\\\\]++)*+(?:"|\z)|\\\\[^\n]#?|\\\\\n(?:(?<=[^\s;|&()]\\\\\n)#)?/s', static fn(array $matches): string => $matches[0][0] === '"' ? (string) preg_replace('/\\\\./s', '', $matches[0]) : '', $command) ?? throw new \RuntimeException(sprintf('The quotes in the command cannot be checked: %s.', preg_last_error_msg()));
 
     if (preg_match('/`|\$\((?!\()|<<|\$\{(?![^{}\'"\\\\`]*\})/', $active) === 1) {
       return str_replace("\\\n", '', $command);
@@ -634,7 +634,7 @@ trait CommandTrait {
   protected function commandRemoveQuoted(string $command): string {
     $command = $this->commandMaskTokens($command);
 
-    return (string) preg_replace('/(?<![^\s;|&()])#[^\n]*|\'[^\']*(?:\'|\z)|"(?:\\\\.|[^"\\\\])*(?:"|\z)|\\\\[^\n]#?|\\\\\n(?:(?<=[^\s;|&()]\\\\\n)#)?/s', '', $command);
+    return preg_replace('/(?<![^\s;|&()])#[^\n]*|\'[^\']*(?:\'|\z)|"(?:\\\\.|[^"\\\\]++)*+(?:"|\z)|\\\\[^\n]#?|\\\\\n(?:(?<=[^\s;|&()]\\\\\n)#)?/s', '', $command) ?? throw new \RuntimeException(sprintf('The quotes in the command cannot be checked: %s.', preg_last_error_msg()));
   }
 
   /**

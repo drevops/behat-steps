@@ -240,7 +240,10 @@ class WatchdogTraitTest extends UnitTestCase {
   public static function dataProviderErrorLeavesOutRenderedBacktrace(): \Iterator {
     yield 'backtrace' => ["Error: Boom in a() (line 3 of /app/a.php). #0 /app/a.php(3): a('b')\n#1 {main}", 'Error: Boom in a() (line 3 of /app/a.php).'];
     yield 'backtrace in markup' => ['Error: Boom. <pre class="backtrace">#0 [internal function]: a()</pre>', 'Error: Boom.'];
+    yield 'backtrace of an archive' => ["Error: Boom. #0 phar:///app/tool.phar/a.php(3): a('b')\n#1 {main}", 'Error: Boom.'];
+    yield 'backtrace on Windows' => ["Error: Boom. #0 C:\\app\\a.php(3): a('b')\n#1 {main}", 'Error: Boom.'];
     yield 'no backtrace' => ['Order #0 failed (3)', 'Order #0 failed (3)'];
+    yield 'text shaped like a frame' => ['Order #0 failed (3): reason', 'Order #0 failed (3): reason'];
   }
 
   public function testLastStepFailsWithTheErrorsLoggedSinceTheStart(): void {

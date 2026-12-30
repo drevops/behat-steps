@@ -56,7 +56,9 @@ trait ModuleTrait {
   /**
    * The stored settings of the modules a scenario disabled.
    *
-   * @var array<string, array<int|string, mixed>>
+   * NULL stands for a module without a settings object.
+   *
+   * @var array<string, array<int|string, mixed>|null>
    */
   protected array $moduleOriginalSettings = [];
 
@@ -392,8 +394,11 @@ trait ModuleTrait {
       return;
     }
 
+    $name = $module . '.settings';
+
     try {
-      $this->moduleOriginalSettings[$module] = $this->backendFor(ConfigCapabilityInterface::class)->configGetData($module . '.settings');
+      $backend = $this->backendFor(ConfigCapabilityInterface::class);
+      $this->moduleOriginalSettings[$module] = $backend->configExists($name) ? $backend->configGetData($name) : NULL;
     }
     catch (UnsupportedBackendActionException) {
       // Without the capability, the module comes back with its defaults.
@@ -420,8 +425,18 @@ trait ModuleTrait {
     }
 
     if (!$current_state) {
-      $this->moduleTakeWrittenSettings($module_name);
-      $this->moduleEnable($module_name);
+      $is_taken = $this->moduleTakeWrittenSettings($module_name);
+
+      try {
+        $this->moduleEnable($module_name);
+      }
+      catch (\Exception $exception) {
+        if ($is_taken) {
+          $this->moduleRestoreSettings($module_name);
+        }
+
+        throw $exception;
+      }
     }
 
     // A scenario that enables the module again installs its defaults.
@@ -437,33 +452,40 @@ trait ModuleTrait {
    *
    * @param string $module
    *   The module name.
+   *
+   * @return bool
+   *   Whether the site had settings of the module, which are now deleted.
    */
-  protected function moduleTakeWrittenSettings(string $module): void {
+  protected function moduleTakeWrittenSettings(string $module): bool {
     try {
       $backend = $this->backendFor(ConfigCapabilityInterface::class);
     }
     catch (UnsupportedBackendActionException) {
-      return;
+      return FALSE;
     }
 
     $name = $module . '.settings';
 
-    if ($backend->configExists($name)) {
-      $this->moduleOriginalSettings[$module] = $backend->configGetData($name);
-      $backend->configDelete($name);
+    if (!$backend->configExists($name)) {
+      return FALSE;
     }
+
+    $this->moduleOriginalSettings[$module] = $backend->configGetData($name);
+    $backend->configDelete($name);
+
+    return TRUE;
   }
 
   /**
-   * Write the stored settings of a reinstalled module back.
+   * Write the stored settings of a module back.
    *
    * @param string $module
    *   The module name.
    */
   protected function moduleRestoreSettings(string $module): void {
-    $settings = $this->moduleOriginalSettings[$module] ?? [];
+    $settings = $this->moduleOriginalSettings[$module] ?? NULL;
 
-    if ($settings !== []) {
+    if ($settings !== NULL) {
       $this->backendFor(ConfigCapabilityInterface::class)->configSetData($module . '.settings', $settings);
     }
   }

@@ -13,6 +13,7 @@ use Behat\Mink\Exception\ExpectationException;
 use Behat\Step\Given;
 use Behat\Step\Then;
 use Behat\Step\When;
+use DrevOps\BehatSteps\Extension\Http\SiteHttpBrowser;
 use DrevOps\BehatSteps\Extension\Output\OutputSanitizer;
 use DrevOps\BehatSteps\Steps\Helper\Web\FixtureDirectoryTrait;
 use DrevOps\BehatSteps\Steps\Helper\Web\JsonPathTrait;
@@ -21,8 +22,11 @@ use DrevOps\BehatSteps\Steps\Helper\Web\SavedValueTrait;
 use DrevOps\BehatSteps\Steps\Helper\Web\StringTrait;
 use JsonSchema\Constraints\Factory;
 use JsonSchema\SchemaStorage;
+use JsonSchema\Uri\Retrievers\FileGetContents;
 use JsonSchema\Uri\UriRetriever;
 use JsonSchema\Validator;
+use Symfony\Component\BrowserKit\Response;
+use Symfony\Component\DomCrawler\UriResolver;
 
 /**
  * Assert JSON responses with path, document and schema checks.
@@ -88,6 +92,23 @@ trait JsonTrait {
    * The longest value a comparison failure prints, in characters.
    */
   protected const int JSON_VALUE_WIDTH = 200;
+
+  /**
+   * The most redirects that the request for a schema document follows.
+   */
+  protected const int JSON_MAX_REDIRECTS = 20;
+
+  /**
+   * The schema keywords whose members are schemas with a name of their own.
+   */
+  protected const array JSON_SCHEMA_MAPS = [
+    'properties',
+    'patternProperties',
+    'definitions',
+    '$defs',
+    'dependencies',
+    'dependentSchemas',
+  ];
 
   /**
    * Decoded JSON data from the current response.
@@ -1322,24 +1343,30 @@ trait JsonTrait {
    *
    * The validator resolves a relative ID to a local file, and then the
    * references below the ID, so such an ID counts only with a reference below
-   * it. A local reference can name any part of the schema, so the values of
-   * 'enum', 'const' and 'default' count too.
+   * it. A local reference can name any part of the schema, so the references in
+   * the values of 'enum', 'const' and 'default' count too. A relative ID in the
+   * values of 'enum' and 'const' is no base.
    *
    * @param mixed $schema
-   *   The decoded schema.
+   *   The decoded schema, or a part of it.
+   * @param string|null $keyword
+   *   The key that holds the part, or NULL for the whole schema.
+   * @param bool $is_value
+   *   Whether the part belongs to a value of 'enum' or 'const'.
    *
    * @return array<int, string>
    *   The references and the IDs.
    */
-  protected function jsonCollectReferences(mixed $schema): array {
+  protected function jsonCollectReferences(mixed $schema, ?string $keyword = NULL, bool $is_value = FALSE): array {
     $schema = is_array($schema) ? $schema : [];
     $references = [];
 
     foreach ($schema as $key => $value) {
       if (is_array($value)) {
-        array_push($references, ...$this->jsonCollectReferences($value));
+        $is_nested_value = $is_value || (in_array($key, ['enum', 'const'], TRUE) && !in_array($keyword, static::JSON_SCHEMA_MAPS, TRUE));
+        array_push($references, ...$this->jsonCollectReferences($value, is_int($key) ? $keyword : $key, $is_nested_value));
       }
-      elseif (is_string($value) && ($key === '$ref' || (in_array($key, ['$id', 'id'], TRUE) && (preg_match('~^\s*(?:[a-z][a-z0-9+.-]*:|[/\\\\])~i', $value) === 1 || $this->jsonHasReference($schema))))) {
+      elseif (is_string($value) && ($key === '$ref' || (in_array($key, ['$id', 'id'], TRUE) && (preg_match('~^\s*(?:[a-z][a-z0-9+.-]*:|[/\\\\])~i', $value) === 1 || (!$is_value && $this->jsonHasReference($schema)))))) {
         $references[] = $value;
       }
     }
@@ -1389,7 +1416,7 @@ trait JsonTrait {
 
     $is_allowed = fn(string $uri): bool => in_array($this->jsonGetSchemaOrigin($uri), array_filter($origins), TRUE);
 
-    return new class($is_allowed) extends UriRetriever {
+    $retriever = new class($is_allowed) extends UriRetriever {
 
       /**
        * Constructs the retriever.
@@ -1411,6 +1438,85 @@ trait JsonTrait {
       }
 
     };
+
+    return $retriever->setUriRetriever(new class(fn(string $uri): Response => $this->jsonFetchSchemaDocument($uri, $is_allowed)) extends FileGetContents {
+
+      /**
+       * Constructs the retriever.
+       *
+       * @param \Closure $fetch
+       *   Fetches the document at an HTTP URL.
+       */
+      public function __construct(protected \Closure $fetch) {}
+
+      /**
+       * {@inheritdoc}
+       */
+      public function retrieve($uri) {
+        if (preg_match('~^https?://~i', (string) $uri) !== 1) {
+          return parent::retrieve($uri);
+        }
+
+        $response = ($this->fetch)((string) $uri);
+        $type = trim(explode(';', (string) $response->getHeader('Content-Type'))[0]);
+        // @phpstan-ignore assign.propertyType
+        $this->contentType = $type === '' ? NULL : $type;
+
+        return $response->getContent();
+      }
+
+    });
+  }
+
+  /**
+   * Fetch a schema document, following only the redirects the schema allows.
+   *
+   * @param string $uri
+   *   The HTTP URL of the document.
+   * @param \Closure $is_allowed
+   *   Whether the document at a URI can be loaded.
+   *
+   * @return \Symfony\Component\BrowserKit\Response
+   *   The response with the document.
+   *
+   * @throws \RuntimeException
+   *   When a redirect leads to a site the schema does not name, there are too
+   *   many redirects, or the server returns no document.
+   */
+  protected function jsonFetchSchemaDocument(string $uri, \Closure $is_allowed): Response {
+    $browser = $this->httpBareClient();
+    $browser->followRedirects(FALSE);
+    $browser->request('GET', $uri);
+    $current = $uri;
+
+    for ($count = 0; TRUE; $count++) {
+      $response = $browser->getInternalResponse();
+      $status = $response->getStatusCode();
+      $location = $response->getHeader('Location');
+
+      if ($status >= 200 && $status < 300) {
+        return $response;
+      }
+
+      if ($status < 300 || $status >= 400 || !is_string($location) || $location === '') {
+        throw new \RuntimeException(sprintf('The JSON schema document "%s" cannot be loaded: the server returned the status code %d.', $uri, $status));
+      }
+
+      if ($count === static::JSON_MAX_REDIRECTS) {
+        throw new \RuntimeException(sprintf('The JSON schema document "%s" was redirected more than %d times.', $uri, static::JSON_MAX_REDIRECTS));
+      }
+
+      $target = UriResolver::resolve($location, $current);
+      $is_upgrade = $this->jsonGetSchemaOrigin($target) === preg_replace('~^http:~', 'https:', $this->jsonGetSchemaOrigin($current));
+
+      if (!$is_upgrade && !$is_allowed($target)) {
+        throw new \RuntimeException(sprintf('The JSON schema document "%s" redirects to "%s", but the schema names no document of that site itself. Add a reference to one to the schema, for example under "definitions".', $uri, $target));
+      }
+
+      // Another browser starts a new time limit for each request.
+      $browser instanceof SiteHttpBrowser ? $browser->followRedirectTo($target) : $browser->request('GET', $target);
+      $current = $target;
+    }
   }
 
   /**
@@ -1420,11 +1526,14 @@ trait JsonTrait {
    *   The URI.
    *
    * @return string
-   *   The scheme and the host in lowercase, such as 'https://example.com', or
-   *   an empty string for a URI without a scheme.
+   *   The scheme and the host in lowercase, such as 'https://example.com',
+   *   with a port other than the default one, or an empty string for a URI
+   *   without a scheme.
    */
   protected function jsonGetSchemaOrigin(string $uri): string {
-    return preg_match('~^\s*([a-z][a-z0-9+.-]*):(?://([^/?#]*))?~i', $uri, $matches) === 1 ? strtolower($matches[1] . '://' . ($matches[2] ?? '')) : '';
+    $origin = preg_match('~^\s*([a-z][a-z0-9+.-]*):(?://([^/?#]*))?~i', $uri, $matches) === 1 ? strtolower($matches[1] . '://' . ($matches[2] ?? '')) : '';
+
+    return (string) preg_replace('~^(?:(http://.*):80|(https://.*):443)\z~s', '$1$2', $origin);
   }
 
   /**

@@ -265,6 +265,15 @@ class SavedValueFilterTest extends UnitTestCase {
     yield 'below a written directory' => ['tests/{{ value }}', 'composer.json', TRUE];
   }
 
+  public function testAttachedFileBelowTheRootDirectoryIsFixture(): void {
+    $file = realpath($this->writeFixture('text.txt', 'content'));
+    $registry = new SavedValueRegistry();
+    $registry->set('value', ltrim((string) $file, '/'));
+    $call = $this->createMinkCall(MinkContext::class, 'attachFileToField', ['file', '{{ value }}'], '/');
+
+    $this->assertInstanceOf(DefinitionCall::class, (new SavedValueFilter($registry))->filterCall($call));
+  }
+
   public function testFillStepIsAcceptedWithoutMinkContextInTheSuite(): void {
     $environment = new InitializedContextEnvironment($this->createStub(Suite::class));
     $environment->registerContext(new WebRawContext());

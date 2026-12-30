@@ -200,6 +200,22 @@ class SiteHttpBrowserTest extends UnitTestCase {
     $this->assertSame(['Bearer t1'], array_slice(array_column($this->requests, 'authorization'), -1));
   }
 
+  public function testFollowRedirectToUsesTheGivenUrl(): void {
+    $this->redirects = ['https://example.com/a' => '/b'];
+    $browser = $this->createBrowser('page');
+    $this->assertInstanceOf(SiteHttpBrowser::class, $browser);
+    $browser->followRedirects(FALSE);
+    $browser->request('GET', 'https://example.com/a');
+
+    $browser->followRedirectTo('https://example.com/c');
+
+    $this->assertSame('https://example.com/c', $browser->getInternalRequest()->getUri());
+    $this->expectException(\LogicException::class);
+    $this->expectExceptionMessage('The request was not redirected.');
+
+    $browser->followRedirectTo('https://example.com/d');
+  }
+
   /**
    * Tests that credentials the base URL does not hold stay as written.
    *

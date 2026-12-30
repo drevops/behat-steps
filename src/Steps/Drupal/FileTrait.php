@@ -54,11 +54,11 @@ trait FileTrait {
   protected array $fileUnmanagedUris = [];
 
   /**
-   * URIs holding a saved value that the scenario has written to.
+   * The URIs of the managed and unmanaged files the scenario has written.
    *
    * @var array<int, string>
    */
-  protected array $fileSavedUris = [];
+  protected array $fileWrittenUris = [];
 
   /**
    * Ensure private and temp directories exist.
@@ -283,6 +283,7 @@ trait FileTrait {
     $this->backendFor(FileCapabilityInterface::class)->fileWriteUnmanaged($uri, $content);
 
     $this->fileUnmanagedUris[] = $uri;
+    $this->fileWrittenUris[] = $uri;
   }
 
   /**
@@ -350,11 +351,9 @@ trait FileTrait {
       return;
     }
 
-    if (!in_array($uri, $this->fileSavedUris, TRUE) && $this->backendFor(FileCapabilityInterface::class)->fileExistsUnmanaged($uri)) {
+    if (!in_array($uri, $this->fileWrittenUris, TRUE) && $this->backendFor(FileCapabilityInterface::class)->fileExistsUnmanaged($uri)) {
       throw new \RuntimeException(sprintf('The file "%s" already exists. A saved value cannot name a file to replace.', $uri));
     }
-
-    $this->fileSavedUris[] = $uri;
   }
 
   /**
@@ -465,6 +464,7 @@ trait FileTrait {
     $destination = $is_default ? 'public://' . basename($path) : $uri;
     $this->fileRequireUnusedUri($destination, $is_default ? $written_path : $uri);
     $written = $backend->fileWriteManaged($destination, $content, new EntityStub('file'));
+    $this->fileWrittenUris[] = $destination;
     $created = new EntityStub('file', NULL, ['fid' => $this->queryGetEntityId($written, 'fid')]);
 
     try {

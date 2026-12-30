@@ -82,16 +82,39 @@ final readonly class SavedValueValidator {
 
     $patterns = [
       '~[a-z][a-z0-9+.-]*://~i',
-      '~data:~i',
       '~(?:^@?|[,;:"/\\\\\r\n])\s*\.\.(?=\s*(?:$|[,;"/\\\\\r\n]))~',
       '~(?:^@?|[,;"]|://)[\s"]*(?:[a-z]:)?[/\\\\]~i',
     ];
 
+    $is_refused = $this->suppliesDataScheme($text);
+
     foreach ($patterns as $pattern) {
-      if (preg_match_all($pattern, $text) > preg_match_all($pattern, $written)) {
-        throw new \RuntimeException(sprintf('A saved value in %s must not hold a URL scheme, an absolute path or a ".." segment, but the result is "%s". Write that part in the step.', $subject, $text));
+      $is_refused = $is_refused || preg_match_all($pattern, $text) > preg_match_all($pattern, $written);
+    }
+
+    if ($is_refused) {
+      throw new \RuntimeException(sprintf('A saved value in %s must not hold a URL scheme, an absolute path or a ".." segment, but the result is "%s". Write that part in the step.', $subject, $text));
+    }
+  }
+
+  /**
+   * Whether a saved value supplies any part of a 'data:' scheme.
+   *
+   * A name that ends in 'data', such as 'metadata:', is not the scheme.
+   */
+  protected function suppliesDataScheme(string $text): bool {
+    // A saved value can turn a written scheme into the end of a name, so the
+    // number of schemes does not tell whether it adds one.
+    $mask = (string) $this->replace($text, static fn(string $value): string => str_repeat("\0", strlen($value)));
+    preg_match_all('~(?<![a-z0-9])data:~i', $text, $matches, PREG_OFFSET_CAPTURE);
+
+    foreach ($matches[0] as [$scheme, $offset]) {
+      if (str_contains(substr($mask, $offset, strlen($scheme)), "\0")) {
+        return TRUE;
       }
     }
+
+    return FALSE;
   }
 
   /**
@@ -141,8 +164,8 @@ final readonly class SavedValueValidator {
   /**
    * Requires a field that takes a saved value to be no file input.
    *
-   * A driver without a real browser finds the field by its name, so a file
-   * input that shares the name counts too.
+   * BrowserKit finds the field by its name, so a file input that it finds
+   * under that name counts too.
    *
    * @param \Behat\Mink\Element\NodeElement $element
    *   The field to fill.
@@ -152,9 +175,8 @@ final readonly class SavedValueValidator {
    *   The browser driver that fills the field.
    *
    * @throws \RuntimeException
-   *   When the value holds a saved value and the field, or another one with
-   *   its name, is a file input, or the value may hold one and typesText() is
-   *   FALSE for the driver.
+   *   When the value holds a saved value and isFileInput() is TRUE for the
+   *   field, or the value may hold one and typesText() is FALSE for the driver.
    */
   public function requireTextInput(NodeElement $element, string $value, DriverInterface $driver): void {
     if ($this->hasSavedValue($value) && self::isFileInput($element, $driver)) {
@@ -260,7 +282,7 @@ final readonly class SavedValueValidator {
    *   The browser driver that fills the field.
    */
   public static function isFileInput(NodeElement $element, DriverInterface $driver): bool {
-    return strtolower((string) $element->getAttribute('type')) === 'file' || self::sharesNameWithFileInput($element) || self::resolvesToFileInput($element, $driver);
+    return strtolower((string) $element->getAttribute('type')) === 'file' || self::resolvesToFileInput($element, $driver);
   }
 
   /**
@@ -283,35 +305,6 @@ final readonly class SavedValueValidator {
     }
 
     return $field instanceof FileFormField;
-  }
-
-  /**
-   * Whether a form can hold a file input with the name of a field.
-   *
-   * An input joins a form from outside it through a 'form' attribute, so every
-   * file input with that attribute counts.
-   */
-  protected static function sharesNameWithFileInput(NodeElement $element): bool {
-    $name = (string) $element->getAttribute('name');
-
-    if ($name === '') {
-      return FALSE;
-    }
-
-    $file_input = 'input[translate(@type, "FILE", "file") = "file"]';
-    $xpath = implode(' | ', [
-      '/ancestor::form[1]/descendant::' . $file_input,
-      '/ancestor::*[last()]/descendant::' . $file_input . '[@form]',
-      '/self::*[@form or not(ancestor::form)]/ancestor::*[last()]/descendant::' . $file_input,
-    ]);
-
-    foreach ($element->findAll('xpath', $xpath) as $input) {
-      if ($input->getAttribute('name') === $name) {
-        return TRUE;
-      }
-    }
-
-    return FALSE;
   }
 
 }
