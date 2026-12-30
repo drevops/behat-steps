@@ -71,20 +71,34 @@ class QueueTraitTest extends UnitTestCase {
     yield 'members' => ['{"a":{{ value }}}', '1,"b":2', NULL];
   }
 
-  public function testWrittenControlCharactersAreNotReplacedBySavedValue(): void {
+  /**
+   * Tests invalid data in which written text could read as a placeholder.
+   *
+   * @param string $data
+   *   The data, with a token naming the value.
+   * @param string $expected_error
+   *   The JSON error that the failure message names.
+   */
+  #[DataProvider('dataProviderWrittenTextIsNotReplacedBySavedValue')]
+  public function testWrittenTextIsNotReplacedBySavedValue(string $data, string $expected_error): void {
     $backend = new RecordingQueueBackend();
     $context = $this->createContext($backend);
     $context->savedValueSet('value', 'saved');
 
     try {
-      $context->queueAddItem('behat_test', new TableNode([['data', $context->savedValueSubstitute("{\"a\":\"\x010\x02\",\"b\":\"{{ value }}\"}")]]));
+      $context->queueAddItem('behat_test', new TableNode([['data', $context->savedValueSubstitute($data)]]));
       $this->fail('Invalid data was queued.');
     }
     catch (\RuntimeException $exception) {
-      $this->assertSame('The "data" value is not valid JSON: Control character error, possibly incorrectly encoded.', $exception->getMessage());
+      $this->assertSame(sprintf('The "data" value is not valid JSON: %s.', $expected_error), $exception->getMessage());
     }
 
     $this->assertSame([], $backend->calls);
+  }
+
+  public static function dataProviderWrittenTextIsNotReplacedBySavedValue(): \Iterator {
+    yield 'control characters' => ["{\"a\":\"\x010\x02\",\"b\":\"{{ value }}\"}", 'Control character error, possibly incorrectly encoded'];
+    yield 'parts of a placeholder around a string' => ['["{{ value }}", «"x"0»]', 'Syntax error'];
   }
 
   public function testAddItemWithoutDataQueuesAnEmptyObject(): void {

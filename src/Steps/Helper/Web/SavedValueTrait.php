@@ -124,9 +124,9 @@ trait SavedValueTrait {
    *   The rebuilt text, or NULL when the argument holds no saved value.
    */
   protected function savedValueExtract(string $text, array &$saved_values, ?string $other_text = NULL): ?string {
-    return $this->savedValueReplace($text, static function (string $saved_value) use ($text, $other_text, &$saved_values): string {
-      $index = count($saved_values);
+    $index = count($saved_values);
 
+    return $this->savedValueReplace($text, static function (string $saved_value) use ($text, $other_text, &$saved_values, &$index): string {
       // The text can hold the same characters as a placeholder.
       do {
         $placeholder = sprintf('«%d»', $index++);

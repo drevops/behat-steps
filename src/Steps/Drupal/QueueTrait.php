@@ -307,7 +307,8 @@ trait QueueTrait {
       return $data;
     }
 
-    $unquoted = preg_replace('/"(?:[^"\\\\]++|\\\\.)*+"/s', '', $written) ?? throw new \RuntimeException(sprintf('The saved values in the "data" value cannot be checked: %s.', preg_last_error_msg()));
+    // The space keeps the text around a string from forming a placeholder.
+    $unquoted = preg_replace('/"(?:[^"\\\\]++|\\\\.)*+"/s', ' ', $written) ?? throw new \RuntimeException(sprintf('The saved values in the "data" value cannot be checked: %s.', preg_last_error_msg()));
 
     foreach ($saved_values as $placeholder => $saved_value) {
       if (!str_contains($unquoted, $placeholder)) {
