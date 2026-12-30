@@ -726,6 +726,7 @@ class RestTraitTest extends UnitTestCase {
   #[DataProvider('dataProviderRedirectToTrustedHost')]
   public function testRedirectToTrustedHost(string $location, ?string $expected_token, string $expected_body): void {
     $object = new RestTraitTestImplementation(['rest' => ['trusted_hosts' => ['api.example.com', '[::1]']]]);
+    $object->isSiteBrowser = TRUE;
     $object->redirects = [[307, $location]];
     $object->restSetHeader('X-Token', 't1');
     $object->restSetHeader('Authorization', 'Bearer t2');
