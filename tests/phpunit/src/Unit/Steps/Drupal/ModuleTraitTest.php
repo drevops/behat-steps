@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace DrevOps\BehatSteps\Tests\Unit\Steps\Drupal;
 
+use Behat\Gherkin\Node\TableNode;
 use DrevOps\BehatSteps\Backend\BackendInterface;
 use DrevOps\BehatSteps\Backend\Capability\CacheCapabilityInterface;
 use DrevOps\BehatSteps\Backend\Drupal\Capability\ConfigCapabilityInterface;
@@ -102,6 +103,142 @@ class ModuleTraitTest extends UnitTestCase {
     yield 'stored settings' => [['credentials' => ['user' => 'admin']], FALSE, TRUE];
     yield 'module enabled again by the scenario' => [['credentials' => ['user' => 'admin']], TRUE, TRUE];
     yield 'no settings' => [[], FALSE, FALSE];
+  }
+
+  /**
+   * Tests that the teardown restores every module past one that fails.
+   *
+   * @param array<int, string> $failing
+   *   The modules whose reinstall fails.
+   * @param string|null $expected_message
+   *   The failure expected, or NULL for none.
+   */
+  #[DataProvider('dataProviderAfterScenarioContinuesPastFailure')]
+  public function testAfterScenarioContinuesPastFailure(array $failing, ?string $expected_message): void {
+    $enabled = new \ArrayObject(['a' => TRUE, 'b' => TRUE, 'c' => TRUE]);
+    $backend = $this->createModuleBackend();
+    $backend->method('moduleIsPresent')->willReturn(TRUE);
+    $backend->method('moduleIsEnabled')->willReturnCallback(static fn(string $module): bool => (bool) $enabled[$module]);
+    $backend->method('moduleUninstall')->willReturnCallback(static function (string $module) use ($enabled): void {
+      $enabled[$module] = FALSE;
+    });
+    $backend->method('moduleInstall')->willReturnCallback(static function (string $module) use ($enabled, $failing): void {
+      if (in_array($module, $failing, TRUE)) {
+        throw new \RuntimeException('Failed ' . $module . '.');
+      }
+
+      $enabled[$module] = TRUE;
+    });
+    $context = $this->createContext($backend);
+    array_map($context->moduleEnsureDisabled(...), ['a', 'b', 'c']);
+    $message = NULL;
+
+    try {
+      $context->moduleAfterScenario($this->createAfterScenarioScope());
+    }
+    catch (\RuntimeException $exception) {
+      $message = $exception->getMessage();
+    }
+
+    $this->assertSame($expected_message, $message);
+    $this->assertSame($failing, array_keys(array_filter($enabled->getArrayCopy(), static fn(bool $is_enabled): bool => !$is_enabled)));
+
+    // The next teardown has nothing left to restore.
+    $context->moduleAfterScenario($this->createAfterScenarioScope());
+  }
+
+  public static function dataProviderAfterScenarioContinuesPastFailure(): \Iterator {
+    yield 'none fails' => [[], NULL];
+    yield '1 fails' => [['a'], 'Failed to enable module "a": Failed a..'];
+    yield '2 fail' => [['a', 'b'], 'Failed to enable module "a": Failed a..' . PHP_EOL . 'Failed to enable module "b": Failed b..'];
+  }
+
+  public function testAfterScenarioKeepsSettingsRestoredEarlier(): void {
+    $enabled = new \ArrayObject(['shield' => TRUE]);
+    /** @var \ArrayObject<string, array<string, string>> $config */
+    $config = new \ArrayObject(['shield.settings' => ['user' => 'weaker']]);
+    $context = $this->createContext($this->createSiteBackend($enabled, $config));
+
+    $context->moduleEnsureDisabled('shield');
+    $config['shield.settings'] = ['user' => 'admin'];
+    $context->moduleAfterScenario($this->createAfterScenarioScope());
+
+    $this->assertTrue($enabled['shield']);
+    $this->assertSame(['user' => 'admin'], $config['shield.settings']);
+  }
+
+  /**
+   * Tests that a module disabled along with an earlier one is restored.
+   *
+   * @param bool $is_tagged
+   *   Whether tags disable the modules, rather than the step.
+   */
+  #[DataProvider('dataProviderAfterScenarioRestoresNamedDependent')]
+  public function testAfterScenarioRestoresNamedDependent(bool $is_tagged): void {
+    $enabled = new \ArrayObject(['base' => TRUE, 'dependent' => TRUE]);
+    /** @var \ArrayObject<string, array<string, string>> $config */
+    $config = new \ArrayObject(['dependent.settings' => ['user' => 'admin']]);
+    $context = $this->createContext($this->createSiteBackend($enabled, $config, ['base' => 'dependent']));
+
+    if ($is_tagged) {
+      $context->moduleBeforeScenario($this->createBeforeScenarioScope(['module:!base', 'module:!dependent']));
+    }
+    else {
+      $context->moduleEnsureDisabledMultiple(new TableNode([['base'], ['dependent']]));
+    }
+
+    $this->assertSame(['base' => FALSE, 'dependent' => FALSE], $enabled->getArrayCopy());
+    $context->moduleAfterScenario($this->createAfterScenarioScope());
+
+    $this->assertSame(['base' => TRUE, 'dependent' => TRUE], $enabled->getArrayCopy());
+    $this->assertSame(['user' => 'admin'], $config['dependent.settings']);
+  }
+
+  public static function dataProviderAfterScenarioRestoresNamedDependent(): \Iterator {
+    yield 'step' => [FALSE];
+    yield 'tags' => [TRUE];
+  }
+
+  /**
+   * Builds a backend double over the modules and the configuration of a site.
+   *
+   * @param \ArrayObject<string, bool> $enabled
+   *   Whether each module is enabled.
+   * @param \ArrayObject<string, array<string, string>> $config
+   *   The configuration objects.
+   * @param array<string, string> $dependents
+   *   The module that depends on another one, keyed by the other one.
+   */
+  protected function createSiteBackend(\ArrayObject $enabled, \ArrayObject $config, array $dependents = []): BackendInterface {
+    /** @var \DrevOps\BehatSteps\Backend\BackendInterface&\DrevOps\BehatSteps\Backend\Drupal\Capability\ModuleCapabilityInterface&\DrevOps\BehatSteps\Backend\Drupal\Capability\ConfigCapabilityInterface&\PHPUnit\Framework\MockObject\MockObject $backend */
+    $backend = $this->createMockForIntersectionOfInterfaces([BackendInterface::class, ModuleCapabilityInterface::class, ConfigCapabilityInterface::class]);
+    $backend->method('moduleIsPresent')->willReturn(TRUE);
+    $backend->method('moduleIsEnabled')->willReturnCallback(static fn(string $module): bool => (bool) $enabled[$module]);
+    $backend->method('moduleInstall')->willReturnCallback(static function (string $module) use ($enabled, $config): void {
+      if (isset($config[$module . '.settings'])) {
+        throw new \RuntimeException('The configuration exists.');
+      }
+
+      $enabled[$module] = TRUE;
+      $config[$module . '.settings'] = ['user' => 'default'];
+    });
+    $backend->method('moduleUninstall')->willReturnCallback(static function (string $module) use ($enabled, $config, $dependents): void {
+      foreach (array_filter([$module, $dependents[$module] ?? '']) as $name) {
+        $enabled[$name] = FALSE;
+        unset($config[$name . '.settings']);
+      }
+    });
+    $backend->method('configExists')->willReturnCallback(static fn(string $name): bool => isset($config[$name]));
+    $backend->method('configGetData')->willReturnCallback(static fn(string $name): array => $config[$name] ?? []);
+    $backend->method('configSetData')->willReturnCallback(static function (string $name, array $data) use ($config): void {
+      /** @var array<string, string> $data */
+      $config[$name] = $data;
+    });
+    $backend->method('configDelete')->willReturnCallback(static function (string $name) use ($config): void {
+      unset($config[$name]);
+    });
+
+    return $backend;
   }
 
   /**

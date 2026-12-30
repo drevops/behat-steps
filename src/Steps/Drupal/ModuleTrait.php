@@ -69,13 +69,20 @@ trait ModuleTrait {
       return;
     }
 
-    foreach (Tag::valueStates($scope, self::MODULE_TAG) as $module_name => $should_enable) {
+    $states = Tag::valueStates($scope, self::MODULE_TAG);
+    $this->moduleStoreOriginals(array_map(strval(...), array_keys($states)));
+
+    foreach ($states as $module_name => $should_enable) {
       $this->moduleSetEnabled($module_name, $should_enable);
     }
   }
 
   /**
-   * Restore module states after scenario.
+   * Restore module states after scenario, continuing past one that fails.
+   *
+   * @throws \Exception
+   *   The failure of the module that failed, or a \RuntimeException naming each
+   *   failure when there are several.
    */
   #[AfterScenario]
   public function moduleAfterScenario(AfterScenarioScope $scope): void {
@@ -83,27 +90,27 @@ trait ModuleTrait {
       return;
     }
 
+    $failures = [];
+
     foreach ($this->moduleOriginalStates as $module_name => $original_state) {
-      $current_state = $this->moduleIsEnabled($module_name);
-
-      if (!$original_state) {
-        if ($current_state) {
-          $this->moduleDisable($module_name);
-        }
-
-        continue;
+      try {
+        $this->moduleRestoreState($module_name, $original_state);
       }
-
-      if (!$current_state) {
-        $this->moduleEnable($module_name);
+      catch (\Exception $exception) {
+        $failures[] = $exception;
       }
-
-      // A scenario that enables the module again installs its defaults.
-      $this->moduleRestoreSettings($module_name);
     }
 
     $this->moduleOriginalStates = [];
     $this->moduleOriginalSettings = [];
+
+    if (count($failures) > 1) {
+      throw new \RuntimeException(implode(PHP_EOL, array_map(static fn(\Exception $failure): string => $failure->getMessage(), $failures)), 0, $failures[0]);
+    }
+
+    if ($failures !== []) {
+      throw $failures[0];
+    }
   }
 
   /**
@@ -165,6 +172,8 @@ trait ModuleTrait {
    */
   #[Given('the following modules are disabled:')]
   public function moduleEnsureDisabledMultiple(TableNode $modules_table): void {
+    $this->moduleStoreOriginals($modules_table->getColumn(0));
+
     foreach ($modules_table->getColumn(0) as $module) {
       $this->moduleSetEnabled($module, FALSE);
     }
@@ -343,6 +352,24 @@ trait ModuleTrait {
   }
 
   /**
+   * Store the state and the settings of modules before the first one changes.
+   *
+   * Disabling a module also disables the modules that depend on it.
+   *
+   * @param array<int, string> $modules
+   *   The module names.
+   */
+  protected function moduleStoreOriginals(array $modules): void {
+    foreach ($modules as $module) {
+      $this->moduleStoreOriginalState($module);
+
+      if ($this->moduleIsEnabled($module)) {
+        $this->moduleStoreOriginalSettings($module);
+      }
+    }
+  }
+
+  /**
    * Store original module state if not already stored.
    *
    * @param string $module
@@ -370,6 +397,60 @@ trait ModuleTrait {
     }
     catch (UnsupportedBackendActionException) {
       // Without the capability, the module comes back with its defaults.
+    }
+  }
+
+  /**
+   * Restore the state a module had before the scenario.
+   *
+   * @param string $module_name
+   *   The module.
+   * @param bool $original_state
+   *   Whether the module was enabled.
+   */
+  protected function moduleRestoreState(string $module_name, bool $original_state): void {
+    $current_state = $this->moduleIsEnabled($module_name);
+
+    if (!$original_state) {
+      if ($current_state) {
+        $this->moduleDisable($module_name);
+      }
+
+      return;
+    }
+
+    if (!$current_state) {
+      $this->moduleTakeWrittenSettings($module_name);
+      $this->moduleEnable($module_name);
+    }
+
+    // A scenario that enables the module again installs its defaults.
+    $this->moduleRestoreSettings($module_name);
+  }
+
+  /**
+   * Take over the settings that another teardown wrote for a disabled module.
+   *
+   * Drupal deletes the settings with the module, and refuses to install a
+   * module whose settings exist. Settings found here are the original ones that
+   * a configuration teardown has restored.
+   *
+   * @param string $module
+   *   The module name.
+   */
+  protected function moduleTakeWrittenSettings(string $module): void {
+    try {
+      $backend = $this->backendFor(ConfigCapabilityInterface::class);
+    }
+    catch (UnsupportedBackendActionException) {
+      return;
+    }
+
+    $name = $module . '.settings';
+
+    if ($backend->configExists($name)) {
+      $this->moduleOriginalSettings[$module] = $backend->configGetData($name);
+      $backend->configDelete($name);
     }
   }
 
