@@ -2393,7 +2393,7 @@ In 3.14, the config, module, state and time steps called `\Drupal::configFactory
 | `SearchIndexCapabilityInterface` | `searchIndexItems()`; the interface is new. The Drush backend serves it with `search-api:index` |
 | `StateCapabilityInterface` | `stateGet()`, `stateSet()`, `stateDelete()`, `stateExists()`; the interface is new |
 | `UserActivityCapabilityInterface` | `setUserLastAccessTime()`, `setUserLastLoginTime()`; the interface is new. The Drush backend doesn't provide it |
-| `UserCapabilityInterface` | `getOneTimeLoginUrl()`, `getUserRoles()`, `setUserPassword()`. The Drush backend serves them with `user:login`, `user:information` and `user:password` |
+| `UserCapabilityInterface` | `getOneTimeLoginUrl()`, `getUserRoles()`, `setUserPassword()`. The Drush backend serves them with `user:login`, `user:information` and `php:eval`, which reads the password from its standard input |
 | `WorkflowCapabilityInterface` | `hasWorkflowState()`, `setModerationState()`; the interface is new. The Drush backend doesn't provide it |
 
 `CacheCapabilityInterface::cacheClear()` took a cache bin to clear, which no backend honored. It takes no argument and clears every cache, so a call that passed a type drops it:
@@ -2484,7 +2484,7 @@ The Drush backend supports Drush 13, the first release that runs Drupal 11, and 
 | `addUserRole()` | `user-add-role` | `user:role:add` |
 
 - `cacheClear()` runs `cache:rebuild` alone, where it ran `cache-clear drush` first. That command cleared nothing on Drush 13, which keeps no cache of its own, and Drush 14 rejects the `drush` cache type, so every cache clear over Drush failed there.
-- `createUser()` fails with `UnsupportedBackendActionException` when the stub carries a value `user:create` has no option for, such as a timezone or a field. 3.14 dropped those values without an error. The step fails before any command runs, so no user is created. A `status` of `0` blocks the new user through `user:block`, and `1` leaves it active. Run a scenario that sets other values on the `drupal` backend. A stub with a `uid` value also fails before any command runs, with `\RuntimeException`, because `user:create` assigns the id.
+- `createUser()` fails with `UnsupportedBackendActionException` when the stub carries a value `user:create` has no option for, such as a timezone or a field. 3.14 dropped those values without an error. The step fails before any command runs, so no user is created. A `status` of `0` blocks the new user through `user:block`, and `1` leaves it active. Run a scenario that sets other values on the `drupal` backend. A stub with a `uid` value also fails before any command runs, with `\RuntimeException`, because `user:create` assigns the id. The password is set after `user:create`, through the standard input of a second command, so it never appears in a command line. A site alias has to forward the standard input, as SSH and `docker compose` aliases do. A Kubernetes alias needs `kubectl.interactive: true`.
 - The capabilities 4.0 adds run `cache:clear bin <bin>`, `cache:tags`, `queue:list`, `queue:run`, `queue:delete`, `watchdog:show`, `watchdog:delete`, `search-api:index` and `user:login`, as [Backend contracts](#backend-contracts) lists per method.
 - `configSet()` passes `--input-format=yaml`. The Drupal Driver asked for `--input-format=json`, which `drush config:set` doesn't parse, so every value it wrote was stored as its own JSON encoding: a string landed with its quotes around it, and an array landed as a JSON string. A project that worked around the mangled values drops the workaround.
 - A keyed `configGet()` returns the value, where it returned Drush's `{"<name>:<key>": value}` envelope.
@@ -2611,7 +2611,7 @@ $this->fileDownloadProcess($url, [CURLOPT_USERAGENT => 'acme']);
 $this->fileDownloadProcess($url, ['headers' => ['User-Agent' => 'acme']]);
 ```
 
-The download timeout moves from a hardcoded 120 seconds to the `file_download.timeout` option. The download no longer passes the session's cookies itself, because the detached client carries them, along with the headers steps set and the basic authentication credentials. A download from a route behind basic authentication now works after `I am using basic authentication with the username :username and the password :password`.
+The download timeout moves from a hardcoded 120 seconds to the `file_download.timeout` option. A download also stops at 600 seconds in total and at 512 MB, which the `file_download.max_duration` and `file_download.max_size` options change. The download no longer passes the session's cookies itself, because the detached client carries them, along with the headers steps set and the basic authentication credentials. A download from a route behind basic authentication now works after `I am using basic authentication with the username :username and the password :password`.
 
 `MetatagTrait` fetches the hreflang alternates through the detached client, so the return-link check works on a site behind basic authentication or a login. `AccessibilityTrait` fetches its engine through the bare client, which takes the site's connection settings only for requests to `base_url`.
 

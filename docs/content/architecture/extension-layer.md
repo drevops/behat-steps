@@ -23,7 +23,7 @@ Each entry names a place where Behat or Mink lets an extension in, then the piec
 - Exception stringers: `FailureStringer` applies the same rules to the whole text Behat prints for that failure. With `-vvv`, that text also holds an excerpt of the page, the previous exceptions and the stack trace. A stringer your project registers at the default priority runs first.
 - Attribute readers: `HookAttributeReader` turns `#[BeforeNodeCreate]` and the other creation hook attributes into hooks.
 - Class generator: `ClassGenerator` writes the starter context of `behat --init`, which extends `WebRawContext`.
-- Mink's browser driver factories: `BrowserKitFactory` builds `browserkit_http` sessions as Mink does and records their `http_client_parameters` for the HTTP clients. Each session gets a cookie jar that scopes cookies as a browser does, and a browser that keeps the `base_url` credentials out of its URLs. With `credential_hosts` set, the extension then swaps `ScopedHttpBrowser` into each of those sessions and `ScopedChromeDriver` into each Chrome session, apart from a session named `rest`. Both ask `CredentialScope` which hosts receive the credentials and step headers.
+- Mink's browser driver factories: `BrowserKitFactory` builds `browserkit_http` sessions as Mink does and records their `http_client_parameters` for the HTTP clients. Each session gets a cookie jar that scopes cookies as a browser does, and a browser that keeps the `base_url` credentials out of its URLs. With `credential_hosts` set, the extension then swaps `ScopedHttpBrowser` into each of those sessions and `ScopedChromeDriver` into each Chrome session, apart from a session named `rest`. Both ask `CredentialScope` which hosts receive the credentials and step headers. The extension also swaps `TextInputSelenium2Driver` into each Selenium2 session, so a login credential or a saved value that names a file is typed as text.
 - Mink's selectors: `RegionSelector` adds the `region` selector, which turns a region name from `regions` into its CSS.
 - Mink's `DocumentElement`: a `DocumentElement` of Behat Steps' own takes its place, so the page text a step reads matches what a browser renders.
 
@@ -33,7 +33,7 @@ Each entry names a place where Behat or Mink lets an extension in, then the piec
 
 - `BackendRegistry`, which holds the backends and each scenario's order, and resolves each `backendFor()` call.
 - `TraitOptionResolverFactory`, which builds the context's option resolver.
-- `HttpClientFactory`, which builds the detached and bare HTTP clients and the default REST session on 1 transport carrying your `browserkit_http` connection settings.
+- `HttpClientFactory`, which builds the detached and bare HTTP clients and the default REST session on 1 transport carrying your `browserkit_http` connection settings. `LimitedHttpClient` stops each of them at a size and a time limit.
 - `ExperimentalRegistry`, which records each experimental code path that runs. `WebRawContext` implements `ExperimentalAwareInterface` to receive it, and `BackendRegistry` hands the same registry to each backend that implements the interface as a scenario first uses it.
 - `SavedValueRegistry`, which holds the values the scenario saved. `WebRawContext` implements `SavedValueAwareInterface` to receive it, and `SavedValueFilter` reads the same registry.
 - The hook dispatcher, the basic authenticator and the extension's parameters.

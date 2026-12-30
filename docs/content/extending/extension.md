@@ -66,7 +66,7 @@ To add the extension:
 
 The 2 extension points in this section are meant for package authors. To decorate the transport for 1 context, use [a context override](steps.md#a-context-override-a-flaky-staging-server).
 
-To give every context another HTTP client, such as a tracing client for debugging or a mock client for offline tests, replace the `behat_steps.http_client_factory` service. The container builds your class with the shared transport and the base URL. Your class implements `HttpClientFactoryInterface`, and extending the shipped `HttpClientFactory` keeps the rules that [HTTP clients](../guides/http-clients.md#the-rules-the-clients-follow) describes:
+To give every context another HTTP client, such as a tracing client for debugging or a mock client for offline tests, replace the `behat_steps.http_client_factory` service. The container builds your class with the shared transport, the base URL and the `max_duration` of the `browserkit_http` session, or `NULL` when the session sets none. Your class implements `HttpClientFactoryInterface`, and extending the shipped `HttpClientFactory` keeps the rules that [HTTP clients](../guides/http-clients.md#the-rules-the-clients-follow) describes:
 
 ```php
 public function process(ContainerBuilder $container): void {
@@ -83,6 +83,8 @@ $this->getBrowserCapabilityResolver()
 ```
 
 Each context keeps its own resolver, so register the adapter in every context that needs it. The resolver tries your adapter ahead of the shipped ones. [Capabilities of the browser driver](../../../MIGRATION.md#capabilities-of-the-browser-driver) covers writing the adapter itself.
+
+A browser driver that types text into a real browser, other than Mink's own `Selenium2Driver`, also implements `TextInputDriverInterface`. While `fillAsText()` runs its callback, `setValue()` must type a file path as text and never attach the file. Without the interface, a saved value that is a file path fails the step.
 
 ## Swap a registry or an authenticator
 

@@ -116,7 +116,7 @@ Both timeouts are idle timeouts: a slow download that keeps receiving data never
 
 The detached client, the bare client and the default REST session stop at 512 MB of decompressed data and at 600 seconds. A redirect doesn't restart the clock. A response above either limit fails the step.
 
-To allow a larger or slower download, raise `file_download.max_size` or `file_download.max_duration`. For the other requests, set `max_duration` in the `http_client_parameters` of the `browserkit_http` session. A client you build yourself takes `max_duration` and `'extra' => ['max_size' => $bytes]` among its options. With `0` for a limit, a response of the site can use all the memory or never end.
+To allow a larger or slower download, raise `file_download.max_size` or `file_download.max_duration`. For the other requests, set `max_duration` in the `http_client_parameters` of the `browserkit_http` session. A client you build yourself takes `max_duration` and `'extra' => ['max_size' => $bytes]` among its options. `0` removes the limit, so use it only for a site you trust.
 
 Page visits and a declared `rest` session keep the limits of their own `http_client_parameters`, where Symfony sets none by default.
 
