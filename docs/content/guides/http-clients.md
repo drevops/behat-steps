@@ -16,6 +16,7 @@ Most steps read the page the Mink session holds. A few send HTTP requests of the
 - `AccessTrait` requests the pages its steps list, to read the status code of each.
 - `PageHealthTrait` fetches an XML sitemap and its pages, the paths its redirect step checks and `robots.txt`.
 - `RestTrait` sends API requests, and the JSON and XML steps read their responses.
+- `JsonTrait` fetches the documents that a JSON schema refers to by URL.
 
 Every one of those requests goes through 1 of 4 clients. This page covers which is which, where their settings come from and how to change them.
 
@@ -36,7 +37,7 @@ Each client starts from a different state, and its response goes to a different 
 | REST | `httpRestSession()` | A Mink session of its own, with no cookies and the `base_url` basic-auth credentials, or its own options when declared | Stays in the REST session for the REST, JSON and XML steps | `RestTrait`, `JsonTrait`, `XmlTrait` |
 | Page | `httpPageClient()` | The Mink session's own browser, with its cookies, history and credentials | Becomes the page | None |
 | Detached | `httpDetachedClient()` | A fresh browser holding the scenario's identity: the session's cookies, the headers steps set, the basic-auth credentials | Stays inside the step | `AccessTrait`, `FileDownloadTrait`, `PageHealthTrait`, the hreflang return-link check in `MetatagTrait` and the sitemap fetch in `AccessibilityTrait` |
-| Bare | `httpBareClient()` | A fresh browser with an empty cookie jar and the `base_url` basic-auth credentials | Stays inside the step | The engine fetch in `AccessibilityTrait` |
+| Bare | `httpBareClient()` | A fresh browser with an empty cookie jar and the `base_url` basic-auth credentials | Stays inside the step | The engine fetch in `AccessibilityTrait` and the schema document fetch in `JsonTrait` |
 
 `httpRestSession()` returns a Mink session, and the other 3 return BrowserKit's `AbstractBrowser`. Each one sends a request with the same `request()` call, from a different starting state:
 
@@ -177,7 +178,7 @@ Headers and credentials go to the site's own host only. Each cookie goes [where 
 
 ## What the browser session carries
 
-The browser session has the same credentials and step headers as the detached client. Without further settings, BrowserKit and Chrome send both to every host the scenario visits. On a redirect to another host, BrowserKit drops the `Authorization` header but still sends the others.
+The browser session has the same credentials and step headers as the detached client. Without further settings, BrowserKit and Chrome send both to every host the scenario visits. On a redirect to another host, BrowserKit drops the `Authorization` header but still sends the others. A request to another scheme, host or port carries only the scheme and host of the last page in its `Referer` header.
 
 To keep both on your site, set the `credential_hosts` option to a list. An empty list means the site only, matched by the scheme, host and port of `base_url`:
 
@@ -199,7 +200,7 @@ An entry is a whole host name, and it matches every scheme and port of that host
 
 Here's what each browser driver does with a list:
 
-- BrowserKit sends any other host only what the browser sets itself. The `Referer` header is cut to the scheme and host of the page.
+- BrowserKit sends any other host only what the browser sets itself.
 - Chrome adds the headers to each request for a covered host, scripts and images included. The browser holds each of those requests until PHP answers, and PHP answers only while a step talks to the browser. So during a fixed wait, such as `I wait for 5 seconds`, a request the page starts can stay on hold until the wait ends. Wait for an element or a text instead. The Chrome session needs `dmore/chrome-mink-driver` 2.11.2 or newer, and Behat stops at startup on an older one.
 - Selenium2 can't send step headers, and the browser itself keeps the credentials in `base_url` on that site. A list changes nothing, so a listed host doesn't receive the credentials either.
 - On any other browser driver that sends request headers, Behat stops at startup, because the headers can't be limited.
@@ -286,7 +287,7 @@ Each kind of content lives in its own place:
 - The page lives in the Mink session: the browser's DOM under JavaScript, the last response under BrowserKit. Page visits and the page client replace it, and page assertions read it.
 - The API response lives in the REST session. Only the next REST request replaces it, and only the REST, JSON and XML steps read it. A REST request never touches the page.
 - The downloaded file lives in `FileDownloadTrait`'s own state. Only the next download replaces it, and only the `the downloaded file ...` steps read it. A download never writes to the session.
-- The hreflang alternates, the XML sitemap and the accessibility engine live only inside the step that fetches them. They're discarded when that step ends.
+- The hreflang alternates, the XML sitemap, the accessibility engine and the JSON schema documents live only inside the step that fetches them. They're discarded when that step ends.
 
 So a scenario can mix page steps and download steps freely:
 
@@ -307,7 +308,7 @@ The page client is a browser capability, the REST session is a Mink session, and
 [![How a step reaches each HTTP client: httpPageClient() resolves a browser capability that only BrowserKit provides, httpRestSession() returns the rest Mink session, declared or built on first use, while httpDetachedClient() and httpBareClient() ask the HTTP client factory for a fresh browser](http-client-methods.dark.svg#gh-dark-mode-only)](http-client-methods.dark.svg)
 
 - Whether a page client exists depends on the browser driver, so `httpPageClient()` resolves `HttpClientCapabilityInterface` through `browserDriverFor()`, like any other capability. The BrowserKit adapter provides it; the Selenium2 and Chrome adapters don't.
-- `httpRestSession()` returns the Mink session named `rest`. When the configuration declares none, the first call builds a session on a `createDetached()` browser with no cookies, from the context's `getHttpClientFactory()`, and registers it with Mink. Mink resets it before each scenario.
+- `httpRestSession()` returns the Mink session named `rest`. When the configuration declares none, the first call builds a session on a `createDetached()` browser with no cookies, from the context's `getHttpClientFactory()`, and registers it with Mink. Mink resets the session before each scenario, declared or not, so its cookies last for 1 scenario.
 - The detached and bare clients exist under every browser driver, so no capability has to resolve them. `HttpClientFactoryInterface` builds them. The context initializer injects the `behat_steps.http_client_factory` service into `WebRawContext`, as it injects the option resolver factory. The scenario's identity reaches the factory as an `HttpIdentity` value object: the cookies with their domains, the URL they were read from, the headers and the credentials.
 
 `HttpClientFactoryInterface` declares 3 methods:

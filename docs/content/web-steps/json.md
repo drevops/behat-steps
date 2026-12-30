@@ -48,6 +48,12 @@ custom_edit_url: null
 >  <br/><br/>
 >  The JSON Schema steps require the optional `justinrainbow/json-schema`
 >  package: `composer require --dev justinrainbow/json-schema`.
+>  <br/><br/>
+>  A document that a schema refers to with `$ref` can load further documents
+>  only from `json-schema.org` and from the sites the schema itself names. A
+>  redirect follows the same rule, except from HTTP to HTTPS on the same host.
+>  To allow another site, add a reference to 1 of its documents to the schema,
+>  for example under `definitions`.
 
 ## Steps
 

@@ -1213,6 +1213,7 @@ The REST steps send through a Mink session of their own, named `rest`, and the J
 - The JSON and XML steps fail on a page the browser loaded, with `No REST request has been sent in this scenario.` Send the request with `When I send a REST "GET" request to "..."` instead of `When I go to "..."`.
 - A page step after a REST request reads the browser's page, not the REST response. Check the response with `the REST response should contain :value`, the `the REST response header ...` steps, or the JSON and XML steps. The `the response header ...` steps of `ResponseTrait` read the browser's page too.
 - The REST steps work in a `@javascript` scenario.
+- A document that a JSON schema refers to can load further documents only from `json-schema.org` and from the sites the schema itself names. When the step fails with `The JSON schema loads "..." through another document`, add a reference to a document of that site to the schema, for example under `definitions`.
 - The headers from `the REST header :name has the value :value` go with REST requests only, and a file download no longer carries them.
 
 ```gherkin

@@ -2446,7 +2446,7 @@ Then the radio button "edit-field-choice-option-b" should not be selected
 | Option | Type | Default | Tag | Description |
 | --- | --- | --- | --- | --- |
 | `file_download.enabled` | boolean | `TRUE` | `@behat-steps-skip:FileDownloadTrait` | If `TRUE`, empties and creates the `temp_dir` directory before a `@download` scenario and deletes it afterward. If `FALSE`, the download steps need that directory to exist already. |
-| `file_download.temp_dir` | string | `'/tmp/behat_downloads'` | - | The directory the download steps write downloaded files into. A `@download` scenario deletes it, with everything in it, before and after the scenario. A relative path resolves against the working directory, which bootstrapping Drupal in-process changes, so an absolute path is safer. |
+| `file_download.temp_dir` | string | `'/tmp/behat_downloads'` | - | The directory the download steps write downloaded files into. A `@download` scenario deletes it, with everything in it, before and after the scenario. A relative path resolves against the working directory, which bootstrapping Drupal in-process changes, so an absolute path is safer. Inside a directory open to every account, such as `/tmp`, a download fails when this directory is a link or belongs to another account. |
 | `file_download.timeout` | integer | `120` | - | The time, in seconds, a download can go without receiving data before it fails. |
 | `file_download.max_duration` | integer | `600` | - | The longest time, in seconds, a download can take in total, redirects included, before it fails. `0` sets no limit, so set it only for a server you trust. |
 | `file_download.max_size` | integer | `512` | - | The size, in megabytes, of the largest file a download can fetch before it fails, counted after decompression. `0` sets no limit, so set it only for a server you trust. |
@@ -2688,6 +2688,12 @@ When I switch to the root document
 >  <br/><br/>
 >  The JSON Schema steps require the optional `justinrainbow/json-schema`
 >  package: `composer require --dev justinrainbow/json-schema`.
+>  <br/><br/>
+>  A document that a schema refers to with `$ref` can load further documents
+>  only from `json-schema.org` and from the sites the schema itself names. A
+>  redirect follows the same rule, except from HTTP to HTTPS on the same host.
+>  To allow another site, add a reference to 1 of its documents to the schema,
+>  for example under `definitions`.
 
 
 <details>

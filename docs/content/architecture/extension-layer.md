@@ -58,8 +58,8 @@ The trait stays a plain trait that holds steps, hooks and helpers. The context t
 The layer also holds these pieces:
 
 - `Prerequisite` and `PrerequisiteReader` let a trait declare what it needs from the site in a `<prefix>Prerequisites()` method. `WebRawContext::assertPrerequisites()` checks the declaration and fails the scenario with a message that names what's missing.
-- `Extension\Browser` holds the browser capabilities, 1 adapter per browser driver, the resolver behind `browserDriverFor()` and the Chrome browser driver that limits where headers go. [Browsers](../guides/browsers.md) compares what each browser driver provides.
-- `Extension\Http` holds the factory behind the detached and bare clients and the default REST session, the browser that keeps the `base_url` credentials out of its URLs, the one that also limits which hosts receive the credentials and step headers, and the cookie jar that decides which hosts a cookie goes to, which [HTTP clients](../guides/http-clients.md) covers.
+- `Extension\Browser` holds the browser capabilities, 1 adapter per browser driver and the resolver behind `browserDriverFor()`. It also holds the Chrome browser driver that limits where headers go and the Selenium2 one that types a saved value as text. [Browsers](../guides/browsers.md) compares what each browser driver provides.
+- `Extension\Http` holds the factory behind the detached and bare clients and the default REST session. It also holds the browser that keeps the `base_url` credentials out of its URLs, and the one that limits which hosts receive the credentials and step headers. `ScopedCookieJar` decides which hosts a cookie goes to, `LimitedHttpClient` limits the size and time of a response and `SessionHttpClient` can leave the identity of a declared `rest` session out of a request. [HTTP clients](../guides/http-clients.md) covers them.
 
 ## The Drupal half
 
