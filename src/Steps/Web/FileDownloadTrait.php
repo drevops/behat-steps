@@ -439,11 +439,11 @@ trait FileDownloadTrait {
    *   Array of downloaded file information.
    */
   public function fileDownloadProcess(string $url, array $options = []): array {
-    $browser = $this->httpDetachedClient($options + [
-      'timeout' => $this->fileDownloadGetTimeout(),
-      'max_duration' => $this->fileDownloadGetMaxDuration(),
-      'extra' => [LimitedHttpClient::MAX_SIZE => $this->fileDownloadGetMaxSize() * 1024 * 1024],
-    ]);
+    $extra = is_array($options['extra'] ?? NULL) ? $options['extra'] : [];
+    $options += ['timeout' => $this->fileDownloadGetTimeout(), 'max_duration' => $this->fileDownloadGetMaxDuration()];
+    $options['extra'] = $extra + [LimitedHttpClient::MAX_SIZE => $this->fileDownloadGetMaxSize() * 1024 * 1024];
+
+    $browser = $this->httpDetachedClient($options);
     $browser->setMaxRedirects(10);
 
     try {

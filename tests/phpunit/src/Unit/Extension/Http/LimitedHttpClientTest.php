@@ -60,6 +60,28 @@ class LimitedHttpClientTest extends UnitTestCase {
     $this->assertSame('0123456789', $client->request('GET', 'http://example.com/')->getContent());
   }
 
+  public function testBodyLargerThanTheFreeMemoryIsRejected(): void {
+    $body = static function (): \Generator {
+      for ($i = 0; $i < 80; $i++) {
+        yield str_repeat('a', 250 * 1024);
+      }
+    };
+    $client = new LimitedHttpClient(new MockHttpClient(new MockResponse($body())));
+    $memory_limit = ini_get('memory_limit');
+    ini_set('memory_limit', (string) (memory_get_usage(TRUE) + 27 * 1024 * 1024));
+
+    try {
+      $client->request('GET', 'http://example.com/');
+      $this->fail('A body that does not fit in the memory was accepted.');
+    }
+    catch (TransportExceptionInterface $exception) {
+      $this->assertStringStartsWith('The response does not fit in the PHP memory limit of ', $exception->getMessage());
+    }
+    finally {
+      ini_set('memory_limit', $memory_limit);
+    }
+  }
+
   public function testErrorStatusIsReturned(): void {
     $client = new LimitedHttpClient(new MockHttpClient(new MockResponse('Missing', ['http_code' => 404])));
 

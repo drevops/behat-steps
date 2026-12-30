@@ -59,6 +59,14 @@ class FileDownloadTraitTest extends UnitTestCase {
     $this->assertStringEqualsFile($info['file_path'], '%PDF');
   }
 
+  public function testProcessKeepsTheSizeLimitBesideOtherExtraOptions(): void {
+    $this->testObject->response = new MockResponse('content');
+
+    $this->testObject->fileDownloadProcess('http://example.com/report.txt', ['extra' => ['trace_content' => FALSE]]);
+
+    $this->assertSame(['trace_content' => FALSE, 'max_size' => 512 * 1024 * 1024], $this->testObject->detachedOptions['extra']);
+  }
+
   public function testProcessLimitsComeFromTheOptions(): void {
     $object = new FileDownloadTraitTestImplementation(['file_download' => ['temp_dir' => static::$tmp, 'timeout' => 300, 'max_duration' => 0, 'max_size' => 3]]);
     $object->response = new MockResponse('content');

@@ -36,6 +36,14 @@ final class LimitedHttpClient implements HttpClientInterface {
   public const int DEFAULT_MAX_DURATION = 600;
 
   /**
+   * The memory, in bytes, to keep free beside the body of a response.
+   *
+   * The caller reads the whole body into memory. A smaller body is not
+   * measured.
+   */
+  protected const int MEMORY_RESERVE = 8 * 1024 * 1024;
+
+  /**
    * The time the running chain of requests started, or NULL before the first.
    */
   protected ?float $startTime = NULL;
@@ -123,10 +131,12 @@ final class LimitedHttpClient implements HttpClientInterface {
    * Reads a response, up to the size limit.
    *
    * @throws \Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface
-   *   When the body is larger than the limit, or the transfer fails.
+   *   When the body is larger than the limit or the free memory, or the
+   *   transfer fails.
    */
   protected function requireSize(ResponseInterface $response): void {
     $size = 0;
+    $memory_limit = ini_parse_quantity(ini_get('memory_limit'));
     // stream() throws for an error status that nothing has read yet.
     $response->getStatusCode();
 
@@ -137,6 +147,12 @@ final class LimitedHttpClient implements HttpClientInterface {
         $response->cancel();
 
         throw new TransportException(sprintf('The response is larger than the limit of %s MB.', round($this->maxSize / 1024 / 1024, 2)));
+      }
+
+      if ($memory_limit > 0 && $size > self::MEMORY_RESERVE && memory_get_usage(TRUE) + $size + self::MEMORY_RESERVE > $memory_limit) {
+        $response->cancel();
+
+        throw new TransportException(sprintf('The response does not fit in the PHP memory limit of %s.', ini_get('memory_limit')));
       }
     }
   }

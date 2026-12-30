@@ -262,7 +262,13 @@ trait RestTrait {
    */
   #[When('I send a REST :method request to :url with the following query parameters:')]
   public function restSendRequestWithQueryParameters(string $method, string $url, TableNode $parameters): void {
-    $this->restSendContent($method, $this->restBuildUrl($url, $this->restParseFields($parameters)), NULL, NULL, $url);
+    $fields = $this->restParseFields($parameters);
+
+    if ($fields !== [] && $this->restHasSavedSite($url)) {
+      throw new \RuntimeException(sprintf('The REST request has query parameters, but a saved value takes it to another site: "%s". Write the host in the step, or add it to the "rest.trusted_hosts" option.', $this->restResolveUrl($url)));
+    }
+
+    $this->restSendContent($method, $this->restBuildUrl($url, $fields), NULL, NULL, $url);
   }
 
   /**
@@ -959,7 +965,7 @@ trait RestTrait {
   protected function restConfigSchema(): array {
     return [
       new Option('enabled', default: TRUE, description: "If `TRUE`, clears the REST headers before each scenario. If `FALSE`, they aren't cleared, which changes nothing, because Behat builds a new context for each scenario and its headers start empty."),
-      new Option('trusted_hosts', default: [], description: 'The hosts, besides the site itself, that keep the headers, the credentials and the body of a REST request when a saved value or a redirect takes the request there. The site is the scheme, host and port the request starts from, with or without `www.`, so list a subdomain, or the host itself when it uses another port. An entry is a whole host name, without a scheme, a port, a path or a wildcard, and it matches every port. Every listed host receives the API tokens and the data of the suite, so list only hosts you control.'),
+      new Option('trusted_hosts', default: [], description: 'The hosts, besides the site itself, that keep the headers, the credentials and the body of a REST request when a saved value or a redirect takes the request there. The site is the scheme, host and port the request starts from, with or without `www.`, so list a subdomain, or the host itself when it uses another port. An entry is a whole host name, without a scheme, a port, a path or a wildcard, and it matches every port. Every listed host receives the API tokens and the data of the suite, so list only hosts you control. A redirect to another host drops the `Authorization` and `Cookie` headers even when the list holds that host.'),
     ];
   }
 

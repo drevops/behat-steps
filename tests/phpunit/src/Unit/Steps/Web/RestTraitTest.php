@@ -639,7 +639,7 @@ class RestTraitTest extends UnitTestCase {
     $object->savedValueSet('value', $value);
 
     $object->restSend('POST', $object->savedValueSubstitute($url));
-    $object->restSendRequestWithQueryParameters('GET', $object->savedValueSubstitute($url), new TableNode([['page', '2']]));
+    $object->restSend('GET', $object->savedValueSubstitute($url));
 
     $this->assertCount(2, $object->requests);
 
@@ -667,7 +667,7 @@ class RestTraitTest extends UnitTestCase {
   }
 
   /**
-   * Tests which sites a saved value takes a body to.
+   * Tests which sites a saved value takes a body or query parameters to.
    *
    * @param string $url
    *   The URL of the step, with a token naming the value.
@@ -676,8 +676,8 @@ class RestTraitTest extends UnitTestCase {
    * @param bool $is_accepted
    *   Whether the request is sent.
    */
-  #[DataProvider('dataProviderSavedUrlTakesBody')]
-  public function testSavedUrlTakesBody(string $url, string $value, bool $is_accepted): void {
+  #[DataProvider('dataProviderSavedUrlTakesData')]
+  public function testSavedUrlTakesData(string $url, string $value, bool $is_accepted): void {
     $object = new RestTraitTestImplementation(['rest' => ['trusted_hosts' => ['trusted.test']]]);
     $object->setMinkParameters(['base_url' => 'https://example.com']);
     $object->savedValueSet('value', $value);
@@ -686,6 +686,7 @@ class RestTraitTest extends UnitTestCase {
       static fn() => $object->restSend('POST', $url, 'body'),
       static fn() => $object->restSendFormFields('POST', $url, [['name', 'body']]),
       static fn() => $object->restSendMultipartFields('POST', $url, [['name', 'body']]),
+      static fn() => $object->restSendRequestWithQueryParameters('GET', $url, new TableNode([['name', 'value']])),
     ];
 
     foreach ($sends as $send) {
@@ -695,14 +696,14 @@ class RestTraitTest extends UnitTestCase {
       }
       catch (\RuntimeException $exception) {
         $this->assertFalse($is_accepted, $exception->getMessage());
-        $this->assertStringContainsString('The REST request has a body, but a saved value takes it to another site: "https://', $exception->getMessage());
+        $this->assertMatchesRegularExpression('~^The REST request has (a body|query parameters), but a saved value takes it to another site: "https://~', $exception->getMessage());
       }
     }
 
-    $this->assertCount($is_accepted ? 3 : 0, $object->requests);
+    $this->assertCount($is_accepted ? 4 : 0, $object->requests);
   }
 
-  public static function dataProviderSavedUrlTakesBody(): \Iterator {
+  public static function dataProviderSavedUrlTakesData(): \Iterator {
     yield 'path' => ['{{ value }}', '/api', TRUE];
     yield 'URL of the site' => ['{{ value }}', 'https://www.example.com/api', TRUE];
     yield 'path on a written site' => ['https://api.test/{{ value }}', 'items', TRUE];
@@ -727,10 +728,12 @@ class RestTraitTest extends UnitTestCase {
     $object = new RestTraitTestImplementation(['rest' => ['trusted_hosts' => ['api.example.com', '[::1]']]]);
     $object->redirects = [[307, $location]];
     $object->restSetHeader('X-Token', 't1');
+    $object->restSetHeader('Authorization', 'Bearer t2');
 
     $object->restSend('POST', 'https://www.example.com/api', 'body');
 
     $this->assertSame($expected_token, $object->requests[1]['headers']['x-token'] ?? NULL);
+    $this->assertArrayNotHasKey('authorization', $object->requests[1]['headers']);
     $this->assertSame($expected_body, $object->requests[1]['body']);
   }
 

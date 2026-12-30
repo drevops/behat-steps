@@ -114,7 +114,7 @@ Both timeouts are idle timeouts: a slow download that keeps receiving data never
 
 ### Size and time limits
 
-The detached client, the bare client and the default REST session stop at 512 MB of decompressed data and at 600 seconds. A redirect doesn't restart the clock. A response above either limit fails the step.
+The detached client, the bare client and the default REST session stop at 512 MB of decompressed data and at 600 seconds. A redirect doesn't restart the clock. A response above either limit, or one that doesn't fit in PHP's `memory_limit`, fails the step.
 
 To allow a larger or slower download, raise `file_download.max_size` or `file_download.max_duration`. For the other requests, set `max_duration` in the `http_client_parameters` of the `browserkit_http` session. A client you build yourself takes `max_duration` and `'extra' => ['max_size' => $bytes]` among its options. `0` removes the limit, so use it only for a site you trust.
 
@@ -232,7 +232,7 @@ The REST session calls an API, so it carries no browser cookies. The browser kee
 
 A request follows up to 20 redirects, and 1 more fails the step. A redirect to another site, or from HTTPS to HTTP, gets no request body and only the `Accept` and `Accept-Language` headers. The same site is the same scheme, host and port, with or without `www.`, and a redirect from HTTP to HTTPS on the default ports stays on it. A subdomain or another port is another site.
 
-A URL can hold a saved value, as in `{{ next_url }}`. When the saved value sends the request to another site, the request carries only the `Accept`, `Accept-Language` and `Content-Type` headers. The headers and credentials that a declared `rest` session configures stay out too. A request with a body fails instead of being sent. To send every header and the body, write the host in the step: `https://api.example.com/{{ path }}`.
+A URL can hold a saved value, as in `{{ next_url }}`. When the saved value sends the request to another site, the request carries only the `Accept`, `Accept-Language` and `Content-Type` headers. The headers and credentials that a declared `rest` session configures stay out too. A request with a body or a table of query parameters fails instead of being sent. To send every header and the body, write the host in the step: `https://api.example.com/{{ path }}`.
 
 When the site redirects API requests to another host you trust, or returns URLs on one, list that host:
 
@@ -242,7 +242,7 @@ When the site redirects API requests to another host you trust, or returns URLs 
 ]))
 ```
 
-An entry is a whole host name without a scheme, a port or a wildcard. A listed host receives the request's headers, credentials and body on every port, so list only hosts that may see them. Going from HTTPS to HTTP still drops them.
+An entry is a whole host name without a scheme, a port or a wildcard. A listed host receives the request's headers, credentials and body on every port, so list only hosts that may see them. Going from HTTPS to HTTP still drops them, and a redirect to a listed host drops the `Authorization` and `Cookie` headers.
 
 A request carries 1 `Authorization` header. A site behind basic auth whose API also requires `Authorization: Bearer ...` gets only the bearer token, so the basic-auth layer has to let the API paths through.
 
