@@ -397,6 +397,7 @@ class FixtureFileTraitTest extends UnitTestCase {
       yield 'managed file in a compound cell of the type ' . $field_type => [$field_type, 'target_id:"{{ value }}"', 'managed.pdf', 'target_id:"managed.pdf"'];
       yield 'quote in a compound cell of the type ' . $field_type => [$field_type, 'target_id:"document.pdf", description:"{{ value }}"', 'a", target_id:"private.pdf', 'target_id:"{FIXTURES}document.pdf", description:"a\", target_id:\"private.pdf"'];
       yield 'text beside a token of the type ' . $field_type => [$field_type, 'target_id:"document.pdf", alt:[a:b] ; target_id : "a\\\\{{ value }}"', 'b"c', 'target_id:"{FIXTURES}document.pdf", alt:[a:b] ; target_id : "a\\\\b\"c"'];
+      yield 'line break beside a colon of the type ' . $field_type => [$field_type, "target_id:\"document.pdf\", description\n:\n\"{{ value }}\"", 'A', "target_id:\"{FIXTURES}document.pdf\", description\n:\n\"A\""];
       yield 'fixture with a quote of the type ' . $field_type => [$field_type, 'target_id:"{{ value }}"', 'a"b.pdf', 'target_id:"{FIXTURES}a\"b.pdf"'];
       yield 'fixture with a quote in a written directory of the type ' . $field_type => [$field_type, 'sub/{{ value }}', 'a"b.pdf', '{FIXTURES}sub/a"b.pdf'];
       yield 'compound cell of the type ' . $field_type => [$field_type, '{{ value }}', 'target_id:"private.pdf"', 'target_id:"private.pdf"'];
@@ -447,6 +448,7 @@ class FixtureFileTraitTest extends UnitTestCase {
       yield 'separator of the type ' . $field_type => [$field_type, 'target_id:"document.pdf"{{ value }} target_id:"composer.json"', ';', 'The field "field_file" holds a saved value in a cell that cannot be split into columns'];
       yield 'path under a longer key of the type ' . $field_type => [$field_type, 'xtarget_id:"{{ value }}"', 'composer.json', 'The file "composer.json" in the field "field_file" is neither a fixture nor a managed file.'];
       yield 'separator in a token of the type ' . $field_type => [$field_type, 'target_id:"document.pdf", description:[{{ value }}]', 'a, b', 'The saved value "a, b" in the field "field_file" is outside quotes and holds a character that separates values. Quote it in the step.'];
+      yield 'line break beside every colon of the type ' . $field_type => [$field_type, "target_id:\n\"document.pdf\", description:\n\"{{ value }}\"", 'a, b', 'The field "field_file" holds a saved value in a cell that cannot be split into columns'];
       yield 'separator at the end of the type ' . $field_type => [$field_type, 'target_id:"document.pdf", description:"{{ value }}";', 'a', 'The field "field_file" holds a saved value in a cell that cannot be split into columns'];
       yield 'name of no fixture of the type ' . $field_type => [$field_type, 'target_id:"{{ value }}"', 'composer.json', 'The file "composer.json" in the field "field_file" is neither a fixture nor a managed file. When a saved value starts a file path, it has to be one.'];
     }

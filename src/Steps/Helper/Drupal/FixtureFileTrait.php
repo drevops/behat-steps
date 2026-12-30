@@ -176,9 +176,13 @@ trait FixtureFileTrait {
 
     // Each match is 1 column: its key, a quoted string or a '[...]' token
     // without quotes, and the separator that follows.
-    preg_match_all('/\G([ \t\n\r\x0B]*([a-z_][a-z0-9_]*)[ \t]*:[ \t]*)("(?:[^"\\\\]++|\\\\["\\\\ntr])*+"|\[[^\]"]*+\])([ \t\n\r\x0B]*(?:([,;])|$))/D', $cell, $columns, PREG_SET_ORDER);
+    preg_match_all('/\G([ \t\n\r\x0B]*([a-z_][a-z0-9_]*)\s*:\s*)("(?:[^"\\\\]++|\\\\["\\\\ntr])*+"|\[[^\]"]*+\])([ \t\n\r\x0B]*(?:([,;])|$))/D', $cell, $columns, PREG_SET_ORDER);
 
-    if (implode('', array_column($columns, 0)) !== $cell || isset($columns[count($columns) - 1][5])) {
+    // The parser reads a cell as text unless a column has only spaces and tabs
+    // around its colon.
+    $is_compound = preg_grep('/\w[ \t]*:[ \t]*\z/', array_column($columns, 1)) !== [];
+
+    if (!$is_compound || implode('', array_column($columns, 0)) !== $cell || isset($columns[count($columns) - 1][5])) {
       throw new \RuntimeException(sprintf('The field "%s" holds a saved value in a cell that cannot be split into columns: "%s". Write each key in the step, and put each value in quotes.', $field, $value));
     }
 
