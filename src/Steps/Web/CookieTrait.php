@@ -13,6 +13,7 @@ use Behat\Step\Then;
 use DrevOps\BehatSteps\Extension\Browser\Capability\CookieCapabilityInterface;
 use DrevOps\BehatSteps\Extension\Config\Option;
 use DrevOps\BehatSteps\Steps\Helper\Web\OriginTrait;
+use DrevOps\BehatSteps\Steps\Helper\Web\StringTrait;
 
 /**
  * Set, remove and assert browser cookies.
@@ -40,6 +41,7 @@ use DrevOps\BehatSteps\Steps\Helper\Web\OriginTrait;
 trait CookieTrait {
 
   use OriginTrait;
+  use StringTrait;
 
   /**
    * Attributes a cookie either has or has not.
@@ -577,9 +579,7 @@ trait CookieTrait {
    * and its length are shown.
    */
   protected function cookieFormatValue(string $value): string {
-    $length = mb_strlen($value, 'UTF-8');
-
-    return $length > 16 ? sprintf('%s... (%d characters)', mb_substr($value, 0, 4, 'UTF-8'), $length) : $value;
+    return $this->stringFormatToken($value);
   }
 
   /**

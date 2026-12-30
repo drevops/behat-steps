@@ -120,6 +120,35 @@ trait SavedValueTrait {
   }
 
   /**
+   * Whether a saved value supplies the start of a path.
+   *
+   * @param string $text
+   *   The argument or the table cell that holds the path.
+   *
+   * @return bool
+   *   TRUE when the step wrote no directory or scheme before the first saved
+   *   value, FALSE when it did or when the path holds no saved value.
+   */
+  protected function savedValueStartsPath(string $text): bool {
+    return $this->savedValueCreateValidator()->startsPath($text);
+  }
+
+  /**
+   * Require the saved values in a comma-separated list to add no item.
+   *
+   * @param string $text
+   *   The argument or the table cell that holds the list.
+   * @param string $subject
+   *   What the list holds, such as 'the roles'.
+   *
+   * @throws \RuntimeException
+   *   When a saved value holds a comma.
+   */
+  protected function savedValueRequireSingleItem(string $text, string $subject): void {
+    $this->savedValueCreateValidator()->requireSingleItem($text, $subject);
+  }
+
+  /**
    * Require a field that takes a saved value to be no file input.
    *
    * A browser driver reads the value of a file input as a local path and

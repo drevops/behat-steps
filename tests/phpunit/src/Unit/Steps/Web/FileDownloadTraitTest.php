@@ -219,6 +219,56 @@ class FileDownloadTraitTest extends UnitTestCase {
     $this->assertDirectoryExists($directory);
   }
 
+  public function testDownloadDoesNotFollowLinkToTheFile(): void {
+    $this->writeFixture('outside.txt', 'kept');
+    mkdir(static::$tmp . '/downloads');
+    symlink(static::$tmp . '/outside.txt', static::$tmp . '/downloads/report.csv');
+    $context = new FileDownloadTraitTestImplementation(['file_download' => ['temp_dir' => static::$tmp . '/downloads']]);
+    $context->response = new MockResponse('new', ['response_headers' => ['Content-Disposition: attachment; filename="report.csv"']]);
+
+    try {
+      $context->fileDownloadProcess('http://example.com/export');
+      $this->fail('The download followed a link.');
+    }
+    catch (\RuntimeException $exception) {
+      $this->assertSame(sprintf('The downloaded file cannot be written, because "%s" is a link.', static::$tmp . '/downloads/report.csv'), $exception->getMessage());
+    }
+
+    $this->assertStringEqualsFile(static::$tmp . '/outside.txt', 'kept');
+  }
+
+  /**
+   * Tests a download directory that is a link.
+   *
+   * @param int $permissions
+   *   The permissions of the parent directory.
+   * @param bool $is_accepted
+   *   Whether the file is downloaded.
+   */
+  #[DataProvider('dataProviderDirectoryInSharedParent')]
+  public function testDirectoryInSharedParent(int $permissions, bool $is_accepted): void {
+    mkdir(static::$tmp . '/target');
+    mkdir(static::$tmp . '/shared');
+    chmod(static::$tmp . '/shared', $permissions);
+    symlink(static::$tmp . '/target', static::$tmp . '/shared/downloads');
+    $context = new FileDownloadTraitTestImplementation(['file_download' => ['temp_dir' => static::$tmp . '/shared/downloads/']]);
+    $context->response = new MockResponse('content');
+
+    if (!$is_accepted) {
+      $this->expectException(\RuntimeException::class);
+      $this->expectExceptionMessage(sprintf('The download directory "%s" is a link or belongs to another account. Tag the scenario with "@download"', static::$tmp . '/shared/downloads'));
+    }
+
+    $this->assertFileExists($context->fileDownloadProcess('http://example.com/a.txt')['file_path']);
+  }
+
+  public static function dataProviderDirectoryInSharedParent(): array {
+    return [
+      'parent open to every account' => [01777, FALSE],
+      'parent of the account' => [0755, TRUE],
+    ];
+  }
+
   public function testDirectoryCreatedInTheMeantimeIsRejected(): void {
     mkdir(static::$tmp . '/scenario');
     $context = new FileDownloadTraitTestImplementation(['file_download' => ['temp_dir' => static::$tmp . '/scenario']]);

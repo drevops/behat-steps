@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace DrevOps\BehatSteps\Tests\Unit\Steps\Web;
 
 use Behat\Mink\Driver\DriverInterface;
+use Behat\Mink\Exception\ExpectationException;
 use Behat\Mink\Mink;
 use Behat\Mink\Session;
 use DrevOps\BehatSteps\Steps\Web\StorageTrait;
@@ -37,6 +38,11 @@ class StorageTraitTest extends UnitTestCase {
   protected bool $isSameOrigin = TRUE;
 
   /**
+   * The value of each stored item, or NULL when there is none.
+   */
+  protected ?string $stored = NULL;
+
+  /**
    * {@inheritdoc}
    */
   protected function setUp(): void {
@@ -45,10 +51,10 @@ class StorageTraitTest extends UnitTestCase {
     $session = $this->createStub(Session::class);
     $session->method('getDriver')->willReturn($this->createStub(DriverInterface::class));
     $session->method('getCurrentUrl')->willReturn('http://example.com/page');
-    $session->method('evaluateScript')->willReturnCallback(function (string $script): ?bool {
+    $session->method('evaluateScript')->willReturnCallback(function (string $script): bool|string|null {
       $this->scripts[] = $script;
 
-      return str_contains($script, 'setItem') ? $this->isSameOrigin : NULL;
+      return str_contains($script, 'setItem') ? $this->isSameOrigin : $this->stored;
     });
 
     $mink = new Mink(['default' => $session]);
@@ -95,6 +101,15 @@ class StorageTraitTest extends UnitTestCase {
     $this->testObject->storageAfterScenario($this->createAfterScenarioScope());
 
     $this->assertCount(1, $this->scripts, 'The teardown removes nothing.');
+  }
+
+  public function testFailureQuotesTheStartOfLongValue(): void {
+    $this->stored = 'abcdefghijklmnopq';
+
+    $this->expectException(ExpectationException::class);
+    $this->expectExceptionMessage('The local storage item "token" has the value "abcd... (17 characters)", but it should have the value "".');
+
+    $this->testObject->storageAssertValueEquals('local', 'token', '');
   }
 
   public function testUnknownAreaRunsNoScript(): void {

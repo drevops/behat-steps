@@ -119,6 +119,119 @@ class FileTraitTest extends UnitTestCase {
   }
 
   /**
+   * Tests that the step writes the scheme of a file URI.
+   *
+   * @param string $method
+   *   The step to call.
+   * @param array<int, string> $args
+   *   The arguments after the URI.
+   */
+  #[DataProvider('dataProviderSavedValueStartsNoUri')]
+  public function testSavedValueStartsNoUri(string $method, array $args): void {
+    $context = $this->createContext($this->createStub(DrupalBackendInterface::class));
+    $context->savedValueSet('name', 'files/a.txt');
+
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage('The file URI "files/a.txt" starts with a saved value. Write its scheme, such as "public://", in the step.');
+
+    $context->{$method}($context->savedValueSubstitute('{{ name }}'), ...$args);
+  }
+
+  public static function dataProviderSavedValueStartsNoUri(): \Iterator {
+    yield from static::dataProviderSavedValueStaysBelowTheUri();
+  }
+
+  /**
+   * Tests writing to a destination that already holds a file.
+   *
+   * @param string $uri
+   *   The URI, with a token naming the value.
+   * @param bool $is_accepted
+   *   Whether the file is written.
+   */
+  #[DataProvider('dataProviderSavedValueReplacesNoFile')]
+  public function testSavedValueReplacesNoFile(string $uri, bool $is_accepted): void {
+    $drupal = $this->createMock(DrupalBackendInterface::class);
+    $drupal->method('fileExistsUnmanaged')->willReturnCallback(static fn(string $uri): bool => $uri === 'public://logo.png');
+    $drupal->expects($is_accepted ? $this->once() : $this->never())->method('fileWriteUnmanaged');
+    $context = $this->createContext($drupal);
+    $context->savedValueSet('name', 'logo.png');
+    $context->savedValueSet('other', 'other.png');
+
+    if (!$is_accepted) {
+      $this->expectException(\RuntimeException::class);
+      $this->expectExceptionMessage('The file "public://logo.png" already exists. A saved value cannot name a file to replace.');
+    }
+
+    $context->fileCreateUnmanaged($context->savedValueSubstitute($uri));
+  }
+
+  public static function dataProviderSavedValueReplacesNoFile(): \Iterator {
+    yield 'existing file' => ['public://{{ name }}', FALSE];
+    yield 'new file' => ['public://{{ other }}', TRUE];
+    yield 'existing file that the step names' => ['public://logo.png', TRUE];
+  }
+
+  public function testSavedValueReplacesFileOfTheScenario(): void {
+    $is_present = FALSE;
+    $drupal = $this->createMock(DrupalBackendInterface::class);
+    $drupal->method('fileExistsUnmanaged')->willReturnCallback(static function () use (&$is_present): bool {
+      return $is_present;
+    });
+    $drupal->expects($this->exactly(2))->method('fileWriteUnmanaged')->willReturnCallback(static function () use (&$is_present): void {
+      $is_present = TRUE;
+    });
+    $context = $this->createContext($drupal);
+    $context->savedValueSet('name', 'logo.png');
+
+    $context->fileCreateUnmanaged($context->savedValueSubstitute('public://{{ name }}'));
+    $context->fileCreateUnmanaged($context->savedValueSubstitute('public://{{ name }}'));
+  }
+
+  /**
+   * Tests a managed file whose destination already holds a file.
+   *
+   * @param string $path
+   *   The path of the fixture, with a token naming the value.
+   * @param string|null $uri
+   *   The destination, or NULL for the default one.
+   */
+  #[DataProvider('dataProviderSavedValueReplacesNoManagedFile')]
+  public function testSavedValueReplacesNoManagedFile(string $path, ?string $uri): void {
+    $this->writeFixture('logo.png', 'content');
+    $drupal = $this->createMock(DrupalBackendInterface::class);
+    $drupal->method('moduleIsEnabled')->willReturn(TRUE);
+    $drupal->method('fileExistsUnmanaged')->willReturn(TRUE);
+    $drupal->expects($this->never())->method('fileWriteManaged');
+    $context = $this->createContext($drupal);
+    $context->setMinkParameters(['files_path' => static::$tmp]);
+    $context->savedValueSet('name', 'logo.png');
+
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage('The file "public://logo.png" already exists. A saved value cannot name a file to replace.');
+
+    $context->fileCreateEntity($context->savedValueSubstitute($path), new EntityStub('file'), $uri === NULL ? NULL : $context->savedValueSubstitute($uri));
+  }
+
+  public static function dataProviderSavedValueReplacesNoManagedFile(): \Iterator {
+    yield 'saved URI' => ['logo.png', 'public://{{ name }}'];
+    yield 'saved path' => ['{{ name }}', NULL];
+  }
+
+  public function testManagedFileOfSavedNameIsFixture(): void {
+    $drupal = $this->createStub(DrupalBackendInterface::class);
+    $drupal->method('moduleIsEnabled')->willReturn(TRUE);
+    $context = $this->createContext($drupal);
+    $context->setMinkParameters(['files_path' => static::$tmp]);
+    $context->savedValueSet('path', 'composer.json');
+
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage('The file "composer.json" is not in the fixtures directory. When a saved value starts a file path, the file has to be there.');
+
+    $context->fileCreateEntity($context->savedValueSubstitute('{{ path }}'), new EntityStub('file', NULL, ['status' => 1]));
+  }
+
+  /**
    * Tests that a failure quotes only the start of a long file.
    *
    * @param string $method

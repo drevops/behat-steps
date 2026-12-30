@@ -201,6 +201,39 @@ class SavedValueFilterTest extends UnitTestCase {
     yield 'other step' => ['pressButton', ['{{ parent }}']];
   }
 
+  /**
+   * Tests the files that a path starting with a saved value can attach.
+   *
+   * @param string $path
+   *   The path, with a token naming the value.
+   * @param string $value
+   *   The saved value.
+   * @param bool $is_accepted
+   *   Whether the step runs.
+   */
+  #[DataProvider('dataProviderAttachedFileIsFixture')]
+  public function testAttachedFileIsFixture(string $path, string $value, bool $is_accepted): void {
+    $this->writeFixture('fixtures/text.txt', 'content');
+    $this->writeFixture('outside.txt', 'content');
+    $registry = new SavedValueRegistry();
+    $registry->set('value', $value);
+    $call = $this->createMinkCall(MinkContext::class, 'attachFileToField', ['file', $path], static::$tmp . '/fixtures');
+
+    if (!$is_accepted) {
+      $this->expectException(\RuntimeException::class);
+      $this->expectExceptionMessage(sprintf('The file "%s" is not in the directory that the Mink "files_path" parameter names.', $value));
+    }
+
+    $this->assertInstanceOf(DefinitionCall::class, (new SavedValueFilter($registry))->filterCall($call));
+  }
+
+  public static function dataProviderAttachedFileIsFixture(): \Iterator {
+    yield 'fixture' => ['{{ value }}', 'text.txt', TRUE];
+    yield 'no fixture' => ['{{ value }}', 'composer.json', FALSE];
+    yield 'directory' => ['{{ value }}', '.', FALSE];
+    yield 'below a written directory' => ['tests/{{ value }}', 'composer.json', TRUE];
+  }
+
   public function testFillStepIsAcceptedWithoutMinkContextInTheSuite(): void {
     $environment = new InitializedContextEnvironment($this->createStub(Suite::class));
     $environment->registerContext(new WebRawContext());
@@ -230,12 +263,15 @@ class SavedValueFilterTest extends UnitTestCase {
    *   The method of the step.
    * @param array<array-key, mixed> $arguments
    *   The arguments of the step.
+   * @param string $files_path
+   *   The directory of the fixtures.
    */
-  protected function createMinkCall(string $class, string $method, array $arguments): DefinitionCall {
+  protected function createMinkCall(string $class, string $method, array $arguments, string $files_path = ''): DefinitionCall {
     $file = $this->createStub(NodeElement::class);
     $file->method('getAttribute')->willReturn('file');
     $text = $this->createStub(NodeElement::class);
     $text->method('getAttribute')->willReturn('text');
+    $text->method('findAll')->willReturn([]);
     $page = $this->createStub(DocumentElement::class);
     $page->method('findField')->willReturnMap([['file', $file], ['file "quoted"', $file], ['text', $text], ['missing', NULL]]);
     $session = $this->createStub(Session::class);
@@ -245,6 +281,7 @@ class SavedValueFilterTest extends UnitTestCase {
 
     $context = new $class();
     $context->setMink($mink);
+    $context->setMinkParameters(['files_path' => $files_path]);
     $environment = new InitializedContextEnvironment($this->createStub(Suite::class));
     $environment->registerContext(new WebRawContext());
     $environment->registerContext($context);

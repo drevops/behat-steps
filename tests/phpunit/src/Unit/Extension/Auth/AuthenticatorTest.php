@@ -177,6 +177,45 @@ class AuthenticatorTest extends UnitTestCase {
     yield 'mail uses mail' => ['mail', 'admin@example.com'];
   }
 
+  /**
+   * Tests a login page with a file input in place of a login field.
+   *
+   * @param string $file_field
+   *   The field that is a file input.
+   * @param array<int, string> $expected
+   *   The fields filled before the login stops.
+   */
+  #[DataProvider('dataProviderLoginFillsNoFileInput')]
+  public function testLoginFillsNoFileInput(string $file_field, array $expected): void {
+    $page = $this->createMock(DocumentElement::class);
+    $page->method('findField')->willReturnCallback(function (string $locator) use ($file_field): NodeElement {
+      $field = $this->createStub(NodeElement::class);
+      $field->method('getAttribute')->willReturn($locator === $file_field ? 'file' : 'text');
+      $field->method('findAll')->willReturn([]);
+
+      return $field;
+    });
+    $filled = [];
+    $page->method('fillField')->willReturnCallback(static function (string $field) use (&$filled): void {
+      $filled[] = $field;
+    });
+
+    try {
+      $this->createAuthenticator($this->createSessionMock($page))->login(new EntityStub('user', NULL, ['name' => 'admin', 'pass' => 'password']));
+      $this->fail('A file input was filled.');
+    }
+    catch (\RuntimeException $exception) {
+      $this->assertSame(sprintf('The login field "%s" is a file input.', $file_field), $exception->getMessage());
+    }
+
+    $this->assertSame($expected, $filled);
+  }
+
+  public static function dataProviderLoginFillsNoFileInput(): \Iterator {
+    yield 'user name' => ['Username', []];
+    yield 'password' => ['Password', ['Username']];
+  }
+
   public function testLoginThrowsWhenNoSubmitButton(): void {
     $page = $this->createMock(DocumentElement::class);
     $page->method('findButton')->willReturn(NULL);

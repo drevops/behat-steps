@@ -54,6 +54,13 @@ trait FileTrait {
   protected array $fileUnmanagedUris = [];
 
   /**
+   * URIs holding a saved value that the scenario has written to.
+   *
+   * @var array<int, string>
+   */
+  protected array $fileSavedUris = [];
+
+  /**
    * Ensure private and temp directories exist.
    */
   #[BeforeScenario]
@@ -195,7 +202,7 @@ trait FileTrait {
    */
   #[Then('the unmanaged file at the URI :uri should exist')]
   public function fileAssertUnmanagedExists(string $uri): void {
-    $this->savedValueRequireRelativePath($uri, 'the file URI');
+    $this->fileRequireWrittenScheme($uri);
 
     if (!$this->backendFor(FileCapabilityInterface::class)->fileExistsUnmanaged($uri)) {
       throw new ExpectationException(sprintf('The file "%s" does not exist.', $uri), $this->getSession()->getDriver());
@@ -213,7 +220,7 @@ trait FileTrait {
    */
   #[Then('the unmanaged file at the URI :uri should not exist')]
   public function fileAssertUnmanagedNotExists(string $uri): void {
-    $this->savedValueRequireRelativePath($uri, 'the file URI');
+    $this->fileRequireWrittenScheme($uri);
 
     if ($this->backendFor(FileCapabilityInterface::class)->fileExistsUnmanaged($uri)) {
       throw new ExpectationException(sprintf('The file "%s" exists, but it should not.', $uri), $this->getSession()->getDriver());
@@ -270,7 +277,8 @@ trait FileTrait {
    *   When the directory cannot be created or the file cannot be written.
    */
   public function fileWriteUnmanaged(string $uri, string $content): void {
-    $this->savedValueRequireRelativePath($uri, 'the file URI');
+    $this->fileRequireWrittenScheme($uri);
+    $this->fileRequireUnusedUri($uri, $uri);
 
     $this->backendFor(FileCapabilityInterface::class)->fileWriteUnmanaged($uri, $content);
 
@@ -292,7 +300,7 @@ trait FileTrait {
    *   When the file cannot be read.
    */
   public function fileGetUnmanagedContent(string $uri): string {
-    $this->savedValueRequireRelativePath($uri, 'the file URI');
+    $this->fileRequireWrittenScheme($uri);
 
     $backend = $this->backendFor(FileCapabilityInterface::class);
 
@@ -301,6 +309,52 @@ trait FileTrait {
     }
 
     return $backend->fileReadUnmanaged($uri);
+  }
+
+  /**
+   * Require the step to write the scheme of a file URI.
+   *
+   * Without a scheme, a stream wrapper reads the URI as a local path.
+   *
+   * @param string $uri
+   *   The file URI, as the step received it.
+   *
+   * @throws \RuntimeException
+   *   When a saved value starts the URI, or adds a URL scheme, an absolute path
+   *   or a '..' segment to it.
+   */
+  protected function fileRequireWrittenScheme(string $uri): void {
+    $this->savedValueRequireRelativePath($uri, 'the file URI');
+
+    if ($this->savedValueStartsPath($uri)) {
+      throw new \RuntimeException(sprintf('The file URI "%s" starts with a saved value. Write its scheme, such as "public://", in the step.', $uri));
+    }
+  }
+
+  /**
+   * Require the destination that a saved value names to hold no other file.
+   *
+   * The teardown deletes the files of the scenario, so a file of the site must
+   * not become one of them. A destination without a saved value isn't checked.
+   *
+   * @param string $uri
+   *   The URI to write to.
+   * @param string $argument
+   *   The argument that names the file, as the step received it.
+   *
+   * @throws \RuntimeException
+   *   When the site has a file at the URI that the scenario did not write.
+   */
+  protected function fileRequireUnusedUri(string $uri, string $argument): void {
+    if ($this->savedValueReplace($argument, static fn(): string => '') === NULL) {
+      return;
+    }
+
+    if (!in_array($uri, $this->fileSavedUris, TRUE) && $this->backendFor(FileCapabilityInterface::class)->fileExistsUnmanaged($uri)) {
+      throw new \RuntimeException(sprintf('The file "%s" already exists. A saved value cannot name a file to replace.', $uri));
+    }
+
+    $this->fileSavedUris[] = $uri;
   }
 
   /**
@@ -382,10 +436,18 @@ trait FileTrait {
     $this->assertPrerequisites(__TRAIT__);
 
     $this->savedValueRequireRelativePath($path, 'the file path');
-    $this->savedValueRequireRelativePath((string) $uri, 'the file URI');
+    $this->fileRequireWrittenScheme((string) $uri);
 
+    $written_path = $path;
+    $is_saved_start = $this->savedValueStartsPath($path);
     $path = ltrim($path, '/');
-    $path = $this->fixtureDirectoryFindFile($path) ?? $path;
+    $fixture = $this->fixtureDirectoryFindFile($path);
+
+    if ($fixture === NULL && $is_saved_start) {
+      throw new \RuntimeException(sprintf('The file "%s" is not in the fixtures directory. When a saved value starts a file path, the file has to be there.', $path));
+    }
+
+    $path = $fixture ?? $path;
 
     if (!is_readable($path)) {
       throw new \RuntimeException(sprintf('Unable to find file "%s".', $path));
@@ -399,7 +461,9 @@ trait FileTrait {
     }
 
     // @codeCoverageIgnoreEnd
-    $destination = $uri === NULL || $uri === '' ? 'public://' . basename($path) : $uri;
+    $is_default = $uri === NULL || $uri === '';
+    $destination = $is_default ? 'public://' . basename($path) : $uri;
+    $this->fileRequireUnusedUri($destination, $is_default ? $written_path : $uri);
     $written = $backend->fileWriteManaged($destination, $content, new EntityStub('file'));
     $created = new EntityStub('file', NULL, ['fid' => $this->queryGetEntityId($written, 'fid')]);
 

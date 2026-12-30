@@ -76,8 +76,9 @@ final readonly class SavedValueValidator {
 
     $patterns = [
       '~[a-z][a-z0-9+.-]*://~i',
-      '~(?:^|[,;:"/\\\\\r\n])\s*\.\.(?=\s*(?:$|[,;"/\\\\\r\n]))~',
-      '~(?:^|[,;"]|://)[\s"]*(?:[a-z]:)?[/\\\\]~i',
+      '~data:~i',
+      '~(?:^@?|[,;:"/\\\\\r\n])\s*\.\.(?=\s*(?:$|[,;"/\\\\\r\n]))~',
+      '~(?:^@?|[,;"]|://)[\s"]*(?:[a-z]:)?[/\\\\]~i',
     ];
 
     foreach ($patterns as $pattern) {
@@ -88,10 +89,56 @@ final readonly class SavedValueValidator {
   }
 
   /**
+   * Whether a saved value supplies the start of a path.
+   *
+   * @param string $text
+   *   The argument or the table cell that holds the path.
+   *
+   * @return bool
+   *   TRUE when the step wrote no directory or scheme before the first saved
+   *   value, FALSE when it did or when the path holds no saved value.
+   */
+  public function startsPath(string $text): bool {
+    $written = '';
+
+    foreach ($this->savedValueRegistry->getPieces($text) ?? [] as $piece) {
+      if ($piece['value'] === NULL) {
+        $written .= $piece['text'];
+      }
+      elseif ($piece['value'] !== '') {
+        return strpbrk($written, '/\\') === FALSE;
+      }
+    }
+
+    return FALSE;
+  }
+
+  /**
+   * Requires the saved values in a comma-separated list to add no item.
+   *
+   * @param string $text
+   *   The argument or the table cell that holds the list.
+   * @param string $subject
+   *   What the list holds, such as 'the roles'.
+   *
+   * @throws \RuntimeException
+   *   When a saved value holds a comma.
+   */
+  public function requireSingleItem(string $text, string $subject): void {
+    foreach ($this->savedValueRegistry->getPieces($text) ?? [] as $piece) {
+      if (str_contains((string) $piece['value'], ',')) {
+        throw new \RuntimeException(sprintf('A saved value in %s must not hold a comma, but "%s" does. Write the list in the step.', $subject, $piece['value']));
+      }
+    }
+  }
+
+  /**
    * Requires a field that takes a saved value to be no file input.
    *
    * A browser driver reads the value of a file input as a local path and
-   * attaches that file, and the page chooses the type of its fields.
+   * attaches that file, and the page chooses the type of its fields. A driver
+   * without a real browser finds the field by its name, so a file input that
+   * shares the name counts too.
    *
    * @param \Behat\Mink\Element\NodeElement $element
    *   The field to fill.
@@ -99,12 +146,56 @@ final readonly class SavedValueValidator {
    *   The value, as the step received it.
    *
    * @throws \RuntimeException
-   *   When the value holds a saved value and the field is a file input.
+   *   When the value holds a saved value and the field, or another one with
+   *   its name, is a file input.
    */
   public function requireTextInput(NodeElement $element, string $value): void {
-    if ($this->hasSavedValue($value) && strtolower((string) $element->getAttribute('type')) === 'file') {
+    if (!$this->hasSavedValue($value)) {
+      return;
+    }
+
+    if (self::isFileInput($element)) {
       throw new \RuntimeException('A saved value cannot fill a file input. Use a step that attaches a file.');
     }
+  }
+
+  /**
+   * Whether a field, or another one with its name, is a file input.
+   *
+   * @param \Behat\Mink\Element\NodeElement $element
+   *   The field.
+   */
+  public static function isFileInput(NodeElement $element): bool {
+    return strtolower((string) $element->getAttribute('type')) === 'file' || self::sharesNameWithFileInput($element);
+  }
+
+  /**
+   * Whether a form can hold a file input with the name of a field.
+   *
+   * An input joins a form from outside it through a 'form' attribute, so every
+   * file input with that attribute counts.
+   */
+  protected static function sharesNameWithFileInput(NodeElement $element): bool {
+    $name = (string) $element->getAttribute('name');
+
+    if ($name === '') {
+      return FALSE;
+    }
+
+    $file_input = 'input[translate(@type, "FILE", "file") = "file"]';
+    $xpath = implode(' | ', [
+      '/ancestor::form[1]/descendant::' . $file_input,
+      '/ancestor::*[last()]/descendant::' . $file_input . '[@form]',
+      '/self::*[@form or not(ancestor::form)]/ancestor::*[last()]/descendant::' . $file_input,
+    ]);
+
+    foreach ($element->findAll('xpath', $xpath) as $input) {
+      if ($input->getAttribute('name') === $name) {
+        return TRUE;
+      }
+    }
+
+    return FALSE;
   }
 
 }

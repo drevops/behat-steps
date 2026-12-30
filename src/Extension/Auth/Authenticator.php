@@ -16,6 +16,7 @@ use DrevOps\BehatSteps\Extension\Browser\AllowedHostsTrait;
 use DrevOps\BehatSteps\Extension\Browser\BrowserCapabilityResolver;
 use DrevOps\BehatSteps\Extension\Browser\Capability\JavascriptCapabilityInterface;
 use DrevOps\BehatSteps\Extension\Browser\MinkAwareTrait;
+use DrevOps\BehatSteps\Extension\Call\SavedValueValidator;
 use DrevOps\BehatSteps\Extension\Config\ParametersTrait;
 use DrevOps\BehatSteps\Extension\Http\SiteUrl;
 use DrevOps\BehatSteps\Extension\Registry\BackendRegistryInterface;
@@ -87,11 +88,11 @@ final class Authenticator implements AuthenticatorInterface, FastLogoutInterface
     $login_value = (string) $user->getValue($login_field);
 
     $page = $session->getPage();
-    $page->fillField($this->getText('username_field'), $login_value);
+    $this->fillLoginField($page, $this->getText('username_field'), $login_value);
 
     // A script can move the page to another host after the visit returns.
     $this->assertPageOnAllowedHost();
-    $page->fillField($this->getText('password_field'), $pass);
+    $this->fillLoginField($page, $this->getText('password_field'), $pass);
 
     $login_element = $this->getLoginElement($page);
 
@@ -255,6 +256,25 @@ final class Authenticator implements AuthenticatorInterface, FastLogoutInterface
     $this->userRegistry->setCurrentUser(FALSE);
 
     $this->backendLogout();
+  }
+
+  /**
+   * Fills a field of the login form.
+   *
+   * A browser driver reads the value of a file input as a local path and
+   * attaches that file, and the page chooses the type of its fields.
+   *
+   * @throws \RuntimeException
+   *   When the field is a file input.
+   */
+  protected function fillLoginField(DocumentElement $page, string $locator, string $value): void {
+    $field = $page->findField($locator);
+
+    if ($field instanceof NodeElement && SavedValueValidator::isFileInput($field)) {
+      throw new \RuntimeException(sprintf('The login field "%s" is a file input.', $locator));
+    }
+
+    $page->fillField($locator, $value);
   }
 
   /**

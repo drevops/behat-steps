@@ -329,6 +329,7 @@ class FixtureFileTraitTest extends UnitTestCase {
     $backend->method('getEntityFieldTypes')->willReturn(['field_file' => 'file']);
     $this->testObject->backend = $backend;
     $this->testObject->minkFilesPath = rtrim($this->fixturesPath, DIRECTORY_SEPARATOR);
+    $this->testObject->managedBasenames = ['managed.pdf'];
     $this->testObject->savedValueSet('value', $value);
     $stub = new EntityStub('node', 'article', ['field_file' => $this->testObject->savedValueSubstitute($cell)]);
 
@@ -345,11 +346,55 @@ class FixtureFileTraitTest extends UnitTestCase {
   public static function dataProviderSavedValueInFileField(): \Iterator {
     yield 'file name' => ['{{ value }}', 'document.pdf', '{FIXTURES}document.pdf'];
     yield 'name in a compound cell' => ['target_id:"{{ value }}", description:"A"', 'document.pdf', 'target_id:"{FIXTURES}document.pdf", description:"A"'];
+    yield 'managed file in a compound cell' => ['target_id:"{{ value }}"', 'managed.pdf', 'target_id:"managed.pdf"'];
     yield 'quote in a compound cell' => ['target_id:"document.pdf", description:"{{ value }}"', 'a", target_id:"private.pdf', 'target_id:"{FIXTURES}document.pdf", description:"a\", target_id:\"private.pdf"'];
     yield 'compound cell' => ['{{ value }}', 'target_id:"private.pdf"', 'target_id:"private.pdf"'];
     yield 'absolute path' => ['{{ value }}', '/etc/passwd', NULL];
     yield 'stream wrapper' => ['target_id:"{{ value }}"', 'private://a.pdf', NULL];
     yield 'parent' => ['{{ value }}', '../a.pdf', NULL];
+  }
+
+  /**
+   * Tests a compound cell whose saved value is more than text.
+   *
+   * @param string $cell
+   *   The cell, with a token naming the value.
+   * @param string $value
+   *   The saved value.
+   * @param string $expected_message
+   *   The expected failure message.
+   */
+  #[DataProvider('dataProviderSavedValueInCompoundCellIsRejected')]
+  public function testSavedValueInCompoundCellIsRejected(string $cell, string $value, string $expected_message): void {
+    $backend = $this->createStub(DrupalBackendInterface::class);
+    $backend->method('getEntityFieldTypes')->willReturn(['field_file' => 'file']);
+    $this->testObject->backend = $backend;
+    $this->testObject->minkFilesPath = rtrim($this->fixturesPath, DIRECTORY_SEPARATOR);
+    $this->testObject->savedValueSet('value', $value);
+    $stub = new EntityStub('node', 'article', ['field_file' => $this->testObject->savedValueSubstitute($cell)]);
+
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage($expected_message);
+
+    $this->testObject->fixtureFileExpandEntityFields('node', $stub);
+  }
+
+  public static function dataProviderSavedValueInCompoundCellIsRejected(): \Iterator {
+    yield 'separator outside quotes' => ['target_id:"document.pdf", description:{{ value }}', 'a, b', 'The saved value "a, b" in the field "field_file" is outside quotes and holds a character that separates values. Quote it in the step.'];
+    yield 'name of no fixture' => ['target_id:"{{ value }}"', 'composer.json', 'The file "composer.json" in the field "field_file" is neither a fixture nor a managed file. When a saved value starts a file path, it has to be one.'];
+  }
+
+  public function testFieldTypesOfTheBundleAreRead(): void {
+    $this->createFixtureFiles(['document.pdf']);
+    $backend = $this->createStub(DrupalBackendInterface::class);
+    $backend->method('getEntityFieldTypes')->willReturnCallback(static fn(string $entity_type, ?string $bundle = NULL): array => $bundle === 'article' ? ['field_file' => 'file'] : []);
+    $this->testObject->backend = $backend;
+    $this->testObject->minkFilesPath = rtrim($this->fixturesPath, DIRECTORY_SEPARATOR);
+    $stub = new EntityStub('node', 'article', ['field_file' => 'document.pdf']);
+
+    $this->testObject->fixtureFileExpandEntityFields('node', $stub);
+
+    $this->assertSame($this->fixturesPath . 'document.pdf', $stub->getValue('field_file'));
   }
 
   public function testNoFilesPathLeavesTheStubAlone(): void {

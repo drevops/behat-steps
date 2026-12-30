@@ -47,6 +47,7 @@ use DrevOps\BehatSteps\Extension\Tag;
  */
 trait EntityLifecycleTrait {
 
+  use FixtureFileTrait;
   use QueryTrait;
 
   /**
@@ -75,6 +76,11 @@ trait EntityLifecycleTrait {
    * @var array<string, int>
    */
   protected array $entityLifecycleHighestIds = [];
+
+  /**
+   * Whether the running parse is for a comparison, which reads no file.
+   */
+  protected bool $entityLifecycleIsComparing = FALSE;
 
   /**
    * Records the highest id of each entity type a cleanup tag names.
@@ -347,7 +353,14 @@ trait EntityLifecycleTrait {
     // The expected values can name the id field, so they are parsed on a stub
     // that does not carry the id.
     $expected = new EntityStub($entity_type, $stub->getBundle() ?? $backend->getEntityBundle($stub), $values);
-    $this->entityLifecycleParseClearableFields($expected, $backend);
+    $this->entityLifecycleIsComparing = TRUE;
+
+    try {
+      $this->entityLifecycleParseClearableFields($expected, $backend);
+    }
+    finally {
+      $this->entityLifecycleIsComparing = FALSE;
+    }
 
     $failures = [];
 
@@ -507,6 +520,8 @@ trait EntityLifecycleTrait {
       return;
     }
 
+    $this->entityLifecycleCheckSavedRecords($stub, $backend, $saved_values);
+
     $values = $stub->getValues();
     array_walk_recursive($values, static function (mixed &$value) use ($saved_values): void {
       $value = is_string($value) ? strtr($value, $saved_values) : $value;
@@ -565,18 +580,125 @@ trait EntityLifecycleTrait {
         continue;
       }
 
-      $types ??= $backend->getEntityFieldTypes($stub->getEntityType());
+      $types ??= $this->entityLifecycleGetFieldTypes($stub, $backend);
 
       $is_file_uri = $stub->getEntityType() === 'file' && $field === 'uri';
 
-      if ($is_file_uri || in_array($types[$field] ?? NULL, ['file', 'image', 'supported_image'], TRUE)) {
+      if ($is_file_uri || $this->fixtureFileIsFileType($types[$field] ?? '')) {
         $this->savedValueRequireRelativePath($value, sprintf('the field "%s"', $field));
+      }
+
+      if ($is_file_uri && !$this->entityLifecycleIsComparing && $this->savedValueStartsPath($value)) {
+        throw new \RuntimeException(sprintf('The file URI "%s" starts with a saved value. Write its scheme, such as "public://", in the step.', $value));
       }
 
       $stub->setValue($name, $cell);
     }
 
     return $saved_values;
+  }
+
+  /**
+   * Checks the parsed values that a field handler reads as more than text.
+   *
+   * A file handler opens the path it is given, and a name handler splits a
+   * name at a comma.
+   *
+   * @param \DrevOps\BehatSteps\Backend\Entity\EntityStubInterface $stub
+   *   The parsed stub, with a placeholder in place of each saved value. The
+   *   path of a fixture that a saved value starts becomes absolute.
+   * @param \DrevOps\BehatSteps\Backend\Drupal\Capability\EntityDefinitionCapabilityInterface $backend
+   *   The backend that knows the type of each field.
+   * @param array<string, string> $saved_values
+   *   The saved values, keyed by placeholder.
+   *
+   * @throws \RuntimeException
+   *   When a saved value starts the path of a file that is neither a fixture
+   *   nor a managed file, or adds a part to a name.
+   */
+  protected function entityLifecycleCheckSavedRecords(EntityStubInterface $stub, EntityDefinitionCapabilityInterface $backend, array $saved_values): void {
+    $types = $this->entityLifecycleGetFieldTypes($stub, $backend);
+
+    foreach ($stub->getValues() as $name => $value) {
+      $field = explode(':', $name)[0];
+      $type = $types[$field] ?? '';
+      $is_file = !$this->entityLifecycleIsComparing && $this->fixtureFileIsFileType($type);
+
+      if (!$is_file && $type !== 'name') {
+        continue;
+      }
+
+      $is_list = is_array($value) && array_is_list($value);
+      $records = $is_list ? $value : [$value];
+
+      foreach ($records as $index => $record) {
+        if (!$is_file) {
+          $this->entityLifecycleRequireNamePart($record, $saved_values, $field);
+
+          continue;
+        }
+
+        $key = is_array($record) && array_key_exists('target_id', $record) ? 'target_id' : 0;
+        $path = is_array($record) ? $record[$key] ?? NULL : $record;
+        $resolved = is_string($path) ? $this->fixtureFileResolveSavedPath($path, $saved_values, $field) : NULL;
+
+        if ($resolved !== NULL) {
+          $records[$index] = is_array($record) ? [$key => $resolved] + $record : $resolved;
+        }
+      }
+
+      $stub->setValue($name, $is_list ? $records : $records[0]);
+    }
+  }
+
+  /**
+   * Requires the saved values in a written name to hold no comma.
+   *
+   * @param mixed $record
+   *   The name. An array gives each part of the name its own value.
+   * @param array<string, string> $saved_values
+   *   The saved values, keyed by placeholder.
+   * @param string $field
+   *   The name of the field, for the failure message.
+   *
+   * @throws \RuntimeException
+   *   When a saved value in the name holds a comma.
+   */
+  protected function entityLifecycleRequireNamePart(mixed $record, array $saved_values, string $field): void {
+    if (!is_string($record)) {
+      return;
+    }
+
+    foreach ($saved_values as $placeholder => $saved_value) {
+      if (str_contains($record, $placeholder) && str_contains($saved_value, ',')) {
+        throw new \RuntimeException(sprintf('The saved value "%s" in the field "%s" holds a comma, which separates the parts of a name. Write each part in the step, as in "family:\"...\", given:\"...\"".', $saved_value, $field));
+      }
+    }
+  }
+
+  /**
+   * Returns the types of the fields a stub can hold.
+   *
+   * @param \DrevOps\BehatSteps\Backend\Entity\EntityStubInterface $stub
+   *   The stub. Its bundle is a property of it, or a value in it.
+   * @param \DrevOps\BehatSteps\Backend\Drupal\Capability\EntityDefinitionCapabilityInterface $backend
+   *   The backend that knows the type of each field.
+   *
+   * @return array<string, string>
+   *   The field types, keyed by field name.
+   */
+  protected function entityLifecycleGetFieldTypes(EntityStubInterface $stub, EntityDefinitionCapabilityInterface $backend): array {
+    $types = $backend->getEntityFieldTypes($stub->getEntityType());
+    $bundles = array_map($stub->getValue(...), ['type', 'bundle', 'vid', 'vocabulary_machine_name']);
+    array_unshift($bundles, $stub->getBundle());
+
+    foreach ($bundles as $bundle) {
+      if (is_string($bundle) && $bundle !== '') {
+        return $types + $backend->getEntityFieldTypes($stub->getEntityType(), $bundle);
+      }
+    }
+
+    return $types;
   }
 
   /**

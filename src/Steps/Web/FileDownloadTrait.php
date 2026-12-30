@@ -462,6 +462,7 @@ trait FileDownloadTrait {
     $headers = $this->fileDownloadParseHeaders($response->getHeaders());
 
     $directory = $this->fileDownloadGetTempDir();
+    $this->fileDownloadRequireOwnDir($directory);
 
     $url_file_name = parse_url($url, PHP_URL_PATH);
     $url_file_name = $url_file_name ? basename($url_file_name) : $url_file_name;
@@ -473,6 +474,10 @@ trait FileDownloadTrait {
       // @codeCoverageIgnoreStart
       throw new \RuntimeException('Unable to create temp file for downloaded content.');
       // @codeCoverageIgnoreEnd
+    }
+
+    if (is_link($file_path)) {
+      throw new \RuntimeException(sprintf('The downloaded file cannot be written, because "%s" is a link.', $file_path));
     }
 
     $file_name = basename($file_path);
@@ -520,6 +525,29 @@ trait FileDownloadTrait {
     }
 
     return $parsed_headers;
+  }
+
+  /**
+   * Require the download directory to belong to the account of the suite.
+   *
+   * Every account of the machine can create a directory in one that is open to
+   * all, as a shared temporary directory is. A directory elsewhere is not
+   * checked.
+   *
+   * @throws \RuntimeException
+   *   When the directory is a link or belongs to another account.
+   */
+  protected function fileDownloadRequireOwnDir(string $directory): void {
+    $directory = rtrim($directory, '/');
+    $permissions = @fileperms(dirname($directory));
+
+    if ($permissions === FALSE || ($permissions & 0002) === 0) {
+      return;
+    }
+
+    if (is_link($directory) || (function_exists('posix_geteuid') && is_dir($directory) && fileowner($directory) !== posix_geteuid())) {
+      throw new \RuntimeException(sprintf('The download directory "%s" is a link or belongs to another account. Tag the scenario with "@%s" to create it anew, or set the "temp_dir" option to another directory.', $directory, self::FILE_DOWNLOAD_TAG));
+    }
   }
 
   /**

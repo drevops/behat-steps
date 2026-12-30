@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace DrevOps\BehatSteps\Tests\Unit\Steps\Drupal;
 
+use Behat\Gherkin\Node\TableNode;
 use DrevOps\BehatSteps\Backend\Capability\UserCapabilityInterface;
 use DrevOps\BehatSteps\Backend\Entity\EntityStub;
 use DrevOps\BehatSteps\Backend\Entity\EntityStubInterface;
@@ -81,6 +82,38 @@ class UserTraitTest extends UnitTestCase {
     yield 'label' => ['Anonymous User', 'The role "Anonymous User" cannot be assigned to a user.'];
     yield 'first in a list' => ['anonymous, editor', 'The role "anonymous" cannot be assigned to a user.'];
     yield 'after another role' => ['editor, anonymous', 'The role "anonymous" cannot be assigned to a user.'];
+  }
+
+  /**
+   * Tests that a saved value names 1 role or permission.
+   *
+   * @param string $method
+   *   The step or helper to call.
+   * @param array<int, mixed> $arguments
+   *   Its arguments, with a token naming the value.
+   * @param string $subject
+   *   What the list holds.
+   */
+  #[DataProvider('dataProviderSavedValueNamesSingleItem')]
+  public function testSavedValueNamesSingleItem(string $method, array $arguments, string $subject): void {
+    $context = new UserTraitTestImplementation();
+    $context->savedValueSet('one', 'editor');
+    $context->savedValueSet('several', 'editor, admin');
+
+    $this->assertSame(['editor', 'admin'], $context->userParseRoles($context->savedValueSubstitute('{{ one }}, admin')));
+
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage(sprintf('A saved value in %s must not hold a comma, but "editor, admin" does.', $subject));
+
+    $arguments = array_map($context->savedValueSubstitute(...), $arguments);
+    $context->{$method}(...($method === 'userCreateRoleMultiple' ? [new TableNode([['name', 'permissions'], array_values($arguments)])] : $arguments));
+  }
+
+  public static function dataProviderSavedValueNamesSingleItem(): \Iterator {
+    yield 'roles' => ['userParseRoles', ['{{ several }}'], 'the roles'];
+    yield 'permissions of a role' => ['userCreateRole', ['Editor', '{{ several }}'], 'the permissions'];
+    yield 'permissions in a table' => ['userCreateRoleMultiple', ['Editor', '{{ several }}'], 'the permissions'];
+    yield 'permissions of a new user' => ['userLoginWithPermissions', ['{{ several }}'], 'the permissions'];
   }
 
   /**

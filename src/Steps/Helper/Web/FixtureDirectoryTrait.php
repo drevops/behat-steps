@@ -14,6 +14,8 @@ namespace DrevOps\BehatSteps\Steps\Helper\Web;
  */
 trait FixtureDirectoryTrait {
 
+  use SavedValueTrait;
+
   /**
    * Find the fixtures directory.
    *
@@ -99,9 +101,13 @@ trait FixtureDirectoryTrait {
    *
    * @throws \RuntimeException
    *   When the path is empty, the fixtures directory is not configured, the
-   *   file does not exist, or the path leads outside the directory.
+   *   file does not exist, or the path leads outside the directory. Also when
+   *   a saved value in the path adds a URL scheme, an absolute path or a '..'
+   *   segment.
    */
   public function fixtureDirectoryGetFile(string $path): string {
+    $this->savedValueRequireRelativePath($path, 'the file path');
+
     $path = trim($path);
 
     if ($path === '') {

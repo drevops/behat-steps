@@ -124,6 +124,23 @@ class SavedValueRegistryTest extends UnitTestCase {
     $this->assertNull($registry->getPieces('/orders/42'));
   }
 
+  public function testEqualTextsWithDifferentSavedPartsCountAsSaved(): void {
+    $registry = new SavedValueRegistry();
+    $registry->set('name', 'a, b');
+    $registry->set('end', 'b');
+
+    $registry->substitute('a, {{ end }}');
+    $registry->substitute('{{ name }}');
+    $this->assertSame(['a, b'], array_column($registry->getPieces('a, b') ?? [], 'value'));
+
+    $registry->clear();
+    $registry->set('end', 'b');
+    $registry->set('same', 'b');
+    $registry->substitute('a, {{ end }}');
+    $registry->substitute('a, {{ same }}');
+    $this->assertSame(['b'], array_values(array_filter(array_column($registry->getPieces('a, b') ?? [], 'value'), is_string(...))));
+  }
+
   public function testClearDropsValuesAndReservedNames(): void {
     $registry = new SavedValueRegistry();
     $registry->set('order_id', '42');

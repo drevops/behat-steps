@@ -23,6 +23,7 @@ use DrevOps\BehatSteps\Backend\Drupal\Capability\DrushCapabilityInterface;
 use DrevOps\BehatSteps\Backend\Drupal\Capability\EntityDefinitionCapabilityInterface;
 use DrevOps\BehatSteps\Backend\Drupal\Capability\NodeCapabilityInterface;
 use DrevOps\BehatSteps\Backend\Drupal\Capability\TermCapabilityInterface;
+use DrevOps\BehatSteps\Backend\Drupal\Core\Field\ImageHandler;
 use DrevOps\BehatSteps\Backend\Drupal\DrupalBackendInterface;
 use DrevOps\BehatSteps\Backend\Entity\EntityStub;
 use DrevOps\BehatSteps\Backend\Entity\EntityStubInterface;
@@ -267,6 +268,75 @@ class EntityLifecycleTraitTest extends UnitTestCase {
     yield 'text' => ['node', 'field_a', 'string', TRUE];
     yield 'URI of a file entity' => ['file', 'uri', 'uri', FALSE];
     yield 'URI of another entity' => ['node', 'uri', 'uri', TRUE];
+  }
+
+  /**
+   * Tests a file field whose cell starts with a saved value.
+   *
+   * @param array<string, string> $types
+   *   The field types of the bundle.
+   * @param string $cell
+   *   The cell, with a token naming the value.
+   * @param string $value
+   *   The saved value.
+   * @param string|null $expected
+   *   The value expected on the stub, with '{TMP}' for the fixtures directory,
+   *   or NULL when the cell is rejected.
+   */
+  #[DataProvider('dataProviderParseFieldsResolvesSavedFile')]
+  public function testParseFieldsResolvesSavedFile(array $types, string $cell, string $value, ?string $expected): void {
+    $this->writeFixture('document.pdf', 'content');
+    $backend = $this->createStub(DrupalBackendInterface::class);
+    $backend->method('getEntityFieldTypes')->willReturnCallback(static fn(string $entity_type, ?string $bundle = NULL): array => $bundle === 'article' ? $types : []);
+    $context = $this->createContext($backend);
+    $context->setMinkParameters(['files_path' => static::$tmp]);
+    $context->setParameters(['drupal' => ['field_handlers' => ['svg_image' => ImageHandler::class]]]);
+    $context->savedValueSet('value', $value);
+    $stub = new EntityStub('node', 'article', ['field_a' => $context->savedValueSubstitute($cell)]);
+
+    if ($expected === NULL) {
+      $this->expectException(\RuntimeException::class);
+      $this->expectExceptionMessage(sprintf('The file "%s" in the field "field_a" is neither a fixture nor a managed file.', $value));
+    }
+
+    $context->entityLifecycleParseFields($stub);
+
+    $this->assertSame(str_replace('{TMP}', static::$tmp, (string) $expected), $stub->getValue('field_a'));
+  }
+
+  public static function dataProviderParseFieldsResolvesSavedFile(): \Iterator {
+    yield 'fixture' => [['field_a' => 'file'], '{{ value }}', 'document.pdf', '{TMP}/document.pdf'];
+    yield 'no fixture' => [['field_a' => 'file'], '{{ value }}', 'composer.json', NULL];
+    yield 'no fixture in a mapped type' => [['field_a' => 'svg_image'], '{{ value }}', 'composer.json', NULL];
+    yield 'below a written directory' => [['field_a' => 'file'], 'docs/{{ value }}', 'a.pdf', 'docs/a.pdf'];
+    yield 'text' => [['field_a' => 'string'], '{{ value }}', 'composer.json', 'composer.json'];
+  }
+
+  public function testParseFieldsRejectsSavedStartOfFileUri(): void {
+    $context = $this->createContext($this->createStub(DrupalBackendInterface::class));
+    $context->savedValueSet('value', 'a.txt');
+
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage('The file URI "a.txt" starts with a saved value. Write its scheme, such as "public://", in the step.');
+
+    $context->entityLifecycleParseFields(new EntityStub('file', NULL, ['uri' => $context->savedValueSubstitute('{{ value }}')]));
+  }
+
+  public function testParseFieldsKeepsSavedValueInOnePartOfName(): void {
+    $backend = $this->createStub(DrupalBackendInterface::class);
+    $backend->method('getEntityFieldTypes')->willReturn(['field_name' => 'name']);
+    $context = $this->createContext($backend);
+    $context->savedValueSet('family', 'Doe');
+    $context->savedValueSet('full', 'Doe, Jane');
+    $stub = new EntityStub('node', 'page', ['field_name' => $context->savedValueSubstitute('{{ family }}, Jane')]);
+
+    $context->entityLifecycleParseFields($stub);
+    $this->assertSame('Doe, Jane', $stub->getValue('field_name'));
+
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage('The saved value "Doe, Jane" in the field "field_name" holds a comma, which separates the parts of a name.');
+
+    $context->entityLifecycleParseFields(new EntityStub('node', 'page', ['field_name' => $context->savedValueSubstitute('{{ full }}')]));
   }
 
   public function testCreationParsesWithTheBackendThatSavesTheEntity(): void {

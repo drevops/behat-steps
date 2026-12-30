@@ -7,6 +7,7 @@ namespace DrevOps\BehatSteps\Tests\Unit\Steps\Helper\Web;
 use Behat\MinkExtension\Context\RawMinkContext;
 use DrevOps\BehatSteps\Steps\Helper\Web\FixtureDirectoryTrait;
 use DrevOps\BehatSteps\Tests\UnitTestCase;
+use DrevOps\BehatSteps\WebRawContext;
 use PHPUnit\Framework\Attributes\CoversTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -136,6 +137,20 @@ class FixtureDirectoryTraitTest extends UnitTestCase {
     ];
   }
 
+  public function testGetFileRejectsSavedParentDirectory(): void {
+    $context = new FixtureDirectoryTraitSavedValueTestImplementation();
+    $context->setMinkParameters(['files_path' => $this->directory]);
+    $context->savedValueSet('name', 'nested.txt');
+    $context->savedValueSet('parent', '../document.txt');
+
+    $this->assertSame($this->directory . '/sub/nested.txt', $context->fixtureDirectoryGetFile($context->savedValueSubstitute('sub/{{ name }}')));
+
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage('A saved value in the file path must not hold a URL scheme, an absolute path or a ".." segment');
+
+    $context->fixtureDirectoryGetFile($context->savedValueSubstitute('sub/{{ parent }}'));
+  }
+
   public function testReadFileReturnsTheContents(): void {
     $this->assertSame('Nested content', $this->testObject->fixtureDirectoryReadFile('sub/nested.txt'));
   }
@@ -164,5 +179,14 @@ class FixtureDirectoryTraitTestImplementation extends RawMinkContext {
   public function getMinkParameter(mixed $name): mixed {
     return $name === 'files_path' ? $this->filesPath : NULL;
   }
+
+}
+
+/**
+ * Test implementation of FixtureDirectoryTrait that saves values.
+ */
+class FixtureDirectoryTraitSavedValueTestImplementation extends WebRawContext {
+
+  use FixtureDirectoryTrait;
 
 }

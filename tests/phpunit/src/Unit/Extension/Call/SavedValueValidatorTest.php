@@ -4,12 +4,17 @@ declare(strict_types=1);
 
 namespace DrevOps\BehatSteps\Tests\Unit\Extension\Call;
 
+use Behat\Mink\Driver\BrowserKitDriver;
 use Behat\Mink\Element\NodeElement;
+use Behat\Mink\Session;
 use DrevOps\BehatSteps\Extension\Call\SavedValueValidator;
 use DrevOps\BehatSteps\Extension\Registry\SavedValueRegistry;
 use DrevOps\BehatSteps\Tests\UnitTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\BrowserKit\HttpBrowser;
+use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\Response\MockResponse;
 
 /**
  * Tests the rules for the saved values in a step's arguments.
@@ -78,6 +83,11 @@ class SavedValueValidatorTest extends UnitTestCase {
     yield 'parent alone' => ['{{ value }}', '..', FALSE];
     yield 'parent in a list' => ['a.pdf, {{ value }}', '../b.pdf', FALSE];
     yield 'parent after a column name' => ['target_id:{{ value }}', '../b.pdf', FALSE];
+    yield 'data URI' => ['{{ value }}', 'data:,text.html', FALSE];
+    yield 'data URI in another letter case' => ['{{ value }}', 'DATA:text/plain,a', FALSE];
+    yield 'absolute path after a written at sign' => ['@{{ value }}', '/etc/passwd', FALSE];
+    yield 'parent after a written at sign' => ['@{{ value }}', '../a', FALSE];
+    yield 'name after a written at sign' => ['@{{ value }}', 'report.pdf', TRUE];
     yield 'dots between spaces in a name' => ['public://{{ value }}', 'release .. notes.txt', TRUE];
   }
 
@@ -97,6 +107,7 @@ class SavedValueValidatorTest extends UnitTestCase {
     $registry->set('value', 'text.txt');
     $element = $this->createStub(NodeElement::class);
     $element->method('getAttribute')->willReturn($type);
+    $element->method('findAll')->willReturn([]);
 
     if (!$is_accepted) {
       $this->expectException(\RuntimeException::class);
@@ -114,6 +125,84 @@ class SavedValueValidatorTest extends UnitTestCase {
     yield 'saved value in a text field' => ['{{ value }}', 'text', TRUE];
     yield 'saved value in a field without a type' => ['{{ value }}', NULL, TRUE];
     yield 'written value in a file input' => ['other.txt', 'file', TRUE];
+  }
+
+  /**
+   * Tests a text field on a page that also holds a file input.
+   *
+   * @param string $html
+   *   The page, whose text field has the ID 'field'.
+   * @param bool $is_accepted
+   *   Whether the text field takes a saved value.
+   */
+  #[DataProvider('dataProviderRequireTextInputChecksTheNameInTheForm')]
+  public function testRequireTextInputChecksTheNameInTheForm(string $html, bool $is_accepted): void {
+    $registry = new SavedValueRegistry();
+    $registry->set('value', 'text.txt');
+    $browser = new HttpBrowser(new MockHttpClient(new MockResponse('<html><body>' . $html . '</body></html>', ['response_headers' => ['Content-Type: text/html']])));
+    $session = new Session(new BrowserKitDriver($browser));
+    $session->visit('http://example.com/');
+    $element = $session->getPage()->find('css', '#field');
+    $this->assertInstanceOf(NodeElement::class, $element);
+
+    if (!$is_accepted) {
+      $this->expectException(\RuntimeException::class);
+      $this->expectExceptionMessage('A saved value cannot fill a file input. Use a step that attaches a file.');
+    }
+
+    (new SavedValueValidator($registry))->requireTextInput($element, $registry->substitute('{{ value }}'));
+    $this->addToAssertionCount(1);
+  }
+
+  public static function dataProviderRequireTextInputChecksTheNameInTheForm(): \Iterator {
+    yield 'same name in the form' => ['<form><input id="field" type="text" name="a"><input type="FILE" name="a"></form>', FALSE];
+    yield 'another name in the form' => ['<form><input id="field" type="text" name="a"><input type="file" name="b"></form>', TRUE];
+    yield 'same name in another form' => ['<form><input id="field" type="text" name="a"></form><form><input type="file" name="a"></form>', TRUE];
+    yield 'same name joined to a form' => ['<form id="f"><input id="field" type="text" name="a"></form><input type="file" name="a" form="f">', FALSE];
+    yield 'field joined to a form' => ['<form id="f"><input type="file" name="a"></form><input id="field" type="text" name="a" form="f">', FALSE];
+    yield 'field without a name' => ['<form><input id="field" type="text"><input type="file"></form>', TRUE];
+  }
+
+  /**
+   * Tests whether a saved value supplies the start of a path.
+   *
+   * @param string $text
+   *   The path, with tokens.
+   * @param bool $expected
+   *   Whether a saved value starts it.
+   */
+  #[DataProvider('dataProviderStartsPath')]
+  public function testStartsPath(string $text, bool $expected): void {
+    $registry = new SavedValueRegistry();
+    $registry->set('value', 'report.pdf');
+    $registry->set('empty', '');
+
+    $this->assertSame($expected, (new SavedValueValidator($registry))->startsPath($registry->substitute($text)));
+  }
+
+  public static function dataProviderStartsPath(): \Iterator {
+    yield 'written path' => ['docs/report.pdf', FALSE];
+    yield 'whole path' => ['{{ value }}', TRUE];
+    yield 'end of the first name' => ['a-{{ value }}', TRUE];
+    yield 'after a written directory' => ['docs/{{ value }}', FALSE];
+    yield 'after a written scheme' => ['public://{{ value }}', FALSE];
+    yield 'after an empty value' => ['{{ empty }}{{ value }}', TRUE];
+    yield 'only an empty value' => ['{{ empty }}report.pdf', FALSE];
+  }
+
+  public function testRequireSingleItem(): void {
+    $registry = new SavedValueRegistry();
+    $registry->set('one', 'editor');
+    $registry->set('several', 'editor, admin');
+    $validator = new SavedValueValidator($registry);
+
+    $validator->requireSingleItem('editor, admin', 'the roles');
+    $validator->requireSingleItem($registry->substitute('{{ one }}, admin'), 'the roles');
+
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage('A saved value in the roles must not hold a comma, but "editor, admin" does. Write the list in the step.');
+
+    $validator->requireSingleItem($registry->substitute('{{ several }}'), 'the roles');
   }
 
 }

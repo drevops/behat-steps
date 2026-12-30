@@ -203,6 +203,19 @@ class MediaLibraryTraitTest extends UnitTestCase {
     ];
   }
 
+  public function testGetItemFillsNoFileInputWithSavedName(): void {
+    $filter = $this->createMock(NodeElement::class);
+    $filter->method('getAttribute')->willReturn('file');
+    $filter->expects($this->never())->method('setValue');
+    $this->page->method('find')->willReturnCallback(static fn(string $type): ?NodeElement => $type === 'css' ? $filter : NULL);
+    $this->testObject->savedValueSet('name', 'Team photo');
+
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage('A saved value cannot fill a file input. Use a step that attaches a file.');
+
+    $this->testObject->mediaLibraryGetItem($this->testObject->savedValueSubstitute('{{ name }}'), 'Media');
+  }
+
   /**
    * Shows an error in the dialog, or none for NULL.
    */

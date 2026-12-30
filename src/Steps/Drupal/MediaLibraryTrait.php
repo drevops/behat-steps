@@ -14,6 +14,7 @@ use DrevOps\BehatSteps\Extension\Config\Option;
 use DrevOps\BehatSteps\Steps\Helper\Web\FixtureDirectoryTrait;
 use DrevOps\BehatSteps\Steps\Helper\Web\PageChangeTrait;
 use DrevOps\BehatSteps\Steps\Helper\Web\PageTrait;
+use DrevOps\BehatSteps\Steps\Helper\Web\SavedValueTrait;
 use DrevOps\BehatSteps\Steps\Helper\Web\StringTrait;
 
 /**
@@ -43,6 +44,7 @@ trait MediaLibraryTrait {
   use FixtureDirectoryTrait;
   use PageChangeTrait;
   use PageTrait;
+  use SavedValueTrait;
   use StringTrait;
 
   /**
@@ -345,6 +347,7 @@ trait MediaLibraryTrait {
     $submit = $page->find('css', '#media-library-content .views-exposed-form [type="submit"]');
 
     if ($item === NULL && $filter !== NULL && $submit !== NULL) {
+      $this->savedValueRequireTextInput($filter, $name);
       $filter->setValue($name);
       $submit->click();
       $this->mediaLibraryWaitForRequest();

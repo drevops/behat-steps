@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace DrevOps\BehatSteps\Steps\Helper\Drupal;
 
+use DrevOps\BehatSteps\Backend\Capability\EntityLookupCapabilityInterface;
 use DrevOps\BehatSteps\Backend\Drupal\Capability\EntityDefinitionCapabilityInterface;
 use DrevOps\BehatSteps\Backend\Entity\EntityStubInterface;
+use DrevOps\BehatSteps\Extension\Drupal\FileFieldTypes;
 use DrevOps\BehatSteps\Steps\Helper\Web\FixtureDirectoryTrait;
 
 /**
@@ -47,7 +49,7 @@ trait FixtureFileTrait {
       return;
     }
 
-    $field_types = $this->backendFor(EntityDefinitionCapabilityInterface::class)->getEntityFieldTypes($entity_type);
+    $field_types = $this->backendFor(EntityDefinitionCapabilityInterface::class)->getEntityFieldTypes($entity_type, $stub->getBundle());
 
     foreach ($stub->getValues() as $name => $value) {
       if (empty($field_types[$name]) || ($field_types[$name] !== 'image' && $field_types[$name] !== 'file')) {
@@ -67,6 +69,7 @@ trait FixtureFileTrait {
             continue;
           }
 
+          $this->fixtureFileRequireSavedText($value, $name);
           $value = $written ?? $value;
         }
       }
@@ -131,6 +134,101 @@ trait FixtureFileTrait {
 
       $stub->setValue($name, $is_list ? $records : $records[0]);
     }
+  }
+
+  /**
+   * Require the saved values in a compound cell to be text.
+   *
+   * @param string $value
+   *   The cell, as the step received it.
+   * @param string $field
+   *   The name of the field, for the failure message.
+   *
+   * @throws \RuntimeException
+   *   When a saved value outside the quotes holds a character the parser reads
+   *   as syntax, or starts the path of a file that is not a fixture.
+   */
+  protected function fixtureFileRequireSavedText(string $value, string $field): void {
+    $saved_values = [];
+    $cell = $this->savedValueReplace($value, static function (string $saved_value) use (&$saved_values): string {
+      $placeholder = "\1" . count($saved_values) . "\2";
+      $saved_values[$placeholder] = $saved_value;
+
+      return $placeholder;
+    });
+
+    $unquoted = (string) preg_replace('/"(?:[^"\\\\]|\\\\.)*"/s', '', (string) $cell);
+
+    foreach ($saved_values as $placeholder => $saved_value) {
+      if (str_contains($unquoted, $placeholder) && strpbrk($saved_value, '[],;"\\') !== FALSE) {
+        throw new \RuntimeException(sprintf('The saved value "%s" in the field "%s" is outside quotes and holds a character that separates values. Quote it in the step.', $saved_value, $field));
+      }
+    }
+
+    preg_match_all('/target_id\s*:\s*"([^"\\\\]+)"/i', (string) $cell, $matches);
+
+    foreach ($matches[1] as $path) {
+      $this->fixtureFileResolveSavedPath($path, $saved_values, $field);
+    }
+  }
+
+  /**
+   * Resolve a path to a fixture when a saved value starts it.
+   *
+   * A path whose directory the step writes stays relative to the directory the
+   * run started from.
+   *
+   * @param string $path
+   *   The path, with a placeholder in place of each saved value.
+   * @param array<string, string> $saved_values
+   *   The saved values, keyed by placeholder.
+   * @param string $field
+   *   The name of the field, for the failure message.
+   *
+   * @return string|null
+   *   The absolute path of the fixture, or NULL when the path stays as it is:
+   *   the step wrote its start, or it names a managed file.
+   *
+   * @throws \RuntimeException
+   *   When a saved value starts the path and it names neither.
+   */
+  protected function fixtureFileResolveSavedPath(string $path, array $saved_values, string $field): ?string {
+    $used = array_filter($saved_values, static fn(string $saved_value, string $placeholder): bool => $saved_value !== '' && str_contains($path, $placeholder), ARRAY_FILTER_USE_BOTH);
+
+    if ($used === []) {
+      return NULL;
+    }
+
+    $start = min(array_map(static fn(string $placeholder): int => (int) strpos($path, $placeholder), array_keys($used)));
+
+    if (strpbrk(substr($path, 0, $start), '/\\') !== FALSE) {
+      return NULL;
+    }
+
+    $path = strtr($path, $saved_values);
+
+    if ($this->getBackendRegistry()->hasCapability(EntityLookupCapabilityInterface::class) && $this->fixtureFileManagedExists($path)) {
+      return NULL;
+    }
+
+    return $this->fixtureFileResolve($path) ?? throw new \RuntimeException(sprintf('The file "%s" in the field "%s" is neither a fixture nor a managed file. When a saved value starts a file path, it has to be one.', $path, $field));
+  }
+
+  /**
+   * Whether a field of a type takes a file path.
+   *
+   * @param string $field_type
+   *   The type of the field.
+   *
+   * @return bool
+   *   TRUE for the file types the backend ships a handler for, and for a type
+   *   the 'drupal.field_handlers' option maps to a file handler.
+   */
+  protected function fixtureFileIsFileType(string $field_type): bool {
+    $settings = $this->getParameter('drupal');
+    $handlers = is_array($settings) ? $settings['field_handlers'] ?? [] : [];
+
+    return FileFieldTypes::includes($field_type, is_array($handlers) ? $handlers : []);
   }
 
   /**

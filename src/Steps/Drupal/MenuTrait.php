@@ -8,6 +8,7 @@ use Behat\Gherkin\Node\TableNode;
 use Behat\Step\Given;
 use DrevOps\BehatSteps\Backend\Capability\ContentCapabilityInterface;
 use DrevOps\BehatSteps\Backend\Drupal\Capability\ConfigEntityCapabilityInterface;
+use DrevOps\BehatSteps\Backend\Drupal\Capability\EntityDefinitionCapabilityInterface;
 use DrevOps\BehatSteps\Backend\Drupal\Capability\MenuLinkCapabilityInterface;
 use DrevOps\BehatSteps\Backend\Drupal\Capability\ModuleCapabilityInterface;
 use DrevOps\BehatSteps\Backend\Entity\EntityStub;
@@ -184,11 +185,39 @@ trait MenuTrait {
       $values['parent'] = $this->backendFor(MenuLinkCapabilityInterface::class)->getMenuLinkPluginId($parent_link);
     }
 
-    $created = $this->backendFor(ContentCapabilityInterface::class)->createEntity(new EntityStub('menu_link_content', NULL, $values));
+    $stub = new EntityStub('menu_link_content', NULL, $values);
+    $this->menuParseSavedFiles($stub);
+
+    $created = $this->backendFor(ContentCapabilityInterface::class)->createEntity($stub);
 
     $this->entityLifecycleRegister($created, 'id');
 
     return $created;
+  }
+
+  /**
+   * Parse the file fields of a link that hold a saved value.
+   *
+   * @param \DrevOps\BehatSteps\Backend\Entity\EntityStubInterface $stub
+   *   The stub of the link, mutated in place.
+   *
+   * @throws \RuntimeException
+   *   When a saved value names a file that a file field must not take.
+   */
+  protected function menuParseSavedFiles(EntityStubInterface $stub): void {
+    $values = $stub->getValues();
+    $saved = array_filter($values, fn(mixed $value): bool => is_string($value) && $this->savedValueReplace($value, static fn(): string => '') !== NULL);
+
+    if ($saved === []) {
+      return;
+    }
+
+    $types = $this->entityLifecycleGetFieldTypes($stub, $this->backendFor(EntityDefinitionCapabilityInterface::class));
+    $files = array_filter(array_keys($saved), fn(string $name): bool => $this->fixtureFileIsFileType($types[explode(':', $name)[0]] ?? ''));
+
+    if ($files !== []) {
+      $this->entityLifecycleParseFields($stub, array_values(array_diff(array_keys($values), $files)));
+    }
   }
 
   /**

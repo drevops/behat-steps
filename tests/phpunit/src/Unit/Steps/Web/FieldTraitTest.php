@@ -80,6 +80,7 @@ class FieldTraitTest extends UnitTestCase {
     $field = $this->createMock(NodeElement::class);
     $field->method('getAttribute')->willReturn($type);
     $field->method('getValue')->willReturn('');
+    $field->method('findAll')->willReturn([]);
     $field->expects($is_accepted ? $this->atLeastOnce() : $this->never())->method('setValue');
     $this->page->method('find')->willReturn($field);
     $this->page->method('findField')->willReturn($field);

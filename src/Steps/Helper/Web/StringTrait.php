@@ -193,6 +193,22 @@ trait StringTrait {
   }
 
   /**
+   * Shorten a value that can be a session ID for a failure message.
+   *
+   * @param string $value
+   *   The value.
+   *
+   * @return string
+   *   The value, or the first 4 characters and the length of a value longer
+   *   than 16 characters.
+   */
+  protected function stringFormatToken(string $value): string {
+    $length = mb_strlen($value, 'UTF-8');
+
+    return $length > 16 ? sprintf('%s... (%d characters)', mb_substr($value, 0, 4, 'UTF-8'), $length) : $value;
+  }
+
+  /**
    * Split comma-separated string and trim values.
    *
    * @param string $text

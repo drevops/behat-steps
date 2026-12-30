@@ -97,14 +97,53 @@ final readonly class SavedValueFilter implements CallFilter {
 
     if ($method->getName() === 'attachFileToField' && is_string($arguments[1] ?? NULL)) {
       (new SavedValueValidator($this->savedValueRegistry))->requireRelativePath($arguments[1], 'the file path');
+      $this->validateAttachedFile($call, $arguments[1]);
     }
     elseif ($method->getName() === 'fillField' && is_string($arguments[0] ?? NULL)) {
-      $this->validateField($call, $arguments[0], $this->collectStrings($arguments[1] ?? NULL));
+      $this->validateField($call, $arguments[0], self::collectStrings($arguments[1] ?? NULL));
     }
     elseif ($method->getName() === 'fillFields' && ($arguments[0] ?? NULL) instanceof TableNode) {
       foreach ($arguments[0]->getRowsHash() as $field => $value) {
         $this->validateField($call, (string) $field, (array) $value);
       }
+    }
+  }
+
+  /**
+   * Requires a path that a saved value starts to name a fixture.
+   *
+   * MinkContext attaches a file that is not in the 'files_path' directory
+   * from the working directory.
+   *
+   * @param \Behat\Behat\Definition\Call\DefinitionCall $call
+   *   The call of the step.
+   * @param string $path
+   *   The path, as the step received it.
+   *
+   * @throws \RuntimeException
+   *   When the path names no file in the 'files_path' directory.
+   */
+  protected function validateAttachedFile(DefinitionCall $call, string $path): void {
+    $environment = $call->getEnvironment();
+
+    if (!$environment instanceof InitializedContextEnvironment || !(new SavedValueValidator($this->savedValueRegistry))->startsPath($path)) {
+      return;
+    }
+
+    foreach ($environment->getContexts() as $context) {
+      if (!$context instanceof MinkContext) {
+        continue;
+      }
+
+      $files_path = (string) $context->getMinkParameter('files_path');
+      $directory = $files_path === '' ? FALSE : realpath($files_path);
+      $file = $directory === FALSE ? FALSE : realpath($directory . '/' . $path);
+
+      if ($file === FALSE || !is_file($file) || !str_starts_with($file, $directory . DIRECTORY_SEPARATOR)) {
+        throw new \RuntimeException(sprintf('The file "%s" is not in the directory that the Mink "files_path" parameter names. When a saved value starts a file path, the file has to be there.', $path));
+      }
+
+      return;
     }
   }
 
@@ -154,7 +193,7 @@ final readonly class SavedValueFilter implements CallFilter {
    *   The string itself, the lines of a multi-line text or the cells of a
    *   table.
    */
-  protected function collectStrings(mixed $argument): array {
+  public static function collectStrings(mixed $argument): array {
     return match (TRUE) {
       is_string($argument) => [$argument],
       $argument instanceof PyStringNode => array_values($argument->getStrings()),

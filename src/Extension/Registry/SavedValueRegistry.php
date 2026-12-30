@@ -85,7 +85,11 @@ final class SavedValueRegistry implements SavedValueRegistryInterface {
     $result = implode('', array_map(static fn(array $piece): string => $piece['value'] ?? $piece['text'], $pieces));
 
     if (array_filter(array_column($pieces, 'value'), is_string(...)) !== []) {
-      $this->substitutions[$result] = $pieces;
+      // 2 arguments of a step can end up as the same text with different
+      // parts of it saved, so none of that text counts as written.
+      $describe = static fn(array $piece): array => [$piece['value'] ?? $piece['text'], $piece['value'] !== NULL];
+      $is_ambiguous = isset($this->substitutions[$result]) && array_map($describe, $this->substitutions[$result]) !== array_map($describe, $pieces);
+      $this->substitutions[$result] = $is_ambiguous ? [['text' => $text, 'value' => $result]] : $pieces;
     }
 
     return $result;

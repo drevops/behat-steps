@@ -1,0 +1,75 @@
+<?php
+
+declare(strict_types=1);
+
+namespace DrevOps\BehatSteps\Tests\Unit\Steps\Web;
+
+use Behat\Mink\Element\NodeElement;
+use DrevOps\BehatSteps\Steps\Web\RegionTrait;
+use DrevOps\BehatSteps\Tests\UnitTestCase;
+use DrevOps\BehatSteps\WebRawContext;
+use PHPUnit\Framework\Attributes\CoversTrait;
+use PHPUnit\Framework\Attributes\DataProvider;
+
+/**
+ * Tests for RegionTrait.
+ */
+#[CoversTrait(RegionTrait::class)]
+class RegionTraitTest extends UnitTestCase {
+
+  /**
+   * Tests which fields of a region take a saved value.
+   *
+   * @param string|null $type
+   *   The type of the field, or NULL when the region has no such field.
+   * @param bool $is_accepted
+   *   Whether the region fills the field.
+   */
+  #[DataProvider('dataProviderSavedValueFillsNoFileInput')]
+  public function testSavedValueFillsNoFileInput(?string $type, bool $is_accepted): void {
+    $field = $this->createStub(NodeElement::class);
+    $field->method('getAttribute')->willReturn($type);
+    $field->method('findAll')->willReturn([]);
+    $region = $this->createMock(NodeElement::class);
+    $region->method('findField')->willReturn($type === NULL ? NULL : $field);
+    $region->expects($is_accepted ? $this->once() : $this->never())->method('fillField')->with('Name', 'text.txt');
+    $context = new RegionTraitTestImplementation();
+    $context->region = $region;
+    $context->savedValueSet('value', 'text.txt');
+
+    if (!$is_accepted) {
+      $this->expectException(\RuntimeException::class);
+      $this->expectExceptionMessage('A saved value cannot fill a file input. Use a step that attaches a file.');
+    }
+
+    $context->regionFillField('Name', $context->savedValueSubstitute('{{ value }}'), 'content');
+  }
+
+  public static function dataProviderSavedValueFillsNoFileInput(): \Iterator {
+    yield 'text field' => ['text', TRUE];
+    yield 'file input' => ['file', FALSE];
+    yield 'missing field' => [NULL, TRUE];
+  }
+
+}
+
+/**
+ * Test implementation of RegionTrait.
+ */
+class RegionTraitTestImplementation extends WebRawContext {
+
+  use RegionTrait;
+
+  /**
+   * The region that regionGet() returns.
+   */
+  public ?NodeElement $region = NULL;
+
+  /**
+   * {@inheritdoc}
+   */
+  public function regionGet(string $region): NodeElement {
+    return $this->region ?? throw new \RuntimeException('Set the region double before the trait reaches it.');
+  }
+
+}
