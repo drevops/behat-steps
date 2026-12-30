@@ -143,6 +143,17 @@ Feature: Check that MappingTrait works
       | Title | ../written |
     Then the "Title" field should contain "../written"
 
+  @phpserver @javascript
+  Scenario: Assert that a saved value that names a file is typed as text
+    When I run the command "echo /etc/hosts"
+    And I save the command output as "name"
+    And I visit "http://cli:8888/upload.php"
+    And I fill in "Title" with "{{ name }}"
+    Then the "Title" field should contain "/etc/hosts"
+    When I fill in the following:
+      | Title | {{ name }}.txt |
+    Then the "Title" field should contain "/etc/hosts.txt"
+
   @test-trait:Web\CommandTrait
   Scenario: Assert that Mink's "I attach the file :path to :field" fails for a saved value that leaves the written directory
     Given some behat configuration

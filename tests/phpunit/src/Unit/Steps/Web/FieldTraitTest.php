@@ -84,7 +84,7 @@ class FieldTraitTest extends UnitTestCase {
     $field->expects($is_accepted ? $this->atLeastOnce() : $this->never())->method('setValue');
     $this->page->method('find')->willReturn($field);
     $this->page->method('findField')->willReturn($field);
-    $this->testObject->savedValueSet('value', '/etc/passwd');
+    $this->testObject->savedValueSet('value', 'report 1');
 
     if (!$is_accepted) {
       $this->expectException(\RuntimeException::class);

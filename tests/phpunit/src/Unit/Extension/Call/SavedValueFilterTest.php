@@ -11,6 +11,7 @@ use Behat\Gherkin\Node\FeatureNode;
 use Behat\Gherkin\Node\PyStringNode;
 use Behat\Gherkin\Node\StepNode;
 use Behat\Gherkin\Node\TableNode;
+use Behat\Mink\Driver\DriverInterface;
 use Behat\Mink\Element\DocumentElement;
 use Behat\Mink\Element\NodeElement;
 use Behat\Mink\Mink;
@@ -172,6 +173,8 @@ class SavedValueFilterTest extends UnitTestCase {
     yield 'multi-line text' => [MinkContext::class, 'fillField', ['field' => 'file', 1 => new PyStringNode(['a', '{{ name }}'], 1)], $input];
     yield 'table as a value' => [MinkContext::class, 'fillField', ['field' => 'file', 1 => new TableNode([['a'], ['{{ name }}']])], $input];
     yield 'row' => [MinkContext::class, 'fillFields', [new TableNode([['text', 'a'], ['file', '{{ name }}']])], $input];
+    yield 'path in a text field' => [MinkContext::class, 'fillField', ['field' => 'text', 'value' => '{{ path }}'], 'cannot type a saved value that is a file path, but the value is "/a.txt".'];
+    yield 'path in a missing field' => [MinkContext::class, 'fillField', ['field' => 'missing', 'value' => '{{ path }}'], 'cannot type a saved value that is a file path, but the value is "/a.txt".'];
     yield 'row with several values' => [MinkContext::class, 'fillFields', [new TableNode([['file', 'a', '{{ name }}']])], $input];
   }
 
@@ -249,6 +252,7 @@ class SavedValueFilterTest extends UnitTestCase {
     $registry = new SavedValueRegistry();
     $registry->set('name', 'text.txt');
     $registry->set('parent', '../text.txt');
+    $registry->set('path', '/a.txt');
     $registry->set('control', "/\x1B[31m");
 
     return new SavedValueFilter($registry);
@@ -276,6 +280,7 @@ class SavedValueFilterTest extends UnitTestCase {
     $page->method('findField')->willReturnMap([['file', $file], ['file "quoted"', $file], ['text', $text], ['missing', NULL]]);
     $session = $this->createStub(Session::class);
     $session->method('getPage')->willReturn($page);
+    $session->method('getDriver')->willReturn($this->createStub(DriverInterface::class));
     $mink = new Mink(['default' => $session]);
     $mink->setDefaultSessionName('default');
 

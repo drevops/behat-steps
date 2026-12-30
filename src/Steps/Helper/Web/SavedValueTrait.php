@@ -15,6 +15,8 @@ use DrevOps\BehatSteps\Extension\Registry\SavedValueRegistryInterface;
  * Every context of the suite shares the saved values, and they last until the
  * scenario ends. A token resolves in step arguments, table cells and
  * multi-line text, after every other token has been replaced.
+ *
+ * @phpstan-require-extends \Behat\MinkExtension\Context\RawMinkContext
  */
 trait SavedValueTrait {
 
@@ -151,19 +153,17 @@ trait SavedValueTrait {
   /**
    * Require a field that takes a saved value to be no file input.
    *
-   * A browser driver reads the value of a file input as a local path and
-   * attaches that file, and the page chooses the type of its fields.
-   *
    * @param \Behat\Mink\Element\NodeElement $element
    *   The field to fill.
    * @param string $value
    *   The value, as the step received it.
    *
    * @throws \RuntimeException
-   *   When the value holds a saved value and the field is a file input.
+   *   When the value holds a saved value and the field is a file input, or the
+   *   browser driver cannot type the value as text.
    */
   protected function savedValueRequireTextInput(NodeElement $element, string $value): void {
-    $this->savedValueCreateValidator()->requireTextInput($element, $value);
+    $this->savedValueCreateValidator()->requireTextInput($element, $value, $this->getSession()->getDriver());
   }
 
   /**

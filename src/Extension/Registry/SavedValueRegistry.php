@@ -39,6 +39,13 @@ final class SavedValueRegistry implements SavedValueRegistryInterface {
   protected array $substitutions = [];
 
   /**
+   * The strings substitute() returned unchanged, as keys.
+   *
+   * @var array<array-key, true>
+   */
+  protected array $writtenTexts = [];
+
+  /**
    * {@inheritdoc}
    */
   public function set(string $name, string $value): void {
@@ -91,6 +98,11 @@ final class SavedValueRegistry implements SavedValueRegistryInterface {
       $is_ambiguous = isset($this->substitutions[$result]) && array_map($describe, $this->substitutions[$result]) !== array_map($describe, $pieces);
       $this->substitutions[$result] = $is_ambiguous ? [['text' => $text, 'value' => $result]] : $pieces;
     }
+    else {
+      $this->writtenTexts[$result] = TRUE;
+      // MinkContext unescapes the quotes of a value before it fills a field.
+      $this->writtenTexts[str_replace('\\"', '"', $result)] = TRUE;
+    }
 
     return $result;
   }
@@ -105,8 +117,16 @@ final class SavedValueRegistry implements SavedValueRegistryInterface {
   /**
    * {@inheritdoc}
    */
+  public function mayHoldSavedValue(string $text): bool {
+    return $this->substitutions !== [] && (isset($this->substitutions[$text]) || !isset($this->writtenTexts[$text]));
+  }
+
+  /**
+   * {@inheritdoc}
+   */
   public function clearSubstitutions(): void {
     $this->substitutions = [];
+    $this->writtenTexts = [];
   }
 
   /**
@@ -130,7 +150,7 @@ final class SavedValueRegistry implements SavedValueRegistryInterface {
   public function clear(): void {
     $this->values = [];
     $this->reserved = [];
-    $this->substitutions = [];
+    $this->clearSubstitutions();
   }
 
   /**

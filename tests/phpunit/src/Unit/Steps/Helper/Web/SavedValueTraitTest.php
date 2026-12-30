@@ -4,12 +4,16 @@ declare(strict_types=1);
 
 namespace DrevOps\BehatSteps\Tests\Unit\Steps\Helper\Web;
 
+use Behat\Mink\Driver\BrowserKitDriver;
 use Behat\Mink\Element\NodeElement;
+use Behat\Mink\Session;
+use Behat\MinkExtension\Context\RawMinkContext;
 use DrevOps\BehatSteps\Extension\Registry\SavedValueRegistry;
 use DrevOps\BehatSteps\Steps\Helper\Web\SavedValueTrait;
 use DrevOps\BehatSteps\Tests\UnitTestCase;
 use PHPUnit\Framework\Attributes\CoversTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\BrowserKit\HttpBrowser;
 
 /**
  * Tests for SavedValueTrait.
@@ -142,9 +146,16 @@ class SavedValueTraitTest extends UnitTestCase {
 /**
  * Test implementation of SavedValueTrait.
  */
-class SavedValueTraitTestImplementation {
+class SavedValueTraitTestImplementation extends RawMinkContext {
 
   use SavedValueTrait;
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getSession($name = NULL): Session {
+    return new Session(new BrowserKitDriver(new HttpBrowser()));
+  }
 
   /**
    * Parse text from the start of a command line.

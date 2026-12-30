@@ -46,6 +46,12 @@ final readonly class SavedValueFilter implements CallFilter {
 
   /**
    * {@inheritdoc}
+   *
+   * @param \Behat\Testwork\Call\Call $call
+   *   The call of a step.
+   *
+   * @return \Behat\Testwork\Call\Call
+   *   The call, or a new call with the saved values in its arguments.
    */
   public function filterCall(Call $call): Call {
     if (!$call instanceof DefinitionCall) {
@@ -173,12 +179,16 @@ final readonly class SavedValueFilter implements CallFilter {
         continue;
       }
 
+      $session = $context->getSession();
       // MinkContext unescapes the quotes of a field name the same way.
-      $element = $context->getSession()->getPage()->findField(str_replace('\\"', '"', $field));
+      $element = $session->getPage()->findField(str_replace('\\"', '"', $field));
 
-      if ($element instanceof NodeElement) {
-        foreach ($values as $value) {
-          $validator->requireTextInput($element, $value);
+      foreach ($values as $value) {
+        if ($element instanceof NodeElement) {
+          $validator->requireTextInput($element, $value, $session->getDriver());
+        }
+        else {
+          $validator->requireTypedText($value, $session->getDriver());
         }
       }
 

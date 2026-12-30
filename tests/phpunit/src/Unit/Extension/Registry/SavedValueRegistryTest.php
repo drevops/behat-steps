@@ -124,6 +124,37 @@ class SavedValueRegistryTest extends UnitTestCase {
     $this->assertNull($registry->getPieces('/orders/42'));
   }
 
+  /**
+   * Tests which strings of a step may hold a saved value.
+   *
+   * @param array<int, string> $arguments
+   *   The arguments of the step, with their tokens.
+   * @param string $text
+   *   The string.
+   * @param bool $expected
+   *   Whether the string may hold a saved value.
+   */
+  #[DataProvider('dataProviderMayHoldSavedValue')]
+  public function testMayHoldSavedValue(array $arguments, string $text, bool $expected): void {
+    $registry = new SavedValueRegistry();
+    $registry->set('order_id', '42');
+    array_map($registry->substitute(...), $arguments);
+
+    $this->assertSame($expected, $registry->mayHoldSavedValue($text));
+
+    $registry->clearSubstitutions();
+    $this->assertFalse($registry->mayHoldSavedValue($text));
+  }
+
+  public static function dataProviderMayHoldSavedValue(): \Iterator {
+    yield 'no saved value in the step' => [['written'], 'built', FALSE];
+    yield 'saved value' => [['{{ order_id }}'], '42', TRUE];
+    yield 'string built in the step' => [['{{ order_id }}', 'written'], '42 written', TRUE];
+    yield 'written string' => [['{{ order_id }}', 'written'], 'written', FALSE];
+    yield 'written string without its escaped quotes' => [['{{ order_id }}', 'a \"b\"'], 'a "b"', FALSE];
+    yield 'string both written and saved' => [['42', '{{ order_id }}'], '42', TRUE];
+  }
+
   public function testEqualTextsWithDifferentSavedPartsCountAsSaved(): void {
     $registry = new SavedValueRegistry();
     $registry->set('name', 'a, b');

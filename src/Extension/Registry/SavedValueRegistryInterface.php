@@ -63,6 +63,17 @@ interface SavedValueRegistryInterface {
   public function getPieces(string $text): ?array;
 
   /**
+   * Whether a string may hold a saved value of the running step.
+   *
+   * A step can build a new string from its arguments, so every string counts
+   * in a step that received a saved value, except the ones the step wrote.
+   *
+   * @param string $text
+   *   The string, such as the value a browser driver is about to type.
+   */
+  public function mayHoldSavedValue(string $text): bool;
+
+  /**
    * Drops the record of every substitution and keeps the saved values.
    *
    * The record is keyed by the resulting string, so it must not outlive the

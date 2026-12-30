@@ -15,6 +15,7 @@ use DrevOps\BehatSteps\Backend\Entity\EntityStubInterface;
 use DrevOps\BehatSteps\Extension\Browser\AllowedHostsTrait;
 use DrevOps\BehatSteps\Extension\Browser\BrowserCapabilityResolver;
 use DrevOps\BehatSteps\Extension\Browser\Capability\JavascriptCapabilityInterface;
+use DrevOps\BehatSteps\Extension\Browser\Driver\TextInputDriverInterface;
 use DrevOps\BehatSteps\Extension\Browser\MinkAwareTrait;
 use DrevOps\BehatSteps\Extension\Call\SavedValueValidator;
 use DrevOps\BehatSteps\Extension\Config\ParametersTrait;
@@ -261,8 +262,8 @@ final class Authenticator implements AuthenticatorInterface, FastLogoutInterface
   /**
    * Fills a field of the login form.
    *
-   * A browser driver reads the value of a file input as a local path and
-   * attaches that file, and the page chooses the type of its fields.
+   * An earlier step can create the user from a saved value, so the driver
+   * types the name and the password as text in every case.
    *
    * @throws \RuntimeException
    *   When the field is a file input.
@@ -274,7 +275,18 @@ final class Authenticator implements AuthenticatorInterface, FastLogoutInterface
       throw new \RuntimeException(sprintf('The login field "%s" is a file input.', $locator));
     }
 
-    $page->fillField($locator, $value);
+    $driver = $this->getSession()->getDriver();
+    $fill = static function () use ($page, $locator, $value): void {
+      $page->fillField($locator, $value);
+    };
+
+    if ($driver instanceof TextInputDriverInterface) {
+      $driver->fillAsText($fill);
+
+      return;
+    }
+
+    $fill();
   }
 
   /**

@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace DrevOps\BehatSteps\Extension\Call;
 
+use Behat\Mink\Driver\BrowserKitDriver;
+use Behat\Mink\Driver\DriverInterface;
 use Behat\Mink\Element\NodeElement;
+use DMore\ChromeDriver\ChromeDriver;
+use DrevOps\BehatSteps\Extension\Browser\Driver\TextInputDriverInterface;
 use DrevOps\BehatSteps\Extension\Registry\SavedValueRegistryInterface;
 
 /**
@@ -135,27 +139,57 @@ final readonly class SavedValueValidator {
   /**
    * Requires a field that takes a saved value to be no file input.
    *
-   * A browser driver reads the value of a file input as a local path and
-   * attaches that file, and the page chooses the type of its fields. A driver
-   * without a real browser finds the field by its name, so a file input that
-   * shares the name counts too.
+   * A driver without a real browser finds the field by its name, so a file
+   * input that shares the name counts too.
    *
    * @param \Behat\Mink\Element\NodeElement $element
    *   The field to fill.
    * @param string $value
    *   The value, as the step received it.
+   * @param \Behat\Mink\Driver\DriverInterface $driver
+   *   The browser driver that fills the field.
    *
    * @throws \RuntimeException
    *   When the value holds a saved value and the field, or another one with
-   *   its name, is a file input.
+   *   its name, is a file input, or the driver cannot type the value as text.
    */
-  public function requireTextInput(NodeElement $element, string $value): void {
+  public function requireTextInput(NodeElement $element, string $value, DriverInterface $driver): void {
     if (!$this->hasSavedValue($value)) {
       return;
     }
 
     if (self::isFileInput($element)) {
       throw new \RuntimeException('A saved value cannot fill a file input. Use a step that attaches a file.');
+    }
+
+    $this->requireTypedText($value, $driver);
+  }
+
+  /**
+   * Requires a browser driver to type a value as text.
+   *
+   * BrowserKit runs no page script, the Chrome driver attaches a file only
+   * through its own method for it, and a TextInputDriverInterface types every
+   * value as text. Any other driver takes a value that names no file.
+   *
+   * @param string $value
+   *   The value, as the step received it.
+   * @param \Behat\Mink\Driver\DriverInterface $driver
+   *   The browser driver that fills the field.
+   *
+   * @throws \RuntimeException
+   *   When the value holds a saved value and a line of it is a path, and the
+   *   driver is none of these.
+   */
+  public function requireTypedText(string $value, DriverInterface $driver): void {
+    if (!$this->hasSavedValue($value) || $driver instanceof BrowserKitDriver || $driver instanceof ChromeDriver || $driver instanceof TextInputDriverInterface) {
+      return;
+    }
+
+    foreach (preg_split('/[\r\n]+/', $value) ?: [] as $line) {
+      if (preg_match('~^\s*(?:[/\\\\]|[a-z]:[/\\\\]|file:)~i', $line) === 1 || (!str_contains($line, "\0") && is_file($line))) {
+        throw new \RuntimeException(sprintf('The browser driver "%s" cannot type a saved value that is a file path, but the value is "%s". Write the path in the step, or use a browser driver that implements "%s".', $driver::class, $value, TextInputDriverInterface::class));
+      }
     }
   }
 

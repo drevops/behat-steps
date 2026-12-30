@@ -21,6 +21,7 @@ use DrevOps\BehatSteps\Extension\Auth\AuthenticatorInterface;
 use DrevOps\BehatSteps\Extension\Auth\BasicAuthenticator;
 use DrevOps\BehatSteps\Extension\Auth\FastLogoutInterface;
 use DrevOps\BehatSteps\Extension\Auth\UrlLoginInterface;
+use DrevOps\BehatSteps\Extension\Browser\Driver\TextInputDriverInterface;
 use DrevOps\BehatSteps\Extension\Registry\BackendRegistryInterface;
 use DrevOps\BehatSteps\Extension\Registry\UserRegistry;
 use DrevOps\BehatSteps\Extension\Registry\UserRegistryInterface;
@@ -214,6 +215,32 @@ class AuthenticatorTest extends UnitTestCase {
   public static function dataProviderLoginFillsNoFileInput(): \Iterator {
     yield 'user name' => ['Username', []];
     yield 'password' => ['Password', ['Username']];
+  }
+
+  public function testLoginTypesTheCredentialsAsText(): void {
+    $is_text = FALSE;
+    /** @var \Behat\Mink\Driver\DriverInterface&\PHPUnit\Framework\MockObject\MockObject $driver */
+    $driver = $this->createMockForIntersectionOfInterfaces([DriverInterface::class, TextInputDriverInterface::class]);
+    $driver->method('fillAsText')->willReturnCallback(static function (callable $fill) use (&$is_text): void {
+      $is_text = TRUE;
+      $fill();
+      $is_text = FALSE;
+    });
+    $filled = [];
+    $page = $this->createMock(DocumentElement::class);
+    $page->method('findButton')->willReturn($this->createStub(NodeElement::class));
+    $page->method('has')->willReturn(TRUE);
+    $page->method('fillField')->willReturnCallback(static function (string $field, string $value) use (&$filled, &$is_text): void {
+      $filled[$field] = [$value, $is_text];
+    });
+
+    $session = $this->createSessionMock($page, $driver);
+    // @phpstan-ignore method.notFound
+    $session->method('isStarted')->willReturn(TRUE);
+
+    $this->createAuthenticator($session)->login(new EntityStub('user', NULL, ['name' => '/a.txt', 'pass' => '/b.txt']));
+
+    $this->assertSame(['Username' => ['/a.txt', TRUE], 'Password' => ['/b.txt', TRUE]], $filled);
   }
 
   public function testLoginThrowsWhenNoSubmitButton(): void {

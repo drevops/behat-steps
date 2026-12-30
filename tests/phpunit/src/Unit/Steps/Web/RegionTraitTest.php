@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace DrevOps\BehatSteps\Tests\Unit\Steps\Web;
 
+use Behat\Mink\Driver\BrowserKitDriver;
 use Behat\Mink\Element\NodeElement;
+use Behat\Mink\Session;
 use DrevOps\BehatSteps\Steps\Web\RegionTrait;
 use DrevOps\BehatSteps\Tests\UnitTestCase;
 use DrevOps\BehatSteps\WebRawContext;
 use PHPUnit\Framework\Attributes\CoversTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\BrowserKit\HttpBrowser;
 
 /**
  * Tests for RegionTrait.
@@ -64,6 +67,13 @@ class RegionTraitTestImplementation extends WebRawContext {
    * The region that regionGet() returns.
    */
   public ?NodeElement $region = NULL;
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getSession($name = NULL): Session {
+    return new Session(new BrowserKitDriver(new HttpBrowser()));
+  }
 
   /**
    * {@inheritdoc}

@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace DrevOps\BehatSteps\Tests\Unit\Extension\Call;
 
 use Behat\Mink\Driver\BrowserKitDriver;
+use Behat\Mink\Driver\DriverInterface;
 use Behat\Mink\Element\NodeElement;
 use Behat\Mink\Session;
+use DMore\ChromeDriver\ChromeDriver;
+use DrevOps\BehatSteps\Extension\Browser\Driver\TextInputDriverInterface;
 use DrevOps\BehatSteps\Extension\Call\SavedValueValidator;
 use DrevOps\BehatSteps\Extension\Registry\SavedValueRegistry;
 use DrevOps\BehatSteps\Tests\UnitTestCase;
@@ -114,7 +117,7 @@ class SavedValueValidatorTest extends UnitTestCase {
       $this->expectExceptionMessage('A saved value cannot fill a file input. Use a step that attaches a file.');
     }
 
-    (new SavedValueValidator($registry))->requireTextInput($element, $registry->substitute($value));
+    (new SavedValueValidator($registry))->requireTextInput($element, $registry->substitute($value), $this->createStub(DriverInterface::class));
     $this->addToAssertionCount(1);
   }
 
@@ -150,7 +153,7 @@ class SavedValueValidatorTest extends UnitTestCase {
       $this->expectExceptionMessage('A saved value cannot fill a file input. Use a step that attaches a file.');
     }
 
-    (new SavedValueValidator($registry))->requireTextInput($element, $registry->substitute('{{ value }}'));
+    (new SavedValueValidator($registry))->requireTextInput($element, $registry->substitute('{{ value }}'), $session->getDriver());
     $this->addToAssertionCount(1);
   }
 
@@ -161,6 +164,51 @@ class SavedValueValidatorTest extends UnitTestCase {
     yield 'same name joined to a form' => ['<form id="f"><input id="field" type="text" name="a"></form><input type="file" name="a" form="f">', FALSE];
     yield 'field joined to a form' => ['<form id="f"><input type="file" name="a"></form><input id="field" type="text" name="a" form="f">', FALSE];
     yield 'field without a name' => ['<form><input id="field" type="text"><input type="file"></form>', TRUE];
+  }
+
+  /**
+   * Tests which values each browser driver types into a text field.
+   *
+   * @param class-string<\Behat\Mink\Driver\DriverInterface> $driver
+   *   The class or the interface of the browser driver.
+   * @param string $text
+   *   The value, with tokens.
+   * @param string $saved
+   *   The saved value.
+   * @param bool $is_accepted
+   *   Whether the value is accepted.
+   */
+  #[DataProvider('dataProviderRequireTextInputNeedsDriverThatTypesPaths')]
+  public function testRequireTextInputNeedsDriverThatTypesPaths(string $driver, string $text, string $saved, bool $is_accepted): void {
+    $registry = new SavedValueRegistry();
+    $registry->set('value', $saved);
+    $element = $this->createStub(NodeElement::class);
+    $element->method('getAttribute')->willReturn('text');
+    $element->method('findAll')->willReturn([]);
+    /** @var \Behat\Mink\Driver\DriverInterface&\PHPUnit\Framework\MockObject\Stub $driver */
+    $driver = $driver === TextInputDriverInterface::class ? $this->createStubForIntersectionOfInterfaces([DriverInterface::class, $driver]) : $this->createStub($driver);
+
+    if (!$is_accepted) {
+      $this->expectException(\RuntimeException::class);
+      $this->expectExceptionMessage('cannot type a saved value that is a file path');
+    }
+
+    (new SavedValueValidator($registry))->requireTextInput($element, $registry->substitute($text), $driver);
+    $this->addToAssertionCount(1);
+  }
+
+  public static function dataProviderRequireTextInputNeedsDriverThatTypesPaths(): \Iterator {
+    yield 'BrowserKit' => [BrowserKitDriver::class, '{{ value }}', '/a.txt', TRUE];
+    yield 'Chrome' => [ChromeDriver::class, '{{ value }}', '/a.txt', TRUE];
+    yield 'driver that types text' => [TextInputDriverInterface::class, '{{ value }}', '/a.txt', TRUE];
+    yield 'other driver' => [DriverInterface::class, '{{ value }}', '/a.txt', FALSE];
+    yield 'path on another line' => [DriverInterface::class, "a\n {{ value }}", '/a.txt', FALSE];
+    yield 'Windows path' => [DriverInterface::class, '{{ value }}', 'C:\a.txt', FALSE];
+    yield 'path after a written start' => [DriverInterface::class, '/{{ value }}', 'a.txt', FALSE];
+    yield 'file URL' => [DriverInterface::class, '{{ value }}', 'file:///a.txt', FALSE];
+    yield 'relative path of a file' => [DriverInterface::class, '{{ value }}', 'composer.json', FALSE];
+    yield 'text' => [DriverInterface::class, '{{ value }}', 'and/or', TRUE];
+    yield 'written path' => [DriverInterface::class, '/a.txt', 'b', TRUE];
   }
 
   /**
