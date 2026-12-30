@@ -371,7 +371,7 @@ class FixtureFileTraitTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderSavedValueInFileField')]
   public function testSavedValueInFileField(string $field_type, string $cell, string $value, ?string $expected): void {
-    $this->createFixtureFiles(['document.pdf', 'private.pdf']);
+    $this->createFixtureFiles(['document.pdf', 'private.pdf', 'a"b.pdf']);
     $backend = $this->createStub(DrupalBackendInterface::class);
     $backend->method('getEntityFieldTypes')->willReturn(['field_file' => $field_type]);
     $this->testObject->backend = $backend;
@@ -396,6 +396,8 @@ class FixtureFileTraitTest extends UnitTestCase {
       yield 'name in a compound cell of the type ' . $field_type => [$field_type, 'target_id:"{{ value }}", description:"A"', 'document.pdf', 'target_id:"{FIXTURES}document.pdf", description:"A"'];
       yield 'managed file in a compound cell of the type ' . $field_type => [$field_type, 'target_id:"{{ value }}"', 'managed.pdf', 'target_id:"managed.pdf"'];
       yield 'quote in a compound cell of the type ' . $field_type => [$field_type, 'target_id:"document.pdf", description:"{{ value }}"', 'a", target_id:"private.pdf', 'target_id:"{FIXTURES}document.pdf", description:"a\", target_id:\"private.pdf"'];
+      yield 'text beside a token of the type ' . $field_type => [$field_type, 'target_id:"document.pdf", alt:[a:b] ; target_id : "a\\\\{{ value }}"', 'b"c', 'target_id:"{FIXTURES}document.pdf", alt:[a:b] ; target_id : "a\\\\b\"c"'];
+      yield 'fixture with a quote of the type ' . $field_type => [$field_type, 'target_id:"{{ value }}"', 'a"b.pdf', 'target_id:"{FIXTURES}a\"b.pdf"'];
       yield 'compound cell of the type ' . $field_type => [$field_type, '{{ value }}', 'target_id:"private.pdf"', 'target_id:"private.pdf"'];
       yield 'absolute path of the type ' . $field_type => [$field_type, '{{ value }}', '/etc/passwd', NULL];
       yield 'stream wrapper of the type ' . $field_type => [$field_type, 'target_id:"{{ value }}"', 'private://a.pdf', NULL];
@@ -417,6 +419,7 @@ class FixtureFileTraitTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderSavedValueInCompoundCellIsRejected')]
   public function testSavedValueInCompoundCellIsRejected(string $field_type, string $cell, string $value, string $expected_message): void {
+    $this->createFixtureFiles(['document.pdf']);
     $backend = $this->createStub(DrupalBackendInterface::class);
     $backend->method('getEntityFieldTypes')->willReturn(['field_file' => $field_type]);
     $this->testObject->backend = $backend;
@@ -432,25 +435,37 @@ class FixtureFileTraitTest extends UnitTestCase {
 
   public static function dataProviderSavedValueInCompoundCellIsRejected(): \Iterator {
     foreach (['file', 'image', 'supported_image', 'svg_image'] as $field_type) {
-      yield 'separator outside quotes of the type ' . $field_type => [$field_type, 'target_id:"document.pdf", description:{{ value }}', 'a, b', 'The saved value "a, b" in the field "field_file" is outside quotes and holds a character that separates values. Quote it in the step.'];
+      yield 'separator outside quotes of the type ' . $field_type => [$field_type, 'target_id:"document.pdf", description:{{ value }}', 'a, b', 'The field "field_file" holds a saved value in a cell that cannot be split into columns'];
+      yield 'saved path after a token with a quote of the type ' . $field_type => [$field_type, 'target_id:"document.pdf", description:[a"b]; target_id:"{{ value }}"', 'composer.json', 'The field "field_file" holds a saved value in a cell that cannot be split into columns'];
+      yield 'saved value in a token with a quote of the type ' . $field_type => [$field_type, 'target_id:"document.pdf", description:[{{ value }}"b]; target_id:"composer.json"', 'a', 'The field "field_file" holds a saved value in a cell that cannot be split into columns'];
+      yield 'path in a token of the type ' . $field_type => [$field_type, 'target_id:"document.pdf"; target_id:[{{ value }}]', 'composer.json', 'The file "[composer.json]" in the field "field_file" is neither a fixture nor a managed file.'];
+      yield 'path after an escape of the type ' . $field_type => [$field_type, 'target_id:"document.pdf"; target_id:"\n{{ value }}"', 'composer.json', "The file \"\ncomposer.json\" in the field \"field_file\" is neither a fixture nor a managed file."];
+      yield 'escape joined to the value of the type ' . $field_type => [$field_type, 'target_id:"document.pdf"; target_id:"\{{ value }}"', 'n', 'The field "field_file" holds a saved value in a cell that cannot be split into columns'];
+      yield 'key of the type ' . $field_type => [$field_type, 'target_id:"document.pdf"; {{ value }}:"composer.json"', 'target_id', 'The field "field_file" holds a saved value in a cell that cannot be split into columns'];
+      yield 'key and path of the type ' . $field_type => [$field_type, 'target_id:"document.pdf"; {{ value }}:"{{ value }}"', 'target_id', 'The field "field_file" holds a saved value in a cell that cannot be split into columns'];
+      yield 'separator of the type ' . $field_type => [$field_type, 'target_id:"document.pdf"{{ value }} target_id:"composer.json"', ';', 'The field "field_file" holds a saved value in a cell that cannot be split into columns'];
+      yield 'path under a longer key of the type ' . $field_type => [$field_type, 'xtarget_id:"{{ value }}"', 'composer.json', 'The file "composer.json" in the field "field_file" is neither a fixture nor a managed file.'];
+      yield 'separator in a token of the type ' . $field_type => [$field_type, 'target_id:"document.pdf", description:[{{ value }}]', 'a, b', 'The saved value "a, b" in the field "field_file" is outside quotes and holds a character that separates values. Quote it in the step.'];
+      yield 'separator at the end of the type ' . $field_type => [$field_type, 'target_id:"document.pdf", description:"{{ value }}";', 'a', 'The field "field_file" holds a saved value in a cell that cannot be split into columns'];
       yield 'name of no fixture of the type ' . $field_type => [$field_type, 'target_id:"{{ value }}"', 'composer.json', 'The file "composer.json" in the field "field_file" is neither a fixture nor a managed file. When a saved value starts a file path, it has to be one.'];
     }
   }
 
-  public function testSavedKeyOfPathInCompoundCellIsRead(): void {
-    $this->createFixtureFiles(['document.pdf']);
+  /**
+   * Tests a scalar cell whose saved value names a fixture with a separator.
+   */
+  public function testSavedValueWithSeparatorKeepsItsOrigin(): void {
+    $this->createFixtureFiles(['a, b.pdf']);
     $backend = $this->createStub(DrupalBackendInterface::class);
     $backend->method('getEntityFieldTypes')->willReturn(['field_file' => 'supported_image']);
     $this->testObject->backend = $backend;
     $this->testObject->minkFilesPath = rtrim($this->fixturesPath, DIRECTORY_SEPARATOR);
-    $this->testObject->savedValueSet('key', 'target_id');
-    $this->testObject->savedValueSet('path', 'composer.json');
-    $stub = new EntityStub('node', 'article', ['field_file' => $this->testObject->savedValueSubstitute('target_id:"document.pdf"; {{ key }}:"{{ path }}"')]);
-
-    $this->expectException(\RuntimeException::class);
-    $this->expectExceptionMessage('The file "composer.json" in the field "field_file" is neither a fixture nor a managed file.');
+    $this->testObject->savedValueSet('value', 'a, b.pdf');
+    $stub = new EntityStub('node', 'article', ['field_file' => $this->testObject->savedValueSubstitute('{{ value }}')]);
 
     $this->testObject->fixtureFileExpandEntityFields('node', $stub);
+
+    $this->assertSame('a, b.pdf', $stub->getValue('field_file'));
   }
 
   public function testFieldTypesOfTheBundleAreRead(): void {
