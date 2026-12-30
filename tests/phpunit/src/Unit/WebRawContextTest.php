@@ -199,6 +199,7 @@ class WebRawContextTest extends UnitTestCase {
         ['name' => 'parent', 'value' => '2', 'domain' => '.Example.com'],
         ['name' => 'iframe', 'value' => '3', 'domain' => 'widget.example.org'],
         ['name' => 'suffix', 'value' => '4', 'domain' => 'ample.com'],
+        ['name' => 'parent_host', 'value' => '4', 'domain' => 'example.com'],
         ['name' => 'unknown', 'value' => '5'],
         ['name' => 'twice', 'value' => '6', 'domain' => '.example.com', 'secure' => TRUE],
         ['name' => 'twice', 'value' => '7', 'domain' => 'www.example.com'],
@@ -285,6 +286,21 @@ class WebRawContextTest extends UnitTestCase {
     $this->assertNull($identities[0]->cookieUrl);
     $this->assertSame([], $identities[0]->headers);
     $this->assertSame(['username' => 'bob', 'password' => 'pw'], $identities[0]->credentials);
+  }
+
+  public function testMinkResetsTheRestSession(): void {
+    $browser = new HttpBrowser(new MockHttpClient(new MockResponse('', ['response_headers' => ['Set-Cookie: SESS=abc; path=/']])));
+    $mink = new Mink(['default' => new Session($this->createStub(DriverInterface::class)), 'rest' => new Session(new BrowserKitDriver($browser))]);
+    $context = new WebRawContext();
+    $context->setMink($mink);
+
+    $context->httpRestSession();
+    $browser->request('GET', 'http://example.com/login');
+    $this->assertCount(1, $browser->getCookieJar()->all());
+
+    $mink->resetSessions();
+    $this->assertSame([], $browser->getCookieJar()->all());
+    $this->assertTrue($browser->getHistory()->isEmpty());
   }
 
   public function testPrerequisitesHoldWhenEveryDeclarationIsMet(): void {

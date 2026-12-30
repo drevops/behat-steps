@@ -9,6 +9,8 @@ use Behat\Mink\Driver\BrowserKitDriver;
 use Behat\Mink\Driver\DriverInterface;
 use Behat\Mink\Exception\ExpectationException;
 use Behat\Mink\Session;
+use DrevOps\BehatSteps\Extension\Http\SessionHttpClient;
+use DrevOps\BehatSteps\Extension\Http\SiteHttpBrowser;
 use DrevOps\BehatSteps\Steps\Web\RestTrait;
 use DrevOps\BehatSteps\Tests\UnitTestCase;
 use DrevOps\BehatSteps\WebRawContext;
@@ -650,6 +652,47 @@ class RestTraitTest extends UnitTestCase {
     yield 'path on a written site' => ['https://api.test/{{ value }}', 'items', 't1'];
   }
 
+  /**
+   * Tests which requests take the headers of the declared session.
+   *
+   * @param string $value
+   *   The saved URL.
+   * @param array<int, array{int, string}> $redirects
+   *   The redirects of the site.
+   * @param array<int, string|null> $expected
+   *   The X-Api-Key header expected on each request.
+   */
+  #[DataProvider('dataProviderSessionHeadersStayOnTheSite')]
+  public function testSessionHeadersStayOnTheSite(string $value, array $redirects, array $expected): void {
+    $object = new RestTraitTestImplementation();
+    $object->clientOptions = ['headers' => ['X-Api-Key' => 'k1']];
+    $object->isSiteBrowser = TRUE;
+    $object->redirects = $redirects;
+    $object->setMinkParameters(['base_url' => 'https://example.com']);
+    $object->savedValueSet('value', $value);
+
+    $object->restSend('GET', $object->savedValueSubstitute('{{ value }}'));
+
+    $this->assertSame($expected, array_map(static fn(array $request): ?string => $request['headers']['x-api-key'] ?? NULL, $object->requests));
+  }
+
+  public static function dataProviderSessionHeadersStayOnTheSite(): \Iterator {
+    yield 'site' => ['https://example.com/api', [], ['k1']];
+    yield 'another site' => ['https://api.test/', [], [NULL]];
+    yield 'redirect within another site' => ['https://api.test/', [[302, '/v2']], [NULL, NULL]];
+    yield 'redirect to another site' => ['https://example.com/api', [[302, 'https://api.test/']], ['k1', NULL]];
+  }
+
+  public function testMultipartFieldRejectsSavedParentDirectory(): void {
+    $object = new RestTraitTestImplementation();
+    $object->savedValueSet('name', '../report.txt');
+
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage('A saved value in the file path must not hold a URL scheme, an absolute path or a ".." segment');
+
+    $object->restSendMultipartFields('POST', 'http://example.com/upload', [['file', $object->savedValueSubstitute('@{{ name }}')]]);
+  }
+
   public function testRedirectLoopFails(): void {
     $object = new RestTraitTestImplementation();
     $object->redirects = array_fill(0, 30, [302, '/again']);
@@ -755,6 +798,11 @@ class RestTraitTestImplementation extends WebRawContext {
   public array $clientOptions = [];
 
   /**
+   * Whether the REST session runs the browser of a declared session.
+   */
+  public bool $isSiteBrowser = FALSE;
+
+  /**
    * The requests the REST session's browser received.
    *
    * @var array<int, array{method: string, url: string, body: string, headers: array<string, string>}>
@@ -772,7 +820,7 @@ class RestTraitTestImplementation extends WebRawContext {
    * {@inheritdoc}
    */
   public function httpRestSession(): Session {
-    $this->session ??= new Session(new BrowserKitDriver(new HttpBrowser((new MockHttpClient(function (string $method, string $url, array $options): MockResponse {
+    $client = (new MockHttpClient(function (string $method, string $url, array $options): MockResponse {
       $headers = [];
 
       foreach (array_filter($options['normalized_headers']) as $name => $lines) {
@@ -793,7 +841,9 @@ class RestTraitTestImplementation extends WebRawContext {
       }
 
       return new MockResponse($this->responseBody, ['http_code' => $this->responseCode, 'response_headers' => ['Content-Type: application/json']]);
-    }))->withOptions($this->clientOptions))));
+    }))->withOptions($this->clientOptions);
+    $browser = $this->isSiteBrowser ? new SiteHttpBrowser(new SessionHttpClient($client, $this->clientOptions), NULL, NULL, 'https://example.com') : new HttpBrowser($client);
+    $this->session ??= new Session(new BrowserKitDriver($browser));
 
     return $this->session;
   }

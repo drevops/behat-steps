@@ -8,6 +8,7 @@ use Behat\Mink\Exception\DriverException;
 use Behat\Mink\Exception\UnsupportedDriverActionException;
 use DrevOps\BehatSteps\Extension\Browser\Capability\JavascriptCapabilityInterface;
 use DrevOps\BehatSteps\Extension\Browser\Capability\RequestHeaderCapabilityInterface;
+use DrevOps\BehatSteps\Extension\Http\SiteUrl;
 
 /**
  * Reads the origin of the open page and returns to an origin at teardown.
@@ -79,7 +80,7 @@ trait OriginTrait {
       return;
     }
 
-    if (strcasecmp((string) parse_url($origin, PHP_URL_HOST), (string) parse_url((string) $this->getMinkParameter('base_url'), PHP_URL_HOST)) !== 0) {
+    if (SiteUrl::findOrigin($origin) !== SiteUrl::findOrigin((string) $this->getMinkParameter('base_url'))) {
       $this->originDropIdentity();
     }
 

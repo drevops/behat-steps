@@ -19,6 +19,9 @@ use DrevOps\BehatSteps\Steps\Helper\Web\JsonPathTrait;
 use DrevOps\BehatSteps\Steps\Helper\Web\RestResponseTrait;
 use DrevOps\BehatSteps\Steps\Helper\Web\SavedValueTrait;
 use DrevOps\BehatSteps\Steps\Helper\Web\StringTrait;
+use JsonSchema\Constraints\Factory;
+use JsonSchema\SchemaStorage;
+use JsonSchema\Uri\UriRetriever;
 use JsonSchema\Validator;
 
 /**
@@ -1315,9 +1318,11 @@ trait JsonTrait {
   }
 
   /**
-   * Collect the references of a schema and the absolute IDs that can be a base.
+   * Collect the references of a schema and the IDs that can be a base.
    *
-   * A local reference can name any part of the schema, so the values of
+   * The validator resolves a relative ID to a local file, and then the
+   * references below the ID, so such an ID counts only with a reference below
+   * it. A local reference can name any part of the schema, so the values of
    * 'enum', 'const' and 'default' count too.
    *
    * @param mixed $schema
@@ -1330,13 +1335,96 @@ trait JsonTrait {
     $schema = is_array($schema) ? $schema : [];
     $references = [];
 
-    array_walk_recursive($schema, static function (mixed $value, int|string $key) use (&$references): void {
-      if (is_string($value) && ($key === '$ref' || (in_array($key, ['$id', 'id'], TRUE) && preg_match('~^\s*(?:[a-z][a-z0-9+.-]*:|[/\\\\])~i', $value) === 1))) {
+    foreach ($schema as $key => $value) {
+      if (is_array($value)) {
+        array_push($references, ...$this->jsonCollectReferences($value));
+      }
+      elseif (is_string($value) && ($key === '$ref' || (in_array($key, ['$id', 'id'], TRUE) && (preg_match('~^\s*(?:[a-z][a-z0-9+.-]*:|[/\\\\])~i', $value) === 1 || $this->jsonHasReference($schema))))) {
         $references[] = $value;
       }
-    });
+    }
 
     return $references;
+  }
+
+  /**
+   * Whether a schema holds a reference at any depth.
+   *
+   * @param array<array-key, mixed> $schema
+   *   The decoded schema.
+   */
+  protected function jsonHasReference(array $schema): bool {
+    $has_reference = FALSE;
+
+    array_walk_recursive($schema, static function (mixed $value, int|string $key) use (&$has_reference): void {
+      $has_reference = $has_reference || ($key === '$ref' && is_string($value));
+    });
+
+    return $has_reference;
+  }
+
+  /**
+   * Create the retriever of the documents a schema refers to.
+   *
+   * A document can refer to further ones. The retriever loads them only from
+   * the sites the schema itself names.
+   *
+   * @param mixed $schema
+   *   The decoded schema.
+   */
+  protected function jsonCreateSchemaRetriever(mixed $schema): UriRetriever {
+    // The validator gives a schema without an ID the 'internal' base.
+    $origins = ['http://json-schema.org', 'https://json-schema.org', 'internal://provided-schema'];
+
+    foreach ($this->jsonCollectReferences($schema) as $reference) {
+      $origins[] = $this->jsonGetSchemaOrigin($reference);
+    }
+
+    // The validator resolves a relative ID of the schema to a local file.
+    $id = is_array($schema) ? $schema['$id'] ?? $schema['id'] ?? '' : '';
+
+    if (is_string($id) && $id !== '' && !str_starts_with($id, '#') && $this->jsonGetSchemaOrigin($id) === '') {
+      $origins[] = 'file://';
+    }
+
+    $is_allowed = fn(string $uri): bool => in_array($this->jsonGetSchemaOrigin($uri), array_filter($origins), TRUE);
+
+    return new class($is_allowed) extends UriRetriever {
+
+      /**
+       * Constructs the retriever.
+       *
+       * @param \Closure $isAllowed
+       *   Whether the document at a URI can be loaded.
+       */
+      public function __construct(protected \Closure $isAllowed) {}
+
+      /**
+       * {@inheritdoc}
+       */
+      public function retrieve($uri, $baseUri = NULL, mixed $translate = TRUE) {
+        if (!($this->isAllowed)((string) $uri)) {
+          throw new \RuntimeException(sprintf('The JSON schema loads "%s" through another document, but names no document of that site itself. Add a reference to one to the schema, for example under "definitions".', $uri));
+        }
+
+        return parent::retrieve($uri, $baseUri, $translate);
+      }
+
+    };
+  }
+
+  /**
+   * Get the scheme and the host of a schema URI.
+   *
+   * @param string $uri
+   *   The URI.
+   *
+   * @return string
+   *   The scheme and the host in lowercase, such as 'https://example.com', or
+   *   an empty string for a URI without a scheme.
+   */
+  protected function jsonGetSchemaOrigin(string $uri): string {
+    return preg_match('~^\s*([a-z][a-z0-9+.-]*):(?://([^/?#]*))?~i', $uri, $matches) === 1 ? strtolower($matches[1] . '://' . ($matches[2] ?? '')) : '';
   }
 
   /**
@@ -1360,7 +1448,8 @@ trait JsonTrait {
       throw new \RuntimeException(sprintf('The provided JSON schema is not valid JSON: %s.', json_last_error_msg()));
     }
 
-    $validator = new Validator();
+    $retriever = $this->jsonCreateSchemaRetriever(json_decode($schema_json, TRUE));
+    $validator = new Validator(new Factory(new SchemaStorage($retriever), $retriever));
     $validator->validate($data, $schema);
 
     if (!$validator->isValid()) {

@@ -14,6 +14,7 @@ use Behat\Step\Given;
 use Behat\Step\Then;
 use Behat\Step\When;
 use DrevOps\BehatSteps\Extension\Config\Option;
+use DrevOps\BehatSteps\Extension\Http\SiteHttpBrowser;
 use DrevOps\BehatSteps\Extension\Output\OutputSanitizer;
 use DrevOps\BehatSteps\Extension\ServiceContainer\BehatStepsExtension;
 use DrevOps\BehatSteps\Steps\Helper\Web\FixtureDirectoryTrait;
@@ -652,6 +653,7 @@ trait RestTrait {
 
     if ($this->restHasSavedSite($written_url ?? $url)) {
       $server = array_intersect_key($server, self::REST_CONTENT_HEADERS + ['CONTENT_TYPE' => TRUE]);
+      $server[SiteHttpBrowser::OMIT_IDENTITY] = TRUE;
     }
 
     if ($content_type !== NULL) {
@@ -686,14 +688,15 @@ trait RestTrait {
    *
    * @param \Symfony\Component\BrowserKit\AbstractBrowser<covariant object, covariant object> $browser
    *   The browser, which has sent the request.
-   * @param array<string, string> $server
+   * @param array<string, string|true> $server
    *   The server array of the request.
    *
    * @throws \RuntimeException
    *   When the response is still a redirect after the last one allowed.
    */
   protected function restFollowRedirects(AbstractBrowser $browser, array $server): void {
-    $negotiation = array_intersect_key($server, self::REST_CONTENT_HEADERS);
+    $negotiation = array_intersect_key($server, self::REST_CONTENT_HEADERS + [SiteHttpBrowser::OMIT_IDENTITY => TRUE]);
+    $start = $browser->getInternalRequest()->getUri();
 
     for ($count = 0; TRUE; $count++) {
       $status = $browser->getInternalResponse()->getStatusCode();
@@ -713,7 +716,8 @@ trait RestTrait {
       if (preg_match('/^[a-z][a-z0-9+.-]*:/i', $target) === 1 && !$this->restIsSameSite($current, $target)) {
         // The browser holds back the session's own credentials only on a
         // redirect that it follows itself, repeating the last request.
-        $request = new Request($current, $browser->getInternalRequest()->getMethod(), [], [], [], $negotiation);
+        $identity = $this->restIsSameSite($start, $target) ? [] : [SiteHttpBrowser::OMIT_IDENTITY => TRUE];
+        $request = new Request($current, $browser->getInternalRequest()->getMethod(), [], [], [], $negotiation + $identity);
         (new \ReflectionProperty(AbstractBrowser::class, 'internalRequest'))->setValue($browser, $request);
       }
 
@@ -791,6 +795,8 @@ trait RestTrait {
     if (str_starts_with($value, '@@')) {
       return substr($value, 1);
     }
+
+    $this->savedValueRequireRelativePath($value, 'the file path');
 
     return DataPart::fromPath($this->fixtureDirectoryGetFile(substr($value, 1)));
   }

@@ -221,7 +221,7 @@ The REST session calls an API, so it carries no browser cookies. The browser kee
 
 A request follows up to 20 redirects, and 1 more fails the step. A redirect to another site, or from HTTPS to HTTP, gets no request body and only the `Accept` and `Accept-Language` headers. The site's own host, with or without `www.`, and its subdomains count as the same site.
 
-A URL can hold a saved value, as in `{{ next_url }}`. When the saved value sends the request to another site, the request carries only the `Accept`, `Accept-Language` and `Content-Type` headers. To send every header, write the host in the step: `https://api.example.com/{{ path }}`.
+A URL can hold a saved value, as in `{{ next_url }}`. When the saved value sends the request to another site, the request carries only the `Accept`, `Accept-Language` and `Content-Type` headers. The headers and credentials that a declared `rest` session configures stay out too. To send every header, write the host in the step: `https://api.example.com/{{ path }}`.
 
 A request carries 1 `Authorization` header. A site behind basic auth whose API also requires `Authorization: Bearer ...` gets only the bearer token, so the basic-auth layer has to let the API paths through.
 

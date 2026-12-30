@@ -299,12 +299,69 @@ class JsonTraitTest extends UnitTestCase {
     yield 'member of a default value' => ['{"default": {"$ref": "{{ value }}"}}', 'abc', 'abc'];
     yield 'absolute ID of the schema' => ['{"$id": "{{ value }}"}', 'file:///etc/passwd', 'file:///etc/passwd'];
     yield 'ID that is a word' => ['{"default": {"id": "{{ value }}"}}', 'abc', NULL];
+    yield 'relative ID above a reference' => ['{"$id": "{{ value }}", "properties": {"id": {"$ref": "#/definitions/a"}}, "definitions": {"a": {}}}', 'docs/a.json', 'docs/a.json'];
     yield 'property named as a keyword' => ['{"properties": {"enum": {"$ref": "{{ value }}"}}}', 'file:///etc/passwd', 'file:///etc/passwd'];
     yield 'escaped written reference' => ['{"definitions": {"other": {"$ref": "file:///app/a\u002ejson"}}, "title": "{{ value }}"}', 'abc', NULL];
     yield 'reference to a URL' => ['{"$ref": "{{ value }}"}', 'http://169.254.169.254/latest', 'http://169.254.169.254/latest'];
     yield 'part of a reference' => ['{"$ref": "file:///app/{{ value }}"}', 'a.json', 'file:///app/a.json'];
     yield 'reference added next to a value' => ['{"title": "{{ value }}"}', 'a", "$ref": "file:///etc/passwd', 'file:///etc/passwd'];
     yield 'escaped reference' => ['{"title": "{{ value }}"}', 'a", "\u0024ref": "file:///etc/passwd', 'file:///etc/passwd'];
+  }
+
+  /**
+   * Tests which documents a document that the schema refers to can load.
+   *
+   * @param string $nested
+   *   The reference inside the document, with '{TMP}' for its directory.
+   * @param string $definitions
+   *   The definitions of the schema, as JSON.
+   * @param string|null $expected_message
+   *   A part of the failure, or NULL when the schema loads.
+   */
+  #[DataProvider('dataProviderNestedSchemaReference')]
+  public function testNestedSchemaReference(string $nested, string $definitions, ?string $expected_message): void {
+    $this->writeFixture('second.json', '{"type": "integer"}');
+    $this->writeFixture('first.json', (string) json_encode(['allOf' => [['$ref' => str_replace('{TMP}', static::$tmp, $nested)]]]));
+    $this->testObject->jsonSetContent(new PyStringNode(['{"id": 42}'], 1));
+    $schema = sprintf('{"definitions": %s, "properties": {"id": {"$ref": "file://%s/first.json"}}}', $definitions, static::$tmp);
+
+    if ($expected_message !== NULL) {
+      $this->expectException(\RuntimeException::class);
+      $this->expectExceptionMessage($expected_message);
+    }
+
+    $this->testObject->jsonAssertMatchesSchema(new PyStringNode([$schema], 1));
+    $this->addToAssertionCount(1);
+  }
+
+  public static function dataProviderNestedSchemaReference(): \Iterator {
+    yield 'same site' => ['file://{TMP}/second.json', '{}', NULL];
+    yield 'relative' => ['second.json', '{}', NULL];
+    yield 'another site' => ['http://schemas.test/a.json', '{}', 'The JSON schema loads "http://schemas.test/a.json" through another document, but names no document of that site itself.'];
+    yield 'another scheme' => ['php://memory', '{}', 'The JSON schema loads "php://memory'];
+  }
+
+  /**
+   * Tests that a schema with a relative ID can load local documents.
+   *
+   * @param string $schema
+   *   The schema.
+   * @param bool $expected
+   *   Whether the retriever refuses a local document.
+   */
+  #[DataProvider('dataProviderSchemaIdAllowsLocalDocuments')]
+  public function testSchemaIdAllowsLocalDocuments(string $schema, bool $expected): void {
+    $file = $this->writeFixture('local.json', '{}');
+
+    $this->assertSame($expected, $this->testObject->callRefusesSchemaDocument($schema, 'file://' . $file));
+  }
+
+  public static function dataProviderSchemaIdAllowsLocalDocuments(): \Iterator {
+    yield 'relative ID' => ['{"$id": "schemas/a.json"}', FALSE];
+    yield 'relative ID of an older draft' => ['{"id": "schemas/a.json"}', FALSE];
+    yield 'absolute ID' => ['{"$id": "https://schemas.test/a.json"}', TRUE];
+    yield 'fragment' => ['{"$id": "#a"}', TRUE];
+    yield 'no ID' => ['{}', TRUE];
   }
 
   public function testPrintLastResponseEscapesControlCharacters(): void {
@@ -404,6 +461,20 @@ class JsonTraitTest extends UnitTestCase {
 class JsonTraitTestImplementation extends WebRawContext {
 
   use JsonTrait;
+
+  /**
+   * Whether the retriever of a schema refuses to load a document.
+   */
+  public function callRefusesSchemaDocument(string $schema, string $uri): bool {
+    try {
+      $this->jsonCreateSchemaRetriever(json_decode($schema, TRUE))->retrieve($uri);
+    }
+    catch (\RuntimeException $exception) {
+      return str_contains($exception->getMessage(), 'through another document');
+    }
+
+    return FALSE;
+  }
 
   /**
    * {@inheritdoc}

@@ -124,6 +124,28 @@ class SiteHttpBrowserTest extends UnitTestCase {
   }
 
   /**
+   * Tests how much of the last page's URL another origin receives.
+   */
+  #[DataProvider('dataProviderRefererOfAnotherOriginHoldsNoPath')]
+  public function testRefererOfAnotherOriginHoldsNoPath(string $client): void {
+    $this->redirects = ['https://example.com/go' => 'https://sso.test/login'];
+    $browser = $this->createBrowser($client);
+
+    $browser->request('GET', static::BASE_URL . '/a?token=t1');
+    $browser->request('GET', 'https://example.com/b');
+    $browser->request('GET', 'https://cdn.test/');
+    $browser->request('GET', 'https://example.com/a?token=t1');
+    $browser->request('GET', 'https://example.com/go');
+    $browser->request('GET', 'https://cdn.test/', [], [], ['HTTP_REFERER' => 'https://example.com/own']);
+
+    $this->assertSame([NULL, 'https://example.com/a?token=t1', 'https://example.com/', 'https://cdn.test/', 'https://example.com/a?token=t1', 'https://example.com/', 'https://example.com/own'], array_column($this->requests, 'referer'));
+  }
+
+  public static function dataProviderRefererOfAnotherOriginHoldsNoPath(): \Iterator {
+    yield from static::dataProviderLinkOfPageCarriesNoCredentials();
+  }
+
+  /**
    * Tests a session to which the basic authenticator applies the credentials.
    *
    * @param string $url
