@@ -133,7 +133,7 @@ class EnvironmentConfigTest extends UnitTestCase {
   }
 
   public function testScorecardRunsOnTheDefaultBranchOnly(): void {
-    $this->assertStringContainsString("github.ref == 'refs/heads/main'", $this->readWorkflowJobs()['audit.yml audit']['if']);
+    $this->assertSame("\${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}", $this->readWorkflowJobs()['audit.yml audit']['if']);
   }
 
   /**
