@@ -73,11 +73,11 @@ Whoever writes a page handles the rest, and [Documentation](content/contributing
 
 ## Checks on every pull request
 
-The `Docs` job of the `Test` workflow installs the dependencies, builds the site, runs `npm test` and then `npm run test:accessibility`. A broken link or anchor, a failing unit test, an unknown word or an accessibility violation fails the job. The `Lint` job runs `ahoy lint-docs`, which fails when a generated page is out of date.
+The `Test docs` job of the `Test` workflow installs the dependencies, builds the site, runs `npm test` and then `npm run test:accessibility`. A broken link or anchor, a failing unit test, an unknown word or an accessibility violation fails the job. The `Lint` job runs `ahoy lint-docs`, which fails when a generated page is out of date.
 
 ## Previews
 
-When the `NETLIFY_SITE_ID` and `NETLIFY_AUTH_TOKEN` repository secrets are set, the `Docs deploy` job deploys the site that the `Docs` job built to [Netlify](https://www.netlify.com/). Every push to `main` updates the [development site](https://main--behat-steps-docs.netlify.app/). Any other build gets a preview of its own, and the job links a pull request's preview in a comment on it. GitHub gives a pull request from a fork no secrets, so `Docs deploy` skips the deployment. The `Docs` job still builds and tests the docs.
+When the `NETLIFY_SITE_ID` and `NETLIFY_AUTH_TOKEN` repository secrets are set, the `Deploy docs` job deploys the site that the `Test docs` job built to [Netlify](https://www.netlify.com/). Every push to `main` updates the [development site](https://main--behat-steps-docs.netlify.app/). Any other build gets a preview of its own, and the job links a pull request's preview in a comment on it. GitHub gives a pull request from a fork no secrets, so `Deploy docs` skips the deployment. The `Test docs` job still builds and tests the docs.
 
 The Netlify builds show "development" as the version in the footer. Search engines don't index them, and they don't load Google Analytics.
 

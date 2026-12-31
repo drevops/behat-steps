@@ -14,8 +14,9 @@
  * - BEHAT: Behat major the build resolves to. Defaults to '3'.
  * - DEPS: 'lowest' resolves Composer to the lowest stable versions, any other
  *   value resolves to the newest. Defaults to 'normal'.
- * - DRUSH: Constraint of the Drush to install, such as '13.0.0', in place of
- *   the one the fixture declares. Defaults to the fixture's own.
+ * - DRUSH: Drush to install. A major, such as '13', narrows the constraint the
+ *   fixture declares. Any other constraint, such as '13.0.0', replaces it.
+ *   Defaults to the fixture's own.
  * - GITHUB_TOKEN: Written to the build's auth.json when set.
  * - DREVOPS_DEBUG: Set to any value to print each command before it runs.
  *
@@ -165,7 +166,9 @@ function provision(): void {
   $drupal_version = provision_env('DRUPAL_VERSION', '11');
   $behat = provision_env('BEHAT', '3');
   $deps = provision_env('DEPS', 'normal');
-  $drush_constraint = provision_env('DRUSH', '');
+  $drush_version = provision_env('DRUSH', '');
+  $drush_major = ctype_digit($drush_version) ? $drush_version : '';
+  $drush_constraint = $drush_major === '' ? $drush_version : '';
 
   $fixture_dir = PROVISION_PACKAGE_ROOT . '/tests/behat/fixtures_drupal/d' . $drupal_version;
 
@@ -231,7 +234,7 @@ function provision(): void {
   }
 
   echo '  > Installing Composer dependencies inside the build dir.' . PHP_EOL;
-  provision_run(provision_install_command($deps, $behat), ['COMPOSER_MEMORY_LIMIT' => '-1']);
+  provision_run(provision_install_command($deps, $behat, $drush_major), ['COMPOSER_MEMORY_LIMIT' => '-1']);
 
   if (provision_is_lenient($drupal_version)) {
     echo '  > Widening the core version requirement of the installed contrib extensions.' . PHP_EOL;
@@ -674,14 +677,18 @@ function provision_lenient_constraint(string $file): string {
  *   Set to 'lowest' to resolve to the lowest stable versions.
  * @param string $behat
  *   The Behat major the build resolves to.
+ * @param string $drush_major
+ *   The Drush major the build resolves to, or an empty string to keep the
+ *   constraint of the fixture.
  *
  * @return string
  *   The command.
  */
-function provision_install_command(string $deps, string $behat): string {
+function provision_install_command(string $deps, string $behat, string $drush_major): string {
   $flags = $deps === 'lowest' ? ' --prefer-lowest --prefer-stable' : '';
+  $command = 'composer update' . $flags . ' --with=' . escapeshellarg('behat/behat:^' . $behat);
 
-  return 'composer update' . $flags . ' --with=' . escapeshellarg('behat/behat:^' . $behat);
+  return $drush_major === '' ? $command : $command . ' --with=' . escapeshellarg('drush/drush:^' . $drush_major);
 }
 
 /**

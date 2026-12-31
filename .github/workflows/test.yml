@@ -26,7 +26,7 @@ permissions: {}
 
 jobs:
   test:
-    name: Test PHP ${{ matrix.php_version }}, Drupal ${{ matrix.drupal_version }}, Behat ${{ matrix.behat }}, Deps ${{ matrix.deps }}${{ matrix.driver && format(', Driver {0}', matrix.driver) || '' }}${{ matrix.drush && format(', Drush {0}', matrix.drush) || '' }}
+    name: Test PHP ${{ matrix.php_version }}, Behat ${{ matrix.behat }}, Drupal ${{ matrix.drupal_version }}, Drush ${{ matrix.drush }}, Deps ${{ matrix.deps }}, Driver ${{ matrix.driver }}
     runs-on: ubuntu-latest
 
     permissions:
@@ -36,122 +36,161 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - php_version: '8.3'
-            drupal_version: '11'
-            behat: '3'
-            deps: 'normal'
-            coverage: true
-          - php_version: '8.3'
-            drupal_version: '11'
-            behat: '3'
-            deps: 'lowest'
-          - php_version: '8.4'
-            drupal_version: '11'
-            behat: '3'
-            deps: 'normal'
-          - php_version: '8.4'
-            drupal_version: '11'
-            behat: '3'
-            deps: 'lowest'
-          - php_version: '8.5'
-            drupal_version: '11'
-            behat: '3'
-            deps: 'normal'
-          - php_version: '8.5'
-            drupal_version: '11'
-            behat: '3'
-            deps: 'lowest'
-          # Selenium-less driver legs: run the Behat suite through headless
-          # Chrome over the DevTools Protocol to prove the steps are driver
-          # portable. They stay on 'normal' deps, and between them they cover
-          # every PHP version and both Behat majors - see "Test matrix" in
+          # Keep the keys and the legs in the order of the job name.
+          #
+          # The 'chrome_headless' legs run the Behat suite through headless Chrome
+          # over the DevTools Protocol to prove the steps are driver portable. They
+          # stay on 'normal' deps, and between them they cover every PHP version and
+          # both Behat majors - see "Test matrix" in CONTRIBUTING.md.
+          #
+          # 1 of them also carries coverage, so the branches only the Chrome driver
+          # reaches are measured and merged with the Selenium2 coverage.
+          #
+          # PHP 8.5 on Behat 4 is the whole Drupal 12 grid - see "Drupal versions" in
           # CONTRIBUTING.md.
           #
-          # The first also carries coverage, so the branches only the Chrome
-          # driver reaches are measured and merged with the Selenium2 coverage.
+          # A 'drush' key that is not a bare major installs a Drush version the
+          # fixtures do not resolve on their own - see "Drush versions" in
+          # CONTRIBUTING.md.
           - php_version: '8.3'
-            drupal_version: '11'
             behat: '3'
+            drupal_version: '11'
+            drush: '13'
             deps: 'normal'
-            driver: 'chrome_headless'
+            driver: 'Selenium'
+            coverage: true
+          - php_version: '8.3'
+            behat: '3'
+            drupal_version: '11'
+            drush: '13'
+            deps: 'lowest'
+            driver: 'Selenium'
+          - php_version: '8.3'
+            behat: '3'
+            drupal_version: '11'
+            drush: '13'
+            deps: 'normal'
+            driver: 'Chrome'
             profile: 'chrome_headless'
             coverage: true
-          - php_version: '8.5'
-            drupal_version: '11'
+          - php_version: '8.3'
             behat: '3'
-            deps: 'normal'
-            driver: 'chrome_headless'
-            profile: 'chrome_headless'
-          - php_version: '8.4'
             drupal_version: '11'
-            behat: '4'
-            deps: 'normal'
-            driver: 'chrome_headless'
-            profile: 'chrome_headless'
-          - php_version: '8.3'
-            drupal_version: '11'
-            behat: '4'
-            deps: 'normal'
-          - php_version: '8.3'
-            drupal_version: '11'
-            behat: '4'
-            deps: 'lowest'
-          - php_version: '8.4'
-            drupal_version: '11'
-            behat: '4'
-            deps: 'normal'
-          - php_version: '8.4'
-            drupal_version: '11'
-            behat: '4'
-            deps: 'lowest'
-          - php_version: '8.5'
-            drupal_version: '11'
-            behat: '4'
-            deps: 'normal'
-          - php_version: '8.5'
-            drupal_version: '11'
-            behat: '4'
-            deps: 'lowest'
-          # PHP 8.5 on Behat 4 is the whole Drupal 12 grid - see "Drupal
-          # versions" in CONTRIBUTING.md.
-          - php_version: '8.5'
-            drupal_version: '12'
-            behat: '4'
-            deps: 'normal'
-          - php_version: '8.5'
-            drupal_version: '12'
-            behat: '4'
-            deps: 'lowest'
-          # Drush versions the fixtures do not resolve on their own - see
-          # "Drush versions" in CONTRIBUTING.md.
-          - php_version: '8.3'
-            drupal_version: '11'
-            behat: '3'
-            deps: 'lowest'
             drush: '13.0.0'
-          - php_version: '8.4'
+            deps: 'lowest'
+            driver: 'Selenium'
+          - php_version: '8.3'
+            behat: '4'
             drupal_version: '11'
+            drush: '13'
+            deps: 'normal'
+            driver: 'Selenium'
+          - php_version: '8.3'
+            behat: '4'
+            drupal_version: '11'
+            drush: '13'
+            deps: 'lowest'
+            driver: 'Selenium'
+          - php_version: '8.4'
             behat: '3'
-            deps: 'normal'
-            drush: '14.x-dev'
-          - php_version: '8.4'
             drupal_version: '11'
-            behat: '4'
+            drush: '13'
             deps: 'normal'
+            driver: 'Selenium'
+          - php_version: '8.4'
+            behat: '3'
+            drupal_version: '11'
+            drush: '13'
+            deps: 'lowest'
+            driver: 'Selenium'
+          - php_version: '8.4'
+            behat: '3'
+            drupal_version: '11'
+            drush: '14.x-dev'
+            deps: 'normal'
+            driver: 'Selenium'
+          - php_version: '8.4'
+            behat: '4'
+            drupal_version: '11'
+            drush: '13'
+            deps: 'normal'
+            driver: 'Selenium'
+          - php_version: '8.4'
+            behat: '4'
+            drupal_version: '11'
+            drush: '13'
+            deps: 'lowest'
+            driver: 'Selenium'
+          - php_version: '8.4'
+            behat: '4'
+            drupal_version: '11'
+            drush: '13'
+            deps: 'normal'
+            driver: 'Chrome'
+            profile: 'chrome_headless'
+          - php_version: '8.4'
+            behat: '4'
+            drupal_version: '11'
             drush: '^15'
-          - php_version: '8.5'
-            drupal_version: '12'
-            behat: '4'
             deps: 'normal'
+            driver: 'Selenium'
+          - php_version: '8.5'
+            behat: '3'
+            drupal_version: '11'
+            drush: '13'
+            deps: 'normal'
+            driver: 'Selenium'
+          - php_version: '8.5'
+            behat: '3'
+            drupal_version: '11'
+            drush: '13'
+            deps: 'lowest'
+            driver: 'Selenium'
+          - php_version: '8.5'
+            behat: '3'
+            drupal_version: '11'
+            drush: '13'
+            deps: 'normal'
+            driver: 'Chrome'
+            profile: 'chrome_headless'
+          - php_version: '8.5'
+            behat: '4'
+            drupal_version: '11'
+            drush: '13'
+            deps: 'normal'
+            driver: 'Selenium'
+          - php_version: '8.5'
+            behat: '4'
+            drupal_version: '11'
+            drush: '13'
+            deps: 'lowest'
+            driver: 'Selenium'
+          - php_version: '8.5'
+            behat: '4'
+            drupal_version: '12'
+            drush: '15'
+            deps: 'normal'
+            driver: 'Selenium'
+          - php_version: '8.5'
+            behat: '4'
+            drupal_version: '12'
+            drush: '15'
+            deps: 'lowest'
+            driver: 'Selenium'
+          - php_version: '8.5'
+            behat: '4'
+            drupal_version: '12'
             drush: '15.0.0'
+            deps: 'normal'
+            driver: 'Selenium'
 
     env:
       TERM: xterm-256color
       PHP_VERSION: ${{ matrix.php_version }}
-      DRUPAL_VERSION: ${{ matrix.drupal_version }}
-      DEPS: ${{ matrix.deps }}
       BEHAT: ${{ matrix.behat }}
+      DRUPAL_VERSION: ${{ matrix.drupal_version }}
       DRUSH: ${{ matrix.drush }}
+      DEPS: ${{ matrix.deps }}
 
     steps:
       - name: Check out code
@@ -236,7 +275,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
-          name: test-artifacts-php${{ matrix.php_version }}-drupal${{ matrix.drupal_version }}-behat${{ matrix.behat }}-${{ matrix.deps }}${{ matrix.driver && format('-{0}', matrix.driver) || '' }}${{ matrix.drush && format('-drush{0}', matrix.drush) || '' }}
+          name: test-artifacts-php${{ matrix.php_version }}-behat${{ matrix.behat }}-drupal${{ matrix.drupal_version }}-drush${{ matrix.drush }}-${{ matrix.deps }}-${{ matrix.driver }}
           path: .logs
           include-hidden-files: true
           retention-days: 30
@@ -254,7 +293,7 @@ jobs:
   # Runs the HTTP client tests on BrowserKit versions the matrix above does not
   # resolve - see "BrowserKit versions" in CONTRIBUTING.md.
   browser-kit:
-    name: Test BrowserKit ${{ matrix.version }}
+    name: Test PHP 8.4, Behat 4, BrowserKit ${{ matrix.browser_kit }}, Deps ${{ matrix.deps }}
     runs-on: ubuntu-latest
 
     permissions:
@@ -263,18 +302,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        version:
-          - '6.4.0'
-          - '^6.4'
-          - '7.0.0'
-          - '^7'
-          - '8.0.0'
-          - '^8'
+        browser_kit: ['6', '7', '8']
+        deps: ['lowest', 'normal']
 
     env:
       TERM: xterm-256color
       PHP_VERSION: '8.4'
-      BROWSER_KIT_VERSION: ${{ matrix.version }}
+      BROWSER_KIT: ${{ matrix.browser_kit }}
+      DEPS: ${{ matrix.deps }}
 
     steps:
       - name: Check out code
@@ -301,7 +336,7 @@ jobs:
             export COMPOSER_AUTH="{\"github-oauth\": {\"github.com\": \"${PACKAGE_TOKEN}\"}}"
           fi
           docker compose exec -T cli composer --ansi remove --dev --no-update --no-scripts --no-plugins drevops/behat-screenshot
-          docker compose exec -e COMPOSER_AUTH -e COMPOSER_MEMORY_LIMIT=-1 -T cli composer --ansi update --prefer-dist --no-scripts --no-plugins --with "symfony/browser-kit:${BROWSER_KIT_VERSION}" --with "symfony/http-client:${BROWSER_KIT_VERSION}"
+          docker compose exec -e COMPOSER_AUTH -e COMPOSER_MEMORY_LIMIT=-1 -T cli composer --ansi update --prefer-dist $([ "${DEPS}" = "lowest" ] && echo "--prefer-lowest") --no-scripts --no-plugins --with "behat/behat:^4" --with "symfony/browser-kit:^${BROWSER_KIT}" --with "symfony/http-client:^${BROWSER_KIT}"
         env:
           PACKAGE_TOKEN: ${{ secrets.PACKAGE_TOKEN }}
 
@@ -309,7 +344,7 @@ jobs:
         run: docker compose exec -T cli vendor/bin/phpunit --no-configuration --bootstrap vendor/autoload.php tests/phpunit/src/Unit/Extension/Http
 
   docs:
-    name: Docs
+    name: Test docs
     runs-on: ubuntu-latest
 
     permissions:
@@ -363,7 +398,7 @@ jobs:
   # Holds the deployment token, so it runs actions only: no checkout, no
   # package code and no scripts from the repository.
   docs-deploy:
-    name: Docs deploy
+    name: Deploy docs
     needs: docs
     runs-on: ubuntu-latest
 
