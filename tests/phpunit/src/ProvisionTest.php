@@ -527,6 +527,30 @@ class ProvisionTest extends UnitTestCase {
   }
 
   /**
+   * Assert that each Drush major confirms the commands that ask.
+   *
+   * @param string $file
+   *   A source file the Drush major ships.
+   * @param string $expected
+   *   The expected confirmation option.
+   */
+  #[DataProvider('dataProviderSiteCommandsConfirm')]
+  public function testSiteCommandsConfirm(string $file, string $expected): void {
+    $this->writeFixture('vendor/drush/drush/src/' . $file, '');
+
+    $commands = provision_site_commands(static::$tmp . '/vendor');
+
+    $this->assertContains('updatedb ' . $expected, $commands);
+    $this->assertContains('entity:delete node --bundle=draggableviews_demo ' . $expected, $commands);
+    $this->assertContains('config:import --yes', $commands);
+  }
+
+  public static function dataProviderSiteCommandsConfirm(): \Iterator {
+    yield 'Drush 13 and 14' => ['Drush.php', '--yes'];
+    yield 'Drush 15' => ['Doctor/autoload_file.php', '--no-interaction'];
+  }
+
+  /**
    * Assert that a Drush constraint brings the requirements of its major.
    *
    * @param string $constraint

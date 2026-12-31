@@ -119,22 +119,6 @@ const PROVISION_DRUPAL_TEST_NAMESPACE_ROOT = 'web/core/tests/Drupal/';
 const PROVISION_FIXTURE_CONTENT_TYPE = 'landing_page';
 
 /**
- * Drush commands that bring an installed site to the fixture's state.
- *
- * Every supported Drush major registers these names and options.
- */
-const PROVISION_SITE_COMMANDS = [
-  'config:set system.site uuid 5b4646a8-ed7b-453c-b5b6-78196271f41b --no-interaction',
-  'updatedb --no-interaction',
-  'config:import --yes',
-  // The 'draggableviews_demo' module creates sample nodes on install, and the
-  // scenarios expect a site with no content.
-  'entity:delete node --bundle=draggableviews_demo --no-interaction',
-  'cache:rebuild',
-  'pm:install mysite_core --yes',
-];
-
-/**
  * Config overrides appended to the fixture site's settings.php.
  *
  * The $config values mimic the environment-specific overrides a real site
@@ -279,7 +263,7 @@ function provision(): void {
     provision_run($drush . ' php:eval ' . escapeshellarg("\\Drupal::entityTypeManager()->getStorage('shortcut_set')->load('default')->delete();"), [], TRUE);
   }
 
-  foreach (PROVISION_SITE_COMMANDS as $command) {
+  foreach (provision_site_commands(PROVISION_BUILD_DIR . '/vendor') as $command) {
     provision_run($drush . ' ' . $command);
   }
 
@@ -580,8 +564,6 @@ function provision_is_lenient(string $drupal_version): bool {
 /**
  * Builds the command that runs a Drush command against the fixture site.
  *
- * Drush 15 runs through Drupal's 'dr' and ships no application class.
- *
  * @param string $vendor_dir
  *   Absolute path to the vendor directory Drush is installed into.
  *
@@ -589,11 +571,49 @@ function provision_is_lenient(string $drupal_version): bool {
  *   The command, to be followed by a Drush command.
  */
 function provision_drush_command(string $vendor_dir): string {
-  if (is_file($vendor_dir . '/drush/drush/src/Drush.php')) {
+  if (provision_has_drush_binary($vendor_dir)) {
     return $vendor_dir . '/bin/drush -r ' . PROVISION_WEB_ROOT . ' --uri=' . PROVISION_SITE_URI;
   }
 
   return $vendor_dir . '/bin/dr --url=' . PROVISION_SITE_URI;
+}
+
+/**
+ * Indicates whether the installed Drush runs through its own binary.
+ *
+ * Drush 15 runs through Drupal's 'dr' and ships no application class.
+ *
+ * @param string $vendor_dir
+ *   Absolute path to the vendor directory Drush is installed into.
+ */
+function provision_has_drush_binary(string $vendor_dir): bool {
+  return is_file($vendor_dir . '/drush/drush/src/Drush.php');
+}
+
+/**
+ * Lists the Drush commands that bring an installed site to the fixture's state.
+ *
+ * @param string $vendor_dir
+ *   Absolute path to the vendor directory Drush is installed into.
+ *
+ * @return array<int, string>
+ *   The commands, without the binary.
+ */
+function provision_site_commands(string $vendor_dir): array {
+  // 'drush' declines some confirmations under '--no-interaction', and 'dr'
+  // accepts '--yes' on some commands only.
+  $confirm = provision_has_drush_binary($vendor_dir) ? '--yes' : '--no-interaction';
+
+  return [
+    'config:set system.site uuid 5b4646a8-ed7b-453c-b5b6-78196271f41b ' . $confirm,
+    'updatedb ' . $confirm,
+    'config:import --yes',
+    // The 'draggableviews_demo' module creates sample nodes on install, and
+    // the scenarios expect a site with no content.
+    'entity:delete node --bundle=draggableviews_demo ' . $confirm,
+    'cache:rebuild',
+    'pm:install mysite_core --yes',
+  ];
 }
 
 /**
