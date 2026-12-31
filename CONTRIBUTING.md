@@ -917,7 +917,7 @@ To step through a Behat run in your IDE:
 
 ## Continuous integration
 
-[.github/workflows/lint.yml](.github/workflows/lint.yml) checks the code and the generated pages. [.github/workflows/test.yml](.github/workflows/test.yml) runs 4 jobs. The test matrix runs the unit, kernel and Behat suites, and BrowserKit runs the HTTP client tests on more versions of 1 dependency. Docs builds and tests the documentation site, and Docs deploy publishes it to Netlify. [.github/workflows/audit.yml](.github/workflows/audit.yml) runs the security scans described in [Audit](#audit).
+[.github/workflows/lint.yml](.github/workflows/lint.yml) checks the code and the generated pages. [.github/workflows/test.yml](.github/workflows/test.yml) runs 4 jobs. The test matrix runs the unit, kernel and Behat suites, and BrowserKit runs the HTTP client tests on more versions of 1 dependency. `Test docs` builds and tests the documentation site, and `Deploy docs` publishes it to Netlify. [.github/workflows/audit.yml](.github/workflows/audit.yml) runs the security scans described in [Audit](#audit).
 
 Every workflow sets `permissions: {}` at the top, so its token starts with no access. Give each job you add its own `permissions` block with only the scopes it uses, and a comment on each scope. Check out code with `persist-credentials: false`, and install Composer dependencies with `--no-scripts` and npm dependencies with `--ignore-scripts`.
 
@@ -945,7 +945,7 @@ Coverage comes from 1 Selenium leg and 1 `chrome_headless` leg, both on Behat 3,
 
 ### BrowserKit versions
 
-The `BrowserKit` job runs the unit tests of `src/Extension/Http` on the lowest and the newest `symfony/browser-kit` of each major that `composer.json` allows, with the `symfony/http-client` of the same release. BrowserKit versions differ in the credentials they keep on a redirect, and the test matrix resolves only some of them. The job starts only the `cli` container and installs this package's own dependencies on PHP 8.4. It runs PHPUnit without [phpunit.xml](phpunit.xml), so a test in that directory can't use the fixture site. When `composer.json` allows another major, add its 2 legs.
+The BrowserKit job runs the unit tests of `src/Extension/Http` on each `symfony/browser-kit` major that `composer.json` allows, with the same major of `symfony/http-client`. Each major has a `lowest` and a `normal` leg, which resolve every dependency to its lowest or its newest version, as in the test matrix. BrowserKit versions differ in the credentials they keep on a redirect, and the test matrix resolves only some of them. The job starts only the `cli` container and installs this package's own dependencies on PHP 8.4 and Behat 4. It runs PHPUnit without [phpunit.xml](phpunit.xml), so a test in that directory can't use the fixture site. When `composer.json` allows another major, add its 2 legs.
 
 ### Behat 4 legs
 
@@ -953,7 +953,7 @@ Each Behat 4 leg provisions the fixture with `BEHAT=4`. [scripts/provision.php](
 
 On Drupal 11 the script removes `dvdoug/behat-code-coverage` from a Behat 4 build. [behat.php](behat.php) registers the coverage extension only when it is installed.
 
-Every leg names the major it runs, as in `Test PHP 8.3, Drupal 11, Behat 3, Deps normal`, so a check name says what it covered without a lookup.
+Every leg names all the values it runs with, as in `Test PHP 8.3, Behat 3, Drupal 11, Drush 13, Deps normal, Driver Selenium`, so a check name says what it covered without a lookup. A leg without its own `drush` key shows only the Drush major. When a fixture moves to another Drush major, update the name in [test.yml](.github/workflows/test.yml) and the required checks of the branch.
 
 `BEHAT` reaches the container through `ahoy`, so set it to provision the fixture for Behat 4 locally, then run the suite:
 
@@ -1043,7 +1043,7 @@ Coverage isn't collected on the Drupal 12 legs.
 
 ### Docs
 
-2 jobs with no Docker stack: `Docs` and `Docs deploy`. The `Docs` job runs on Node 26. It builds the site in [docs/](docs), and a broken link or anchor fails the build. It then runs the site's unit tests, its spell check and its accessibility checks, as [docs/README.md](docs/README.md#checks-on-every-pull-request) describes. The unit tests include the check that the step and helper references ship in the Composer package. Last, it uploads the build for the `Docs deploy` job, which deploys it when the Netlify secrets are set. Each pull request gets a preview, linked in a comment on it, and every push to `main` updates the development site, as [Previews](docs/README.md#previews) describes.
+2 jobs with no Docker stack: `Test docs` and `Deploy docs`. The `Test docs` job runs on Node 26. It builds the site in [docs/](docs), and a broken link or anchor fails the build. It then runs the site's unit tests, its spell check and its accessibility checks, as [docs/README.md](docs/README.md#checks-on-every-pull-request) describes. The unit tests include the check that the step and helper references ship in the Composer package. Last, it uploads the build for the `Deploy docs` job, which deploys it when the Netlify secrets are set. Each pull request gets a preview, linked in a comment on it, and every push to `main` updates the development site, as [Previews](docs/README.md#previews) describes.
 
 [.github/workflows/release-docs.yml](.github/workflows/release-docs.yml) publishes the site to GitHub Pages on every release tag, and on a manual run from a tag or branch, as [Publishing](docs/README.md#publishing) describes. [RELEASING.md](RELEASING.md) lists the steps to release a version.
 

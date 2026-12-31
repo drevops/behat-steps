@@ -26,7 +26,7 @@ permissions: {}
 
 jobs:
   test:
-    name: Test PHP ${{ matrix.php_version }}, Drupal ${{ matrix.drupal_version }}, Behat ${{ matrix.behat }}, Deps ${{ matrix.deps }}${{ matrix.driver && format(', Driver {0}', matrix.driver) || '' }}${{ matrix.drush && format(', Drush {0}', matrix.drush) || '' }}
+    name: Test PHP ${{ matrix.php_version }}, Behat ${{ matrix.behat }}, Drupal ${{ matrix.drupal_version }}, Drush ${{ matrix.drush || (matrix.drupal_version == '12' && '15' || '13') }}, Deps ${{ matrix.deps }}, Driver ${{ matrix.driver == 'chrome_headless' && 'Chrome' || 'Selenium' }}
     runs-on: ubuntu-latest
 
     permissions:
@@ -254,7 +254,7 @@ jobs:
   # Runs the HTTP client tests on BrowserKit versions the matrix above does not
   # resolve - see "BrowserKit versions" in CONTRIBUTING.md.
   browser-kit:
-    name: Test BrowserKit ${{ matrix.version }}
+    name: Test PHP 8.4, Behat 4, BrowserKit ${{ matrix.browser_kit }}, Deps ${{ matrix.deps }}
     runs-on: ubuntu-latest
 
     permissions:
@@ -263,18 +263,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        version:
-          - '6.4.0'
-          - '^6.4'
-          - '7.0.0'
-          - '^7'
-          - '8.0.0'
-          - '^8'
+        browser_kit: ['6', '7', '8']
+        deps: ['lowest', 'normal']
 
     env:
       TERM: xterm-256color
       PHP_VERSION: '8.4'
-      BROWSER_KIT_VERSION: ${{ matrix.version }}
+      BROWSER_KIT: ${{ matrix.browser_kit }}
+      DEPS: ${{ matrix.deps }}
 
     steps:
       - name: Check out code
@@ -301,7 +297,7 @@ jobs:
             export COMPOSER_AUTH="{\"github-oauth\": {\"github.com\": \"${PACKAGE_TOKEN}\"}}"
           fi
           docker compose exec -T cli composer --ansi remove --dev --no-update --no-scripts --no-plugins drevops/behat-screenshot
-          docker compose exec -e COMPOSER_AUTH -e COMPOSER_MEMORY_LIMIT=-1 -T cli composer --ansi update --prefer-dist --no-scripts --no-plugins --with "symfony/browser-kit:${BROWSER_KIT_VERSION}" --with "symfony/http-client:${BROWSER_KIT_VERSION}"
+          docker compose exec -e COMPOSER_AUTH -e COMPOSER_MEMORY_LIMIT=-1 -T cli composer --ansi update --prefer-dist $([ "${DEPS}" = "lowest" ] && echo "--prefer-lowest") --no-scripts --no-plugins --with "behat/behat:^4" --with "symfony/browser-kit:^${BROWSER_KIT}" --with "symfony/http-client:^${BROWSER_KIT}"
         env:
           PACKAGE_TOKEN: ${{ secrets.PACKAGE_TOKEN }}
 
@@ -309,7 +305,7 @@ jobs:
         run: docker compose exec -T cli vendor/bin/phpunit --no-configuration --bootstrap vendor/autoload.php tests/phpunit/src/Unit/Extension/Http
 
   docs:
-    name: Docs
+    name: Test docs
     runs-on: ubuntu-latest
 
     permissions:
@@ -363,7 +359,7 @@ jobs:
   # Holds the deployment token, so it runs actions only: no checkout, no
   # package code and no scripts from the repository.
   docs-deploy:
-    name: Docs deploy
+    name: Deploy docs
     needs: docs
     runs-on: ubuntu-latest
 
