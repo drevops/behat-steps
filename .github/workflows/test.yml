@@ -25,75 +25,8 @@ env:
 permissions: {}
 
 jobs:
-  lint:
-    name: Lint
-    runs-on: ubuntu-latest
-
-    permissions:
-      contents: read # Check out the code.
-
-    env:
-      TERM: xterm-256color
-      PHP_VERSION: '8.4'
-      DRUPAL_VERSION: '11'
-      DEPS: 'normal'
-
-    steps:
-      - name: Check out code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-
-      - name: Process the codebase to run in CI
-        run: |
-          sed -i -e "/###/d" docker-compose.yml
-          sed -i -e "s/##//" docker-compose.yml
-
-      - name: Build stack
-        run: |
-          docker compose up -d --build
-          docker cp -L . "$(docker compose ps -q cli)":/app/
-        timeout-minutes: 30
-
-      - name: Install development dependencies
-        run: |
-          if [ -n "${PACKAGE_TOKEN}" ]; then
-            export COMPOSER_AUTH="{\"github-oauth\": {\"github.com\": \"${PACKAGE_TOKEN}\"}}"
-          fi
-          # Composer plugins run in the second install, which has no token.
-          docker compose exec -e COMPOSER_AUTH -e COMPOSER_MEMORY_LIMIT=-1 -T cli composer --ansi install --prefer-dist --no-scripts --no-plugins
-          docker compose exec -e COMPOSER_MEMORY_LIMIT=-1 -T cli composer --ansi install --prefer-dist --no-scripts
-        env:
-          PACKAGE_TOKEN: ${{ secrets.PACKAGE_TOKEN }}
-
-      - name: Provision application
-        run: docker compose exec -e DRUPAL_VERSION=${DRUPAL_VERSION} -e DEPS=${DEPS} -T cli php scripts/provision.php
-
-      - name: Validate Composer configuration is normalized
-        run: docker compose exec -T cli composer normalize --dry-run
-        continue-on-error: ${{ vars.CI_COMPOSER_NORMALIZE_IGNORE_FAILURE == '1' }}
-
-      - name: Install Ahoy CLI
-        run: |
-          # The checksum belongs to this version, so update both together.
-          # renovate: datasource=github-releases depName=ahoy-cli/ahoy
-          version=3.1.0 && \
-          checksum=f7547a67c1a34f47af33cf6dba2dc550ffc24b16a8d0275bb326f52923af5913 && \
-          set -x && curl -fL -o "/usr/local/bin/ahoy" "https://github.com/ahoy-cli/ahoy/releases/download/v${version}/ahoy-bin-linux-amd64" && \
-          echo "${checksum}  /usr/local/bin/ahoy" | sha256sum -c - && \
-          chmod +x /usr/local/bin/ahoy && \
-          ahoy --version
-
-      - name: Lint code
-        run: ahoy lint
-        continue-on-error: ${{ vars.CI_LINT_IGNORE_FAILURE == '1' }}
-
-      - name: Lint documentation
-        run: ahoy lint-docs
-        continue-on-error: ${{ vars.CI_LINT_DOCS_IGNORE_FAILURE == '1' }}
-
   test:
-    name: Test PHP ${{ matrix.php_version }}, Drupal ${{ matrix.drupal_version }}, Behat ${{ matrix.behat }}, Deps ${{ matrix.deps }}${{ matrix.driver && format(', Driver {0}', matrix.driver) || '' }}
+    name: Test PHP ${{ matrix.php_version }}, Drupal ${{ matrix.drupal_version }}, Behat ${{ matrix.behat }}, Deps ${{ matrix.deps }}${{ matrix.driver && format(', Driver {0}', matrix.driver) || '' }}${{ matrix.drush && format(', Drush {0}', matrix.drush) || '' }}
     runs-on: ubuntu-latest
 
     permissions:
@@ -189,6 +122,28 @@ jobs:
             drupal_version: '12'
             behat: '4'
             deps: 'lowest'
+          # Drush versions the fixtures do not resolve on their own - see
+          # "Drush versions" in CONTRIBUTING.md.
+          - php_version: '8.3'
+            drupal_version: '11'
+            behat: '3'
+            deps: 'lowest'
+            drush: '13.0.0'
+          - php_version: '8.4'
+            drupal_version: '11'
+            behat: '3'
+            deps: 'normal'
+            drush: '14.x-dev'
+          - php_version: '8.4'
+            drupal_version: '11'
+            behat: '4'
+            deps: 'normal'
+            drush: '^15'
+          - php_version: '8.5'
+            drupal_version: '12'
+            behat: '4'
+            deps: 'normal'
+            drush: '15.0.0'
 
     env:
       TERM: xterm-256color
@@ -196,6 +151,7 @@ jobs:
       DRUPAL_VERSION: ${{ matrix.drupal_version }}
       DEPS: ${{ matrix.deps }}
       BEHAT: ${{ matrix.behat }}
+      DRUSH: ${{ matrix.drush }}
 
     steps:
       - name: Check out code
@@ -227,7 +183,7 @@ jobs:
           PACKAGE_TOKEN: ${{ secrets.PACKAGE_TOKEN }}
 
       - name: Provision application
-        run: docker compose exec -e DRUPAL_VERSION=${DRUPAL_VERSION} -e DEPS=${DEPS} -e BEHAT=${BEHAT} -T cli php scripts/provision.php
+        run: docker compose exec -e DRUPAL_VERSION=${DRUPAL_VERSION} -e DEPS=${DEPS} -e BEHAT=${BEHAT} -e DRUSH=${DRUSH} -T cli php scripts/provision.php
 
       - name: Install Ahoy CLI
         run: |
@@ -280,7 +236,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
-          name: test-artifacts-php${{ matrix.php_version }}-drupal${{ matrix.drupal_version }}-behat${{ matrix.behat }}-${{ matrix.deps }}${{ matrix.driver && format('-{0}', matrix.driver) || '' }}
+          name: test-artifacts-php${{ matrix.php_version }}-drupal${{ matrix.drupal_version }}-behat${{ matrix.behat }}-${{ matrix.deps }}${{ matrix.driver && format('-{0}', matrix.driver) || '' }}${{ matrix.drush && format('-drush{0}', matrix.drush) || '' }}
           path: .logs
           include-hidden-files: true
           retention-days: 30

@@ -47,12 +47,12 @@ class EnvironmentConfigTest extends UnitTestCase {
   /**
    * Tests the setup steps of a CI job.
    *
-   * @param string $job
-   *   The job.
+   * @param string $name
+   *   The workflow file and the job.
    */
   #[DataProvider('dataProviderJobSetup')]
-  public function testJobSetup(string $job): void {
-    $scripts = array_column(Yaml::decode($this->readFile('.github/workflows/test.yml'))['jobs'][$job]['steps'], 'run');
+  public function testJobSetup(string $name): void {
+    $scripts = array_column($this->readWorkflowJobs()[$name]['steps'], 'run');
     $script = implode("\n", $scripts);
 
     preg_match_all('/^.*COMPOSER_AUTH .*composer .*$/m', $script, $installs);
@@ -68,8 +68,8 @@ class EnvironmentConfigTest extends UnitTestCase {
   }
 
   public static function dataProviderJobSetup(): \Iterator {
-    yield 'lint' => ['lint'];
-    yield 'test' => ['test'];
+    yield 'lint' => ['lint.yml lint'];
+    yield 'test' => ['test.yml test'];
   }
 
   public function testJobsThatRunPackageCodeHoldNoDeploymentAccess(): void {

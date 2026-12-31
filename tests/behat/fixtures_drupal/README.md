@@ -126,31 +126,7 @@ Ensures Drupal code is installed in the correct `web/` subdirectories.
 ```
 Configures Drupal scaffold files to be placed in `web/` directory.
 
-#### 5. Scripts: drupal-post-install
-```json
-"scripts": {
-    "drupal-post-install": [
-        "drush -r web config-set system.site uuid 5b4646a8-ed7b-453c-b5b6-78196271f41b -y --uri=http://nginx",
-        "drush -r web ev \"\\Drupal::entityTypeManager()->getStorage('shortcut_set')->load('default')->delete();\" --uri=http://nginx || true",
-        "drush -r web updb -y --uri=http://nginx",
-        "drush -r web cim --source=../config/sync -y --uri=http://nginx",
-        "drush -r web entity:delete node --bundle=draggableviews_demo -y --uri=http://nginx",
-        "drush -r web cr -y --uri=http://nginx",
-        "drush -r web pm:enable mysite_core -y --uri=http://nginx"
-    ]
-}
-```
-
-**What it does:**
-1. Sets the site UUID to match exported configuration
-2. Deletes the default shortcut set (prevents import conflicts)
-3. Runs database updates (`updb`)
-4. Imports all configuration from `config/sync/` (`cim`)
-5. Deletes the sample nodes the `draggableviews_demo` module creates on install (scenarios expect a site with no content)
-6. Clears cache (`cr`)
-7. Enables the `mysite_core` custom module
-
-#### 6. Config: allow-plugins
+#### 5. Config: allow-plugins
 ```json
 "config": {
     "allow-plugins": {
@@ -214,17 +190,15 @@ Located at `scripts/composer/ScriptHandler.php`, this class automates setup:
 
 ### Initial Setup
 
-1. **Install dependencies:**
-   ```bash
-   cd tests/behat/fixtures_drupal/d11
-   composer install
-   ```
+Run `ahoy provision` to build the site in `build/`. After [scripts/provision.php](../../../scripts/provision.php) installs the dependencies and Drupal, it does the following through Drush:
 
-2. **Run post-install automation:**
-   ```bash
-   composer drupal-post-install
-   ```
-   This imports all configuration and enables the custom module.
+1. On Drupal 11, deletes the default shortcut set, which prevents import conflicts
+2. Sets the site UUID to match the exported configuration
+3. Runs database updates
+4. Imports all configuration from `config/sync/`
+5. Deletes the sample nodes the `draggableviews_demo` module creates on install, because the scenarios expect a site with no content
+6. Clears the cache
+7. Enables the `mysite_core` custom module
 
 ### Updating Fixtures
 
@@ -255,7 +229,7 @@ If a new test requires additional Drupal modules:
    In `d12/composer.json`, also add the module to `extra.drupal-lenient.allowed-list` if its `drupal/core` requirement excludes Drupal 12.
 
 2. **Enable in configuration:**
-   The module will be enabled after `composer drupal-post-install` imports config from `config/sync/core.extension.yml`
+   The module will be enabled after `ahoy provision` imports config from `config/sync/core.extension.yml`
 
 3. **Export any configuration:**
    If the module provides configuration, export it to `config/sync/`
@@ -276,7 +250,7 @@ The core constraint names each minor rather than `^11` or `^12`, so each minor m
 
 Some contrib modules have no stable release declaring `drupal/core ^12`, so `d12/composer.json` declares `mglaman/composer-drupal-lenient` and lists every contrib module whose `drupal/core` requirement excludes Drupal 12 under `extra.drupal-lenient.allowed-list`. The plugin strips the core constraint from those modules. A module added to `require` or `require-dev` goes on that list at the same time if its requirement excludes Drupal 12, along with any contrib module it pulls in transitively whose requirement does too. A module comes off the list once the oldest release its constraint allows declares `^12`.
 
-The fixture installs Drush 15, whose commands run through `vendor/bin/dr`. The Drupal 11 fixture installs Drush 13, whose commands run through `vendor/bin/drush`. `ahoy drush` picks the right one.
+The fixture installs Drush 15, whose commands run through `vendor/bin/dr`. The Drupal 11 fixture installs Drush 13, whose commands run through `vendor/bin/drush`. `ahoy drush` picks the right one. Set `DRUSH` to provision either fixture with another Drush, as [Drush versions](../../../CONTRIBUTING.md#drush-versions) describes.
 
 Drupal 12 ships without Olivero, Claro and Search, so the fixture installs `drupal/olivero`, `drupal/claro` and `drupal/search` from contrib. The machine names are unchanged, so `d12/config/sync` imports them as before. The scenarios need all 3: blocks are placed in Olivero's regions, the admin pages run on Claro, and `mysite_core` sets a cookie when the search block builds for a logged-in user. Core has no Toolbar either, and no scenario needs it, so the fixture leaves it out rather than switching to Navigation. It has no Syndicate block, so the fixture places none.
 
@@ -285,7 +259,7 @@ The Drupal 12 release package leaves out core's test files, and the PHPUnit boot
 ## Testing Flow
 
 1. **Fixture build**: `ahoy build` installs Drupal in `build/` using fixtures
-2. **Configuration import**: `composer drupal-post-install` imports all config
+2. **Configuration import**: `scripts/provision.php` imports all config
 3. **Module enable**: `mysite_core` module is enabled with test hooks
 4. **BDD tests run**: Behat scenarios use the fully configured Drupal site
 5. **Update fixtures**: Changes exported back to fixtures for reproducibility

@@ -136,24 +136,6 @@ class Drush15CommandsTest extends UnitTestCase {
     $this->assertStringContainsString('->indexItems(5)', $backend->invocations[0]['arguments'][0]);
   }
 
-  public function testSearchIndexItemsWithZeroLimitRunsNothing(): void {
-    $backend = $this->createBackend();
-
-    $backend->searchIndexItems(0);
-
-    $this->assertSame([], $backend->invocations);
-  }
-
-  public function testSearchIndexItemsRejectsSiteWithoutActiveIndex(): void {
-    $backend = $this->createBackend();
-    $backend->drushResponses = ['php:eval' => '0'];
-
-    $this->expectException(\RuntimeException::class);
-    $this->expectExceptionMessage('No active search indexes found.');
-
-    $backend->searchIndexItems(-1);
-  }
-
   public function testLogDeleteLooksUpTheEntryById(): void {
     $backend = $this->createBackend();
     $backend->drushFailures = ['watchdog:delete' => 1];

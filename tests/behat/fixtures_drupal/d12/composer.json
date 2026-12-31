@@ -177,14 +177,6 @@
         "post-install-cmd": [
             "DrupalComposer\\DrupalScaffold\\Plugin::scaffold",
             "DrupalProject\\composer\\ScriptHandler::createRequiredFiles"
-        ],
-        "drupal-post-install": [
-            "dr config:set system.site uuid 5b4646a8-ed7b-453c-b5b6-78196271f41b --no-interaction --url=http://nginx",
-            "dr updatedb --no-interaction --url=http://nginx",
-            "dr config:import --yes --url=http://nginx",
-            "dr entity:delete node --bundle=draggableviews_demo --no-interaction --url=http://nginx",
-            "dr cache:rebuild --url=http://nginx",
-            "dr pm:install mysite_core --yes --url=http://nginx"
         ]
     }
 }

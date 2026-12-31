@@ -507,21 +507,42 @@ class ProvisionTest extends UnitTestCase {
   }
 
   /**
-   * Assert that each Drupal major runs Drush through the binary it installs.
+   * Assert that each Drush major runs through the binary it installs.
    *
-   * @param string $drupal_version
-   *   The Drupal major the build installs.
-   * @param non-empty-string $expected
-   *   The expected end of the command.
+   * @param string $file
+   *   A source file the Drush major ships.
+   * @param string $expected
+   *   The expected command, relative to the vendor directory.
    */
   #[DataProvider('dataProviderDrushCommandNamesTheBinary')]
-  public function testDrushCommandNamesTheBinary(string $drupal_version, string $expected): void {
-    $this->assertStringEndsWith($expected, provision_drush_command($drupal_version));
+  public function testDrushCommandNamesTheBinary(string $file, string $expected): void {
+    $this->writeFixture('vendor/drush/drush/src/' . $file, '');
+
+    $this->assertSame(static::$tmp . '/vendor' . $expected, provision_drush_command(static::$tmp . '/vendor'));
   }
 
   public static function dataProviderDrushCommandNamesTheBinary(): \Iterator {
-    yield 'Drupal 11' => ['11', '/build/web --uri=http://nginx'];
-    yield 'Drupal 12' => ['12', '/vendor/bin/dr --url=http://nginx'];
+    yield 'Drush 13 and 14' => ['Drush.php', '/bin/drush -r /app/build/web --uri=http://nginx'];
+    yield 'Drush 15' => ['Doctor/autoload_file.php', '/bin/dr --url=http://nginx'];
+  }
+
+  /**
+   * Assert that a Drush constraint brings the requirements of its major.
+   *
+   * @param string $constraint
+   *   The Drush constraint.
+   * @param string $expected
+   *   The expected command.
+   */
+  #[DataProvider('dataProviderDrushRequireCommandReplacesTheConstraint')]
+  public function testDrushRequireCommandReplacesTheConstraint(string $constraint, string $expected): void {
+    $this->assertSame($expected, provision_drush_require_command($constraint));
+  }
+
+  public static function dataProviderDrushRequireCommandReplacesTheConstraint(): \Iterator {
+    yield 'exact version' => ['13.0.0', "composer require --no-update 'drush/drush:13.0.0'"];
+    yield 'development branch' => ['14.x-dev', "composer require --no-update 'drush/drush:14.x-dev' 'grasmash/yaml-cli:4.x-dev'"];
+    yield 'range' => ['^15', "composer require --no-update 'drush/drush:^15'"];
   }
 
   public function testAppendSettingsAppendsTheOverrides(): void {

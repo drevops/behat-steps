@@ -14,6 +14,8 @@
  * - BEHAT: Behat major the build resolves to. Defaults to '3'.
  * - DEPS: 'lowest' resolves Composer to the lowest stable versions, any other
  *   value resolves to the newest. Defaults to 'normal'.
+ * - DRUSH: Constraint of the Drush to install, such as '13.0.0', in place of
+ *   the one the fixture declares. Defaults to the fixture's own.
  * - GITHUB_TOKEN: Written to the build's auth.json when set.
  * - DREVOPS_DEBUG: Set to any value to print each command before it runs.
  *
@@ -36,11 +38,6 @@ const PROVISION_BUILD_DIR = PROVISION_PACKAGE_ROOT . '/build';
  * Absolute path to the fixture site's docroot.
  */
 const PROVISION_WEB_ROOT = PROVISION_BUILD_DIR . '/web';
-
-/**
- * Absolute path to the binaries the build installs.
- */
-const PROVISION_BIN_DIR = PROVISION_BUILD_DIR . '/vendor/bin';
 
 /**
  * The URI the fixture site answers on.
@@ -78,6 +75,16 @@ const PROVISION_TEST_RUNNER_PACKAGES = [
 ];
 
 /**
+ * Requirements a Drush major adds to the fixture, keyed by the major.
+ *
+ * Composer reads a stability flag from the root package only, so a development
+ * version that Drush requires is declared by the fixture too.
+ */
+const PROVISION_DRUSH_REQUIREMENTS = [
+  14 => ['grasmash/yaml-cli:4.x-dev'],
+];
+
+/**
  * Drupal's own test namespaces.
  *
  * Drupal registers them from its PHPUnit bootstrap rather than from a
@@ -110,6 +117,22 @@ const PROVISION_DRUPAL_TEST_NAMESPACE_ROOT = 'web/core/tests/Drupal/';
  * confirmed against an entity that core does not ship.
  */
 const PROVISION_FIXTURE_CONTENT_TYPE = 'landing_page';
+
+/**
+ * Drush commands that bring an installed site to the fixture's state.
+ *
+ * Every supported Drush major registers these names and options.
+ */
+const PROVISION_SITE_COMMANDS = [
+  'config:set system.site uuid 5b4646a8-ed7b-453c-b5b6-78196271f41b --no-interaction',
+  'updatedb --no-interaction',
+  'config:import --yes',
+  // The 'draggableviews_demo' module creates sample nodes on install, and the
+  // scenarios expect a site with no content.
+  'entity:delete node --bundle=draggableviews_demo --no-interaction',
+  'cache:rebuild',
+  'pm:install mysite_core --yes',
+];
 
 /**
  * Config overrides appended to the fixture site's settings.php.
@@ -158,9 +181,9 @@ function provision(): void {
   $drupal_version = provision_env('DRUPAL_VERSION', '11');
   $behat = provision_env('BEHAT', '3');
   $deps = provision_env('DEPS', 'normal');
+  $drush_constraint = provision_env('DRUSH', '');
 
   $fixture_dir = PROVISION_PACKAGE_ROOT . '/tests/behat/fixtures_drupal/d' . $drupal_version;
-  $drush = provision_drush_command($drupal_version);
 
   echo sprintf('==> Starting provisioning of fixture Drupal %s site on Behat %s.%s', $drupal_version, $behat, PHP_EOL);
 
@@ -207,6 +230,11 @@ function provision(): void {
     }
   }
 
+  if ($drush_constraint !== '') {
+    echo '  > Requiring Drush ' . $drush_constraint . '.' . PHP_EOL;
+    provision_run(provision_drush_require_command($drush_constraint));
+  }
+
   if (provision_is_lenient($drupal_version)) {
     // A plugin takes part in a solve only once installed, and the fixture has
     // no solution until this one relaxes the contrib core constraints.
@@ -227,6 +255,13 @@ function provision(): void {
     echo sprintf('    Widened %d extension(s).%s', $widened, PHP_EOL);
   }
 
+  if ($drush_constraint !== '' && !is_file(PROVISION_BUILD_DIR . '/vendor/drush/drush/src/Formatters/FormatterTrait.php')) {
+    // The Testmode commands use this trait, and Drush cannot load them on a
+    // version without it. No scenario runs them.
+    echo '  > Removing the Testmode commands that this Drush version cannot load.' . PHP_EOL;
+    provision_run('rm -Rf ' . PROVISION_WEB_ROOT . '/modules/contrib/testmode/src/Drush');
+  }
+
   echo '  > Running post-install-cmd.' . PHP_EOL;
   provision_run('composer run-script post-install-cmd');
 
@@ -236,8 +271,17 @@ function provision(): void {
   echo '  > Appending fixture config overrides to settings.php.' . PHP_EOL;
   provision_append_settings(PROVISION_WEB_ROOT . '/sites/default/settings.php');
 
-  echo '  > Running post-install commands defined in the composer.json for each specific fixture.' . PHP_EOL;
-  provision_run('composer run-script drupal-post-install');
+  echo '  > Importing the fixture configuration.' . PHP_EOL;
+  $drush = provision_drush_command(PROVISION_BUILD_DIR . '/vendor');
+
+  if (!provision_is_lenient($drupal_version)) {
+    // The configuration import fails while the default shortcut set exists.
+    provision_run($drush . ' php:eval ' . escapeshellarg("\\Drupal::entityTypeManager()->getStorage('shortcut_set')->load('default')->delete();"), [], TRUE);
+  }
+
+  foreach (PROVISION_SITE_COMMANDS as $command) {
+    provision_run($drush . ' ' . $command);
+  }
 
   echo '  > Verifying the fixture configuration was imported.' . PHP_EOL;
   // The JSON output repeats the config name in its key, so the quoted value is
@@ -536,20 +580,39 @@ function provision_is_lenient(string $drupal_version): bool {
 /**
  * Builds the command that runs a Drush command against the fixture site.
  *
- * The Drupal 12 fixture installs Drush 15, which runs through Drupal's 'dr'.
+ * Drush 15 runs through Drupal's 'dr' and ships no application class.
  *
- * @param string $drupal_version
- *   The Drupal major the build installs.
+ * @param string $vendor_dir
+ *   Absolute path to the vendor directory Drush is installed into.
  *
  * @return string
  *   The command, to be followed by a Drush command.
  */
-function provision_drush_command(string $drupal_version): string {
-  if ((int) $drupal_version >= PROVISION_DRUPAL_NEXT_MAJOR) {
-    return PROVISION_BIN_DIR . '/dr --url=' . PROVISION_SITE_URI;
+function provision_drush_command(string $vendor_dir): string {
+  if (is_file($vendor_dir . '/drush/drush/src/Drush.php')) {
+    return $vendor_dir . '/bin/drush -r ' . PROVISION_WEB_ROOT . ' --uri=' . PROVISION_SITE_URI;
   }
 
-  return PROVISION_BIN_DIR . '/drush -r ' . PROVISION_WEB_ROOT . ' --uri=' . PROVISION_SITE_URI;
+  return $vendor_dir . '/bin/dr --url=' . PROVISION_SITE_URI;
+}
+
+/**
+ * Builds the command that replaces the Drush constraint of the fixture.
+ *
+ * "--with" only narrows a constraint, and a Drush version under test can be
+ * outside the range the fixture declares.
+ *
+ * @param string $constraint
+ *   The Drush constraint.
+ *
+ * @return string
+ *   The command.
+ */
+function provision_drush_require_command(string $constraint): string {
+  $major = (int) ltrim($constraint, '^~');
+  $requirements = ['drush/drush:' . $constraint, ...PROVISION_DRUSH_REQUIREMENTS[$major] ?? []];
+
+  return 'composer require --no-update ' . implode(' ', array_map(escapeshellarg(...), $requirements));
 }
 
 /**
