@@ -98,7 +98,7 @@ GitHub Actions tests every pull request and publishes the documentation site. Pa
 - sinks: outgoing HTTP requests
 
 ### S5 CI and release
-- paths: `.github/workflows/**`, `scripts/**`, `docs.php`, `composer.json`
+- paths: `.github/workflows/**`, `scripts/**`, `docs.php`, `docs/scripts/**`, `docs/src/versions.js`, `composer.json`
 - reached by: P2, P4
 - input: the code of a pull request into `main` or a maintenance branch, the repository's tags, which decide the 2 versions the documentation site is built from, and the built documentation site, which passes from the build job to the deployment job as an artifact of the same workflow run
 - invariants:
