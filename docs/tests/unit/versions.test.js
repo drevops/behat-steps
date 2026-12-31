@@ -147,10 +147,11 @@ describe('versionSettings', () => {
   });
 
   test.each([
-    { name: '4.x under a 5.x site', env: {}, own: '5.x', other: '4.x', path: 'v4', banner: 'none' },
-    { name: '5.x under a 4.x site', env: { DOCS_BRANCH: '4.x' }, own: '4.x', other: '5.x', path: 'v5', banner: 'unreleased' },
-  ])('serves $name', ({ env, own, other, path: route, banner }) => {
-    write(docsDir, 'versioned_files.json', JSON.stringify({ name: other, ref: 'the-tag', files: ['a.md'] }));
+    { name: '4.x under a 5.x site', env: {}, own: '5.x', other: '4.x', ref: '4.5.0', path: 'v4', banner: 'none' },
+    { name: 'a 5.x pre-release under a 4.x site', env: { DOCS_BRANCH: '4.x' }, own: '4.x', other: '5.x', ref: '5.0.0-rc1', path: 'v5', banner: 'unreleased' },
+    { name: 'a stable 5.x under a 4.x site', env: { DOCS_BRANCH: '4.x' }, own: '4.x', other: '5.x', ref: '5.0.0', path: 'v5', banner: 'none' },
+  ])('serves $name', ({ env, own, other, ref, path: route, banner }) => {
+    write(docsDir, 'versioned_files.json', JSON.stringify({ name: other, ref, files: ['a.md'] }));
 
     expect(versionSettings(env, docsDir)).toEqual({
       docs: {
@@ -161,7 +162,7 @@ describe('versionSettings', () => {
           [other]: { label: other, path: route, banner, badge: true },
         },
       },
-      links: [{ contentDir: path.join(docsDir, 'versioned_docs', `version-${other}`), ref: 'the-tag', files: ['a.md'] }],
+      links: [{ contentDir: path.join(docsDir, 'versioned_docs', `version-${other}`), ref, files: ['a.md'] }],
       navbarItems: [{ type: 'docsVersionDropdown', position: 'right' }],
     });
   });

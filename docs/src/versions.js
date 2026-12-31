@@ -110,9 +110,9 @@ export const versionSettings = (env, docsDir) => {
       lastVersion: 'current',
       versions: {
         current: { label: `${own}.x`, banner: 'none', badge: false },
-        // The 'unmaintained' banner of Docusaurus doesn't fit an older major,
-        // which can still receive fixes.
-        [name]: { label: name, path: `v${other}`, banner: other > own ? 'unreleased' : 'none', badge: true },
+        // Only a pre-release has a suffix. The 'unmaintained' banner of
+        // Docusaurus doesn't fit an older major, which can still receive fixes.
+        [name]: { label: name, path: `v${other}`, banner: ref.includes('-') ? 'unreleased' : 'none', badge: true },
       },
     },
     links: [{ contentDir: path.join(docsDir, 'versioned_docs', `version-${name}`), ref, files }],

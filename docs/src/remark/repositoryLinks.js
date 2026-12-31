@@ -25,7 +25,7 @@ const decode = (target) => {
 // doesn't exist.
 const findKind = (repositoryRoot, relative, files) => {
   if (files) {
-    const isDirectory = files.some((name) => name.startsWith(`${relative}/`));
+    const isDirectory = relative === '' || files.some((name) => name.startsWith(`${relative}/`));
 
     return files.includes(relative) ? 'blob' : (isDirectory ? 'tree' : null);
   }

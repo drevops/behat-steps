@@ -90,6 +90,7 @@ describe('repositoryLinks', () => {
     test.each([
       { name: 'a file the checkout lacks', url: '../../../REMOVED.md#top', expected: 'https://github.com/drevops/behat-steps/blob/4.4.0/REMOVED.md#top' },
       { name: 'a directory the checkout lacks', url: '../../../src/Old', expected: 'https://github.com/drevops/behat-steps/tree/4.4.0/src/Old' },
+      { name: 'the repository root', url: '../../../', expected: 'https://github.com/drevops/behat-steps/tree/4.4.0/' },
     ])('links $name at the ref of the version', ({ url, expected }) => {
       expect(rewrite(url, { options, file: VERSION_PAGE })).toBe(expected);
     });

@@ -20,9 +20,11 @@ To release a version:
 2. Check the tag. The draft proposes the next minor version, such as `5.1.0`. Change the tag for a patch or a major release. `main` holds the 5.0 line, so the first stable version you release from it is `5.0.0`.
 3. Optional: Edit the release notes.
 4. Click **Publish release**. GitHub creates the tag.
-5. On the **Actions** tab, open the `Release docs` run for the tag. Confirm that it passes and that the footer of [behat-steps.drevops.com](https://behat-steps.drevops.com) shows the new version. The docs of a pre-release are under `/v5`, and the footer keeps the newest stable version.
+5. On the **Actions** tab, open the `Release docs` run for the tag. Confirm that it passes and that the footer of [behat-steps.drevops.com](https://behat-steps.drevops.com) shows the new version.
 
-To release a pre-release, set a tag with a suffix such as `5.0.0-rc1` and select **Set as a pre-release**.
+To release a pre-release, set a tag with a suffix such as `5.0.0-rc1` and select **Set as a pre-release**. The site publishes the docs of a pre-release only until its major version has a stable release. So the docs of `5.0.0-rc1` are at `/v5`, and a `5.1.0-rc1` tag leaves the 5.0 docs in place.
+
+Before the first 5.0 pre-release, release a 4.x version newer than `4.4.0`. The newest stable release builds the site, and `4.4.0` can't add the docs of another major version.
 
 ## Release a maintenance version
 
