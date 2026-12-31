@@ -267,24 +267,27 @@ class ProvisionTest extends UnitTestCase {
   }
 
   /**
-   * Assert that the install narrows the Behat constraint to the build's major.
+   * Assert that the install narrows Behat and Drush to the build's majors.
    *
    * @param string $deps
    *   The dependency resolution the build asks for.
    * @param string $behat
    *   The Behat major the build resolves to.
+   * @param string $drush_major
+   *   The Drush major the build resolves to.
    * @param string $expected
    *   The command.
    */
-  #[DataProvider('dataProviderInstallCommandNarrowsBehat')]
-  public function testInstallCommandNarrowsBehat(string $deps, string $behat, string $expected): void {
-    $this->assertSame($expected, provision_install_command($deps, $behat));
+  #[DataProvider('dataProviderInstallCommandNarrowsTheMajors')]
+  public function testInstallCommandNarrowsTheMajors(string $deps, string $behat, string $drush_major, string $expected): void {
+    $this->assertSame($expected, provision_install_command($deps, $behat, $drush_major));
   }
 
-  public static function dataProviderInstallCommandNarrowsBehat(): array {
+  public static function dataProviderInstallCommandNarrowsTheMajors(): array {
     return [
-      'normal' => ['normal', '3', "composer update --with='behat/behat:^3'"],
-      'lowest' => ['lowest', '4', "composer update --prefer-lowest --prefer-stable --with='behat/behat:^4'"],
+      'normal' => ['normal', '3', '', "composer update --with='behat/behat:^3'"],
+      'lowest' => ['lowest', '4', '', "composer update --prefer-lowest --prefer-stable --with='behat/behat:^4'"],
+      'Drush major' => ['normal', '3', '13', "composer update --with='behat/behat:^3' --with='drush/drush:^13'"],
     ];
   }
 

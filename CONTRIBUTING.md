@@ -953,7 +953,7 @@ Each Behat 4 leg provisions the fixture with `BEHAT=4`. [scripts/provision.php](
 
 On Drupal 11 the script removes `dvdoug/behat-code-coverage` from a Behat 4 build. [behat.php](behat.php) registers the coverage extension only when it is installed.
 
-Every leg names all the values it runs with, as in `Test PHP 8.3, Behat 3, Drupal 11, Drush 13, Deps normal, Driver Selenium`, so a check name says what it covered without a lookup. A leg without its own `drush` key shows only the Drush major. When a fixture moves to another Drush major, update the name in [test.yml](.github/workflows/test.yml) and the required checks of the branch.
+Every leg names all the values it runs with, as in `Test PHP 8.3, Behat 3, Drupal 11, Drush 13, Deps normal, Driver Selenium`, so a check name says what it covered without a lookup. The name prints the values of the matrix in [test.yml](.github/workflows/test.yml), so every leg sets all of them, in the order of the name. When you add a leg or change a value, update the required checks of the branch.
 
 `BEHAT` reaches the container through `ahoy`, so set it to provision the fixture for Behat 4 locally, then run the suite:
 
@@ -975,7 +975,7 @@ The fixtures install the newest Drush of a major: Drupal 11 installs Drush 13 an
 | `Drush ^15` | 11 | The newest Drush 15 on Drupal 11.5, the oldest Drupal it accepts |
 | `Drush 15.0.0` | 12 | The oldest Drush 15 |
 
-Each of these legs sets `DRUSH` to a Composer constraint, and [scripts/provision.php](scripts/provision.php) puts it in place of the constraint in the fixture's `composer.json`. A leg without `DRUSH` keeps the fixture's own. To run the suite on another Drush locally, set the variable when you provision the fixture:
+Each of these legs sets `DRUSH` to a Composer constraint, and [scripts/provision.php](scripts/provision.php) puts it in place of the constraint in the fixture's `composer.json`. The other legs set `DRUSH` to a major, such as `13`, which narrows the fixture's own constraint to that major. To run the suite on another Drush locally, set the variable when you provision the fixture:
 
 ```bash
 DRUSH=13.8.0 ahoy provision
