@@ -128,6 +128,34 @@ class Drush14CommandsTest extends UnitTestCase {
     yield 'a uid that is not a number' => [['name' => 'alice', 'uid' => '7; drop'], '{}', sprintf($template, '7; drop', '7; drop')];
   }
 
+  public function testSearchIndexItemsPassesTheLimit(): void {
+    $backend = $this->createBackend(new ExperimentalRegistry());
+    $backend->drushResponses = ['php:eval' => '1'];
+
+    $backend->searchIndexItems(5);
+
+    $this->assertSame(['php:eval'], array_column($backend->invocations, 'command'));
+    $this->assertStringContainsString('->indexItems(5)', $backend->invocations[0]['arguments'][0]);
+  }
+
+  public function testSearchIndexItemsWithZeroLimitRunsNothing(): void {
+    $backend = $this->createBackend(new ExperimentalRegistry());
+
+    $backend->searchIndexItems(0);
+
+    $this->assertSame([], $backend->invocations);
+  }
+
+  public function testSearchIndexItemsRejectsSiteWithoutActiveIndex(): void {
+    $backend = $this->createBackend(new ExperimentalRegistry());
+    $backend->drushResponses = ['php:eval' => '0'];
+
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage('No active search indexes found.');
+
+    $backend->searchIndexItems(-1);
+  }
+
   /**
    * Creates a backend running the Drush 14 commands with the given registry.
    */

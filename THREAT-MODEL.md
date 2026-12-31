@@ -73,7 +73,7 @@ GitHub Actions tests every pull request and publishes the documentation site. Pa
   - I23 A saved value in a field cell adds no value, column or reference syntax. Enforced: `src/Steps/Helper/Drupal/EntityLifecycleTrait.php` `entityLifecycleParseFields` and, for a compound cell of a file field, `src/Steps/Helper/Drupal/FixtureFileTrait.php` `fixtureFileExpandSavedCell`. Both put placeholders in place of the saved values through `src/Steps/Helper/Web/SavedValueTrait.php` `savedValueExtract`.
   - I33 A password reaches Drush through the standard input of the process, never through an argument. The code that reads it is constant. When the command receives no input, the step fails. Enforced: `src/Backend/Drupal/Drush/Commands.php` `changePassword`, `src/Backend/Drupal/DrushBackend.php` `drushResultWithInput`.
   - I24 A Drush user command selects the account by its ID when the stub holds one, and rejects a name with a comma otherwise. Enforced: `src/Backend/Drupal/Drush/Commands.php` `buildUserLookup`.
-  - I29 On Drush 15, some operations send generated PHP to `php:eval` on the site under test. A module name enters that code only through `var_export()` and a limit only as an integer, so a saved value adds no code. Enforced: `src/Backend/Drupal/Drush15/Commands.php` `moduleIsEnabled`, `moduleIsPresent`, `searchIndexItems`.
+  - I29 On Drush 14 and later, some operations send generated PHP to `php:eval` on the site under test. A module name enters that code only through `var_export()` and a limit only as an integer, so a saved value adds no code. Enforced: `src/Backend/Drupal/Drush14/Commands.php` `searchIndexItems`, `src/Backend/Drupal/Drush15/Commands.php` `moduleIsEnabled`, `moduleIsPresent`.
   - I30 The Drush backend changes its binary only to the `dr` beside it, and only after the binary printed nothing but the Drush 15 notice. `dr` runs against the codebase it's installed in, and a site alias fails. Enforced: `src/Backend/Drupal/DrushBackend.php` `drushResult`, `resolveDoctorBinary`, `getSiteArguments`.
   - I14 A saved value isn't scanned again for `{{ name }}` tokens. Enforced: `src/Extension/Registry/SavedValueRegistry.php` `split`.
   - I15 Saved values are cleared before each scenario. Enforced: `src/Extension/Listener/BackendListener.php` `prepareScenarioBackends`.
@@ -102,9 +102,9 @@ GitHub Actions tests every pull request and publishes the documentation site. Pa
 - reached by: P2, P4
 - input: the code of a pull request, and the built documentation site, which passes from the build job to the deployment job as an artifact of the same workflow run
 - invariants:
-  - I9 Every workflow sets `permissions: {}` at the top, and each job lists the permissions it needs. Enforced: `.github/workflows/test.yml` `permissions`.
-  - I10 No workflow runs on `pull_request_target`, so a pull request from a fork gets no repository secret. Enforced: `.github/workflows/test.yml` `on`.
-  - I26 Composer plugins run without the package token, and the Ahoy binary is checked against a pinned checksum. Enforced: `.github/workflows/test.yml` `lint`, `test`, `browser-kit`.
+  - I9 Every workflow sets `permissions: {}` at the top, and each job lists the permissions it needs. Enforced: `.github/workflows/lint.yml` `permissions`, `.github/workflows/test.yml` `permissions`.
+  - I10 No workflow runs on `pull_request_target`, so a pull request from a fork gets no repository secret. Enforced: `.github/workflows/lint.yml` `on`, `.github/workflows/test.yml` `on`.
+  - I26 Composer plugins run without the package token, and the Ahoy binary is checked against a pinned checksum. Enforced: `.github/workflows/lint.yml` `lint`, `.github/workflows/test.yml` `test`, `browser-kit`.
   - I27 A job that runs npm package code holds no write permission and no secret, and a job that deploys the documentation site runs actions only. Enforced: `.github/workflows/test.yml` `docs`, `docs-deploy`, `.github/workflows/release-docs.yml` `build`, `deploy`.
 - sinks: `scripts/install-site.php`, which drops every table of the fixture database that `scripts/provision.php` names, repository secrets, the Netlify and GitHub Pages deployments, the draft release
 

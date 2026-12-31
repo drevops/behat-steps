@@ -20,6 +20,26 @@ class Commands extends BaseCommands {
   /**
    * {@inheritdoc}
    *
+   * Every enabled index indexes up to the limit, as 'search-api:index' does.
+   * That command logs at a level Drush 14 does not have, so it fails.
+   */
+  public function searchIndexItems(int $limit): void {
+    if ($limit === 0) {
+      return;
+    }
+
+    $code = '$indexes = %s::entityTypeManager()->getStorage("search_api_index")->loadByProperties(["status" => TRUE]);'
+      . ' foreach ($indexes as $index) { $index->indexItems(%d); }'
+      . ' return count($indexes);';
+
+    if ($this->evaluate(sprintf($code, \Drupal::class, $limit)) === 0) {
+      throw new \RuntimeException('No active search indexes found.');
+    }
+  }
+
+  /**
+   * {@inheritdoc}
+   *
    * 'user:cancel' can fail on an account that exists, so a failure falls back
    * to 'entity:delete', which deletes the account and, through Drupal's own
    * predelete hooks, its nodes. The fallback is experimental, so in strict
@@ -95,6 +115,30 @@ class Commands extends BaseCommands {
     }
 
     return parent::parseUserId($info);
+  }
+
+  /**
+   * Evaluates PHP code on the site and returns the value it returns.
+   *
+   * @param string $code
+   *   The code to evaluate. A value is embedded only as a PHP literal, such as
+   *   'var_export()' prints.
+   *
+   * @return mixed
+   *   The value, decoded from JSON.
+   *
+   * @throws \RuntimeException
+   *   When the command exits with a non-zero status or prints no JSON.
+   */
+  protected function evaluate(string $code): mixed {
+    $output = trim($this->drushChecked('php:eval', [$code], ['format' => 'json'])->output);
+    $value = json_decode($output, TRUE);
+
+    if ($value === NULL) {
+      throw new \RuntimeException(sprintf('Drush did not print the value of the evaluated code. Output: %s', $output));
+    }
+
+    return $value;
   }
 
 }

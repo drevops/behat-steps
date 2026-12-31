@@ -570,7 +570,7 @@ A capability sits at the root of `src/Backend` when any backend may provide it, 
 | `RequestEnvironment` | yes | The environment of each command |
 | `Role` | yes | `role:create`, `role:perm:add` and `role:delete` |
 | `SearchApi` | in-process | Indexing 1 entity reaches the Search API of the process |
-| `SearchIndex` | yes | `search-api:index` |
+| `SearchIndex` | yes | `search-api:index`, or `php:eval` on Drush 14 and later, where that command fails or is missing |
 | `State` | yes | `state:get`, `state:set` and `state:delete`; no command separates a stored NULL from an absent key, which the Drush backend documents on `stateExists()` |
 | `Term` | in-process | No command creates a term |
 | `User` | yes | `user:create`, `user:block`, `user:cancel`, `user:role:add`, `role:list`, `user:information` and `user:login`, and `php:eval` for a password; `createUser()` rejects any other value with `UnsupportedBackendActionException`. On Drush 14 only, a failed `user:cancel` falls back to `entity:delete` as an experimental code path |
@@ -917,7 +917,7 @@ To step through a Behat run in your IDE:
 
 ## Continuous integration
 
-[.github/workflows/test.yml](.github/workflows/test.yml) runs 5 jobs. The test matrix runs the unit, kernel and Behat suites, and BrowserKit runs the HTTP client tests on more versions of 1 dependency. Lint checks the code and the generated pages. Docs builds and tests the documentation site, and Docs deploy publishes it to Netlify. [.github/workflows/audit.yml](.github/workflows/audit.yml) runs the security scans described in [Audit](#audit).
+[.github/workflows/lint.yml](.github/workflows/lint.yml) checks the code and the generated pages. [.github/workflows/test.yml](.github/workflows/test.yml) runs 4 jobs. The test matrix runs the unit, kernel and Behat suites, and BrowserKit runs the HTTP client tests on more versions of 1 dependency. Docs builds and tests the documentation site, and Docs deploy publishes it to Netlify. [.github/workflows/audit.yml](.github/workflows/audit.yml) runs the security scans described in [Audit](#audit).
 
 Every workflow sets `permissions: {}` at the top, so its token starts with no access. Give each job you add its own `permissions` block with only the scopes it uses, and a comment on each scope. Check out code with `persist-credentials: false`, and install Composer dependencies with `--no-scripts` and npm dependencies with `--ignore-scripts`.
 
@@ -937,6 +937,7 @@ The matrix runs these legs:
 | `chrome_headless` x Drupal 11 x `normal`: PHP 8.3 and 8.5 on Behat 3, PHP 8.4 on Behat 4 | The steps drive a browser without Selenium, over the Chrome DevTools Protocol, on both Behat majors. That browser driver is Drupal-version independent, so the 3 legs take their breadth from the PHP axis, 1 version each. All 3 run on `normal` deps. |
 | PHP 8.3 / 8.4 / 8.5 x Drupal 11 x `normal` / `lowest` x Behat 4 | The same unit, kernel and Behat suites pass on Behat 4. See [Behat 4 legs](#behat-4-legs). |
 | PHP 8.5 x Drupal 12 x `normal` / `lowest` x Behat 4 | The newest core major, on a patched contrib set. See [Drupal versions](#drupal-versions). |
+| `Drush 13.0.0`, `Drush 14.x-dev` and `Drush ^15` on Drupal 11, and `Drush 15.0.0` on Drupal 12 | The Drush backend works on the Drush versions the other legs don't install. See [Drush versions](#drush-versions). |
 
 The unit and kernel suites run on every leg except the `chrome_headless` legs, which a Behat profile drives. A profile changes how the Behat suite runs and not what PHPUnit covers.
 
@@ -963,6 +964,26 @@ ahoy test-bdd
 
 Run `ahoy provision` to switch back to Behat 3.
 
+### Drush versions
+
+The fixtures install the newest Drush of a major: Drupal 11 installs Drush 13 and Drupal 12 installs Drush 15. 4 more legs install the versions the fixtures leave out:
+
+| Leg | Drupal | What it covers |
+|---|---|---|
+| `Drush 13.0.0` | 11 | The oldest supported Drush, on `lowest` deps, because it can't cancel a user on Drupal 11.5 |
+| `Drush 14.x-dev` | 11 | The Drush 14 development branch, which has no tagged release |
+| `Drush ^15` | 11 | The newest Drush 15 on Drupal 11.5, the oldest Drupal it accepts |
+| `Drush 15.0.0` | 12 | The oldest Drush 15 |
+
+Each of these legs sets `DRUSH` to a Composer constraint, and [scripts/provision.php](scripts/provision.php) puts it in place of the constraint in the fixture's `composer.json`. A leg without `DRUSH` keeps the fixture's own. To run the suite on another Drush locally, set the variable when you provision the fixture:
+
+```bash
+DRUSH=13.8.0 ahoy provision
+ahoy test-bdd
+```
+
+Drush 14 needs PHP 8.4, so set `PHP_VERSION=8.4` and run `ahoy build` in place of `ahoy provision` for it. Run `ahoy provision` to switch back to the fixture's own Drush.
+
 ### Drupal versions
 
 Each major has its own fixture directory under [tests/behat/fixtures_drupal](tests/behat/fixtures_drupal), addressed as `d${DRUPAL_VERSION}`, and `DRUPAL_VERSION` defaults to `11` everywhere it is read. Renovate leaves Composer major updates alone, so moving to a new core major is a deliberate change.
@@ -984,7 +1005,7 @@ Building the Drupal 12 fixture takes 4 requirements the Drupal 11 fixture doesn'
 
 The fixtures also split the 2 majors of `drupal/testmode` that `TestmodeTrait` supports: Drupal 11 installs 2.x and Drupal 12 installs 3.x. Their `config/sync` differs to match. 2.x keeps its views and patterns in `testmode.settings`, and 3.x keeps them in `testmode.filter.*` entities. A scenario that needs a 3.x feature carries `@test-drupal:12`.
 
-The Drush backend supports Drush 13 and newer. It runs each command by its canonical colon-separated name, such as `pm:install` or `core:cron`, which every supported release registers, and never by a legacy alias such as `pm-enable` or `cron`. `DrushBackendMethodsTest` fails a command issued in any other form, and the `@backend:drush` scenarios run the cache, cron and user commands against the Drush each fixture installs. Drupal 11 installs Drush 13 and Drupal 12 installs Drush 15, so the scenarios cover both `drush` and `dr`. Unit tests alone cover the Drush 14 commands.
+The Drush backend supports Drush 13 and newer. It runs each command by its canonical colon-separated name, such as `pm:install` or `core:cron`, which every supported release registers, and never by a legacy alias such as `pm-enable` or `cron`. `DrushBackendMethodsTest` fails a command issued in any other form, and the `@backend:drush` scenarios run the cache, cron and user commands against the Drush each fixture installs. The legs in [Drush versions](#drush-versions) run those scenarios on every supported major, through both `drush` and `dr`.
 
 The fixture also takes `drupal/core` from source rather than dist, for the core test files the PHPUnit bootstrap and the Kernel suite need. [scripts/provision.php](scripts/provision.php) passes no `--prefer-dist`, so the per-package setting holds.
 

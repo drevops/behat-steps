@@ -22,7 +22,7 @@ Every table follows the same conventions, so a tool can apply it as written:
 - PHP 8.3 or newer. 3.14 ran on PHP 8.2.
 - Drupal 11 or 12 on a Drupal site. 4.0 requires no Drupal package of its own, and its Drupal backend throws a `BootstrapException` on Drupal 10.
 - Behat 3 or Behat 4. 3.14 refused Behat 4. 4.0 requires Behat and `friends-of-behat/mink-extension` itself, so Composer installs both with it.
-- Drush 13 or newer for the Drush backend, as [Backend contracts](#backend-contracts) explains.
+- Drush 13 or newer for the Drush backend, or Drush 13.7.4 or newer on Drupal 11.5, as [Backend contracts](#backend-contracts) explains.
 
 4.0 replaces `drupal/drupal-extension` and `drupal/drupal-driver`, and it conflicts with every version of both, so Composer won't install it while your project requires either one. Remove the extension before updating, and add `drupal/drupal-driver` to the same command if your `composer.json` requires it directly:
 
@@ -2391,7 +2391,7 @@ In 3.14, the config, module, state and time steps called `\Drupal::configFactory
 | `RedirectCapabilityInterface` | `createRedirect()`, `deleteRedirect()`, `findRedirectIds()`; the interface is new. A source path and a destination are stored as `Redirect::setSource()` and `Redirect::setRedirect()` store them, so a caller passes them as a scenario writes them, with or without the leading slash and the `internal:` scheme. The Drush backend doesn't provide it |
 | `RequestEnvironmentCapabilityInterface` | `requestHeaderSet()`, `requestHeaderUnset()`; the interface is new, under `DrevOps\BehatSteps\Backend\Capability`. The in-process backend writes the header to `$_SERVER` and the Drush backend passes it to each command in its environment, both under the name PHP gives a request header, such as `HTTP_X_CONFIG_NO_OVERRIDE`, and neither needs to be bootstrapped first |
 | `SearchApiCapabilityInterface` | `searchIndexEntity()`, `searchRunCron()`; the interface is new. The Drush backend doesn't provide it |
-| `SearchIndexCapabilityInterface` | `searchIndexItems()`; the interface is new. The Drush backend serves it with `search-api:index` |
+| `SearchIndexCapabilityInterface` | `searchIndexItems()`; the interface is new. The Drush backend serves it with `search-api:index`, or with `php:eval` on Drush 14 and later |
 | `StateCapabilityInterface` | `stateGet()`, `stateSet()`, `stateDelete()`, `stateExists()`; the interface is new |
 | `UserActivityCapabilityInterface` | `setUserLastAccessTime()`, `setUserLastLoginTime()`; the interface is new. The Drush backend doesn't provide it |
 | `UserCapabilityInterface` | `getOneTimeLoginUrl()`, `getUserRoles()`, `setUserPassword()`. The Drush backend serves them with `user:login`, `user:information` and `php:eval`, which reads the password from its standard input |
