@@ -7,6 +7,7 @@ namespace DrevOps\BehatSteps\Tests;
 use Drupal\Component\Serialization\Yaml;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\Process\Process;
 
 /**
  * Tests what the Docker Compose stack and the CI jobs expose.
@@ -107,6 +108,100 @@ class EnvironmentConfigTest extends UnitTestCase {
     yield 'GitHub Pages' => ['release-docs.yml deploy', 'build', ['actions/deploy-pages']];
   }
 
+  /**
+   * Tests that a workflow behind a required check runs on every 4.x change.
+   *
+   * @param string $file
+   *   The workflow file.
+   */
+  #[DataProvider('dataProviderRequiredChecksRunOnTheMaintenanceBranch')]
+  public function testRequiredChecksRunOnTheMaintenanceBranch(string $file): void {
+    preg_match_all('/^  (push|pull_request):\n(?:    .*\n)*?    branches:\n((?:      - .*\n)+)/m', $this->readFile('.github/workflows/' . $file), $matches);
+
+    $this->assertEqualsCanonicalizing(['push', 'pull_request'], $matches[1]);
+
+    foreach ($matches[2] as $branches) {
+      $this->assertStringContainsString("- main\n", $branches);
+      $this->assertStringContainsString("- 4.x\n", $branches);
+    }
+  }
+
+  public static function dataProviderRequiredChecksRunOnTheMaintenanceBranch(): \Iterator {
+    yield 'test' => ['test.yml'];
+    yield 'lint' => ['lint.yml'];
+    yield 'security' => ['audit.yml'];
+  }
+
+  public function testScorecardRunsOnTheDefaultBranchOnly(): void {
+    $this->assertStringContainsString("github.ref == 'refs/heads/main'", $this->readWorkflowJobs()['audit.yml audit']['if']);
+  }
+
+  /**
+   * Tests which tags publish the documentation.
+   *
+   * @param string $tag
+   *   The pushed tag.
+   * @param string[] $tags
+   *   The tags of the repository.
+   * @param string $input
+   *   The version typed in a manual run.
+   * @param string $expected
+   *   The output of the check.
+   */
+  #[DataProvider('dataProviderReleaseDocsCheck')]
+  public function testReleaseDocsCheck(string $tag, array $tags, string $input, string $expected): void {
+    $refs = implode(' ', array_map(static fn(string $name): string => escapeshellarg('refs/tags/' . $name), $tags));
+    $process = $this->runReleaseDocsCheck(sprintf("gh() { printf '%%s\\n' %s; }", $refs), $tag, $input);
+
+    $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+    $this->assertStringEndsWith('publish=' . $expected . "\n", $process->getOutput());
+  }
+
+  public static function dataProviderReleaseDocsCheck(): \Iterator {
+    yield 'latest major' => ['5.0.0', ['3.14.4', '4.4.0', '5.0.0'], '', 'true'];
+    yield 'older major' => ['4.4.1', ['4.4.0', '4.4.1', '5.0.0'], '', 'false'];
+    yield 'pre-release of an older major' => ['4.5.0-rc1', ['4.5.0-rc1', '5.0.0'], '', 'false'];
+    yield 'older major before the newer one is released' => ['4.4.1', ['3.14.4', '4.4.0', '4.4.1'], '', 'true'];
+    yield 'older major after a pre-release of the newer one' => ['4.4.1', ['4.4.1', '5.0.0-rc1'], '', 'true'];
+    yield 'pre-release of the latest major' => ['5.0.0-rc1', ['4.4.0', '5.0.0-rc1'], '', 'true'];
+    yield 'majors compare as numbers' => ['9.1.0', ['10.0.0', '9.1.0'], '', 'false'];
+    yield 'newer major listed first' => ['10.0.0', ['10.0.0', '9.1.0'], '', 'true'];
+    yield 'tag that is not a version' => ['docs-preview', ['5.0.0', 'docs-preview'], '', 'true'];
+    yield 'manual run from an older major' => ['main', ['4.4.1', '5.0.0'], '4.4.1', 'true'];
+  }
+
+  public function testReleaseDocsCheckFailsWithoutTheTags(): void {
+    $process = $this->runReleaseDocsCheck('gh() { return 1; }', '4.4.1', '');
+
+    $this->assertNotSame(0, $process->getExitCode());
+    $this->assertStringNotContainsString('publish=', $process->getOutput());
+  }
+
+  public function testReleaseDocsBuildWaitsForTheCheck(): void {
+    $build = $this->readWorkflowJobs()['release-docs.yml build'];
+
+    $this->assertSame('check', $build['needs']);
+    $this->assertSame("needs.check.outputs.publish == 'true'", $build['if']);
+  }
+
+  /**
+   * Tests that the 3.x to 4.0 migration fetches its files from '4.x'.
+   *
+   * @param string $file
+   *   The file that names the URLs.
+   */
+  #[DataProvider('dataProviderMigrationFetchesFromTheMaintenanceBranch')]
+  public function testMigrationFetchesFromTheMaintenanceBranch(string $file): void {
+    preg_match_all('~raw\.githubusercontent\.com/drevops/behat-steps/([^/]+)/~', $this->readFile($file), $matches);
+
+    $this->assertSame(['4.x'], array_unique($matches[1]));
+  }
+
+  public static function dataProviderMigrationFetchesFromTheMaintenanceBranch(): \Iterator {
+    yield 'skill' => ['.claude/skills/migrate-behat-steps/SKILL.md'];
+    yield 'page' => ['docs/content/migrating.md'];
+  }
+
   public function testReleaseAgeCoversLockFileMaintenance(): void {
     $config = json_decode($this->readFile('renovate.json'), TRUE, 512, JSON_THROW_ON_ERROR);
 
@@ -115,6 +210,29 @@ class EnvironmentConfigTest extends UnitTestCase {
     $this->assertTrue($config['lockFileMaintenance']['enabled']);
     $this->assertArrayNotHasKey('minimumReleaseAge', $config['lockFileMaintenance']);
     $this->assertSame([], array_column($config['packageRules'], 'minimumReleaseAge'));
+  }
+
+  /**
+   * Runs the script of the 'check' job of the docs release.
+   *
+   * @param string $gh
+   *   The shell function that stands in for the GitHub CLI.
+   * @param string $tag
+   *   The pushed tag.
+   * @param string $input
+   *   The version typed in a manual run.
+   */
+  protected function runReleaseDocsCheck(string $gh, string $tag, string $input): Process {
+    $script = $this->readWorkflowJobs()['release-docs.yml check']['steps'][0]['run'];
+    $process = new Process(['bash', '-e', '-c', $gh . "\n" . $script], NULL, [
+      'GITHUB_OUTPUT' => '/dev/stdout',
+      'GITHUB_REPOSITORY' => 'drevops/behat-steps',
+      'INPUTS_VERSION' => $input,
+      'REF_NAME' => $tag,
+    ]);
+    $process->run();
+
+    return $process;
   }
 
   /**

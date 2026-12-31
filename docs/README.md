@@ -85,12 +85,12 @@ The Netlify builds show "development" as the version in the footer. Search engin
 
 `.github/workflows/release-docs.yml` publishes the docs to [behat-steps.drevops.com](https://behat-steps.drevops.com) on GitHub Pages in 2 cases:
 
-- A pushed tag whose name holds no `/`, release tags included. The tag becomes the version.
-- A manual run of the **Release docs** workflow from **Actions**, from the tag or branch you type. The pages and their GitHub links then come from that same tag or branch.
+- A pushed tag whose name holds no `/`, release tags included, unless a stable release tag of a newer major exists. The tag becomes the version.
+- A manual run of the **Release docs** workflow from **Actions**, from the tag or branch you type, an older major included. The pages and their GitHub links then come from that same tag or branch.
 
-The `Build docs` job builds the site, and the `Deploy docs` job publishes that build.
+The `Check version` job compares the tag with the release tags. The `Build docs` job then builds the site, and the `Deploy docs` job publishes that build.
 
-A tag pushed to a maintenance branch commit that still carries `release-docs.yml` republishes the site from that branch, replacing the newer docs. Remove the workflow from a maintenance branch when you cut it.
+So a `4.4.1` tag pushed after `5.0.0` leaves the 5.0 docs in place: the run skips both jobs. A pre-release doesn't count as a newer major, so a `4.4.1` tag pushed after `5.0.0-rc1` publishes the 4.4 docs.
 
 The repository's GitHub Pages source must be **GitHub Actions**. The `github-pages` environment must allow deployments from release tags and from the branch you start a manual run on. The custom domain needs 2 settings outside the repository: `behat-steps.drevops.com` as the custom domain in the GitHub Pages settings, and a DNS `CNAME` record pointing it at `drevops.github.io`.
 

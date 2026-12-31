@@ -12,7 +12,7 @@ GitHub Actions tests every pull request and publishes the documentation site. Pa
 - P1 Site under test: the site the suite reads, including content other people wrote to it. Controls: response bodies, headers, redirects, downloaded files and log entries. Trusted for: nothing.
 - P2 Pull request author: anyone who opens a pull request on GitHub. Controls: the code that CI runs. Trusted for: nothing until a maintainer merges the change.
 - P3 Suite author: the developer who writes the feature files, the contexts and `behat.php`. Controls: step arguments, options, tags and the backends. Trusted for: running code and shell commands on the machine that runs the suite.
-- P4 Maintainer: the people who merge and release. Controls: `main`, the release tags and the repository secrets. Trusted for: everything in this repository.
+- P4 Maintainer: the people who merge and release. Controls: `main`, the maintenance branches, the release tags and the repository secrets. Trusted for: everything in this repository.
 - P5 CI log reader: anyone who can read the output of a suite run, which on a public project is everyone (assumed). Controls: nothing. Trusted for: nothing.
 
 ## Assets

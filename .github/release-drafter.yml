@@ -5,8 +5,8 @@ change-title-escapes: '\<*_&[]`@' # Without '#', so an issue reference in a titl
 categories:
   - type: version-resolver
     semver-increment: minor
-# A '3.x' draft is written by hand, so the drafter skips releases that target
-# another branch.
+# A '4.x' or '3.x' draft is written by hand, so the drafter skips releases that
+# target another branch.
 filter-by-commitish: true
 template: |
   ## What's new since $PREVIOUS_TAG

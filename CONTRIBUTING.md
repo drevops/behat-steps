@@ -953,7 +953,7 @@ Each Behat 4 leg provisions the fixture with `BEHAT=4`. [scripts/provision.php](
 
 On Drupal 11 the script removes `dvdoug/behat-code-coverage` from a Behat 4 build. [behat.php](behat.php) registers the coverage extension only when it is installed.
 
-Every leg names all the values it runs with, as in `Test PHP 8.3, Behat 3, Drupal 11, Drush 13, Deps normal, Driver Selenium`, so a check name says what it covered without a lookup. The name prints the values of the matrix in [test.yml](.github/workflows/test.yml), so every leg sets all of them, in the order of the name. When you add a leg or change a value, update the required checks of the branch.
+Every leg names all the values it runs with, as in `Test PHP 8.3, Behat 3, Drupal 11, Drush 13, Deps normal, Driver Selenium`, so a check name says what it covered without a lookup. The name prints the values of the matrix in [test.yml](.github/workflows/test.yml), so every leg sets all of them, in the order of the name. When you add a leg or change a value, update the required checks in the branch's ruleset: `main` and `4.x` each have their own.
 
 `BEHAT` reaches the container through `ahoy`, so set it to provision the fixture for Behat 4 locally, then run the suite:
 
@@ -1045,7 +1045,7 @@ Coverage isn't collected on the Drupal 12 legs.
 
 2 jobs with no Docker stack: `Test docs` and `Deploy docs`. The `Test docs` job runs on Node 26. It builds the site in [docs/](docs), and a broken link or anchor fails the build. It then runs the site's unit tests, its spell check and its accessibility checks, as [docs/README.md](docs/README.md#checks-on-every-pull-request) describes. The unit tests include the check that the step and helper references ship in the Composer package. Last, it uploads the build for the `Deploy docs` job, which deploys it when the Netlify secrets are set. Each pull request gets a preview, linked in a comment on it, and every push to `main` updates the development site, as [Previews](docs/README.md#previews) describes.
 
-[.github/workflows/release-docs.yml](.github/workflows/release-docs.yml) publishes the site to GitHub Pages on every release tag, and on a manual run from a tag or branch, as [Publishing](docs/README.md#publishing) describes. [RELEASING.md](RELEASING.md) lists the steps to release a version.
+[.github/workflows/release-docs.yml](.github/workflows/release-docs.yml) publishes the site to GitHub Pages on every release tag, except a tag of an older major, and on a manual run from a tag or branch, as [Publishing](docs/README.md#publishing) describes. [RELEASING.md](RELEASING.md) lists the steps to release a version.
 
 Both workflows build the site in one job and deploy it from another. Keep the 2 apart when you change them:
 
@@ -1058,7 +1058,7 @@ Both workflows build the site in one job and deploy it from another. Keep the 2 
 
 | Job | Runs on | What it checks |
 |---|---|---|
-| Security | Every pull request into `main`, every push to `main` and weekly | CodeQL scans the workflows and the docs site's JavaScript. Semgrep scans the PHP code with its `p/php` rules, because CodeQL has no PHP analyzer. |
+| Security | Every pull request into and push to `main` or `4.x`, and weekly on `main` | CodeQL scans the workflows and the docs site's JavaScript. Semgrep scans the PHP code with its `p/php` rules, because CodeQL has no PHP analyzer. |
 | Audit | Every push to `main`, weekly and on a branch protection change | OpenSSF Scorecard rates the repository's security practices and publishes the result behind the README badge. It skips pull requests, because a pull request can't change the settings and history it rates. |
 
 A finding in either job shows in code scanning and doesn't fail the job.
