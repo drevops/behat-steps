@@ -137,51 +137,41 @@ class EnvironmentConfigTest extends UnitTestCase {
   }
 
   /**
-   * Tests which tags publish the documentation.
+   * Tests which version serves the root of the documentation site.
    *
    * @param string $tag
-   *   The pushed tag.
+   *   The pushed tag, or the branch of a manual run.
    * @param string[] $tags
    *   The tags of the repository.
    * @param string $input
    *   The version typed in a manual run.
    * @param string $expected
-   *   The output of the check.
+   *   The version of the site.
    */
-  #[DataProvider('dataProviderReleaseDocsCheck')]
-  public function testReleaseDocsCheck(string $tag, array $tags, string $input, string $expected): void {
-    $refs = implode(' ', array_map(static fn(string $name): string => escapeshellarg('refs/tags/' . $name), $tags));
-    $process = $this->runReleaseDocsCheck(sprintf("gh() { printf '%%s\\n' %s; }", $refs), $tag, $input);
+  #[DataProvider('dataProviderReleaseDocsVersion')]
+  public function testReleaseDocsVersion(string $tag, array $tags, string $input, string $expected): void {
+    $refs = implode(' ', array_map(static fn(string $name): string => escapeshellarg("abc\trefs/tags/" . $name), $tags));
+    $process = $this->runReleaseDocsVersion(sprintf("git() { printf '%%s\\n' %s; }", $refs), $tag, $input);
 
     $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
-    $this->assertStringEndsWith('publish=' . $expected . "\n", $process->getOutput());
+    $this->assertSame('version=' . $expected . "\n", $process->getOutput());
   }
 
-  public static function dataProviderReleaseDocsCheck(): \Iterator {
-    yield 'latest major' => ['5.0.0', ['3.14.4', '4.4.0', '5.0.0'], '', 'true'];
-    yield 'older major' => ['4.4.1', ['4.4.0', '4.4.1', '5.0.0'], '', 'false'];
-    yield 'pre-release of an older major' => ['4.5.0-rc1', ['4.5.0-rc1', '5.0.0'], '', 'false'];
-    yield 'older major before the newer one is released' => ['4.4.1', ['3.14.4', '4.4.0', '4.4.1'], '', 'true'];
-    yield 'older major after a pre-release of the newer one' => ['4.4.1', ['4.4.1', '5.0.0-rc1'], '', 'true'];
-    yield 'pre-release of the latest major' => ['5.0.0-rc1', ['4.4.0', '5.0.0-rc1'], '', 'true'];
-    yield 'majors compare as numbers' => ['9.1.0', ['10.0.0', '9.1.0'], '', 'false'];
-    yield 'newer major listed first' => ['10.0.0', ['10.0.0', '9.1.0'], '', 'true'];
-    yield 'tag that is not a version' => ['docs-preview', ['5.0.0', 'docs-preview'], '', 'true'];
-    yield 'manual run from an older major' => ['main', ['4.4.1', '5.0.0'], '4.4.1', 'true'];
+  public static function dataProviderReleaseDocsVersion(): \Iterator {
+    yield 'newest major' => ['5.0.0', ['3.14.4', '4.4.0', '5.0.0'], '', '5.0.0'];
+    yield 'older major' => ['4.4.1', ['4.4.0', '4.4.1', '5.0.0'], '', '5.0.0'];
+    yield 'pre-release of the next major' => ['5.0.0-rc1', ['4.4.0', '5.0.0-rc1'], '', '4.4.0'];
+    yield 'versions compare as numbers' => ['4.10.0', ['4.10.0', '4.9.0'], '', '4.10.0'];
+    yield 'no stable release' => ['1.0.0-rc1', ['1.0.0-rc1'], '', '1.0.0-rc1'];
+    yield 'manual run without a version' => ['main', ['4.4.0', '5.0.0'], '', '5.0.0'];
+    yield 'manual run with a version' => ['main', ['4.4.1', '5.0.0'], '4.4.1', '4.4.1'];
   }
 
-  public function testReleaseDocsCheckFailsWithoutTheTags(): void {
-    $process = $this->runReleaseDocsCheck('gh() { return 1; }', '4.4.1', '');
+  public function testReleaseDocsVersionFailsWithoutTheTags(): void {
+    $process = $this->runReleaseDocsVersion('git() { return 1; }', '4.4.1', '');
 
     $this->assertNotSame(0, $process->getExitCode());
-    $this->assertStringNotContainsString('publish=', $process->getOutput());
-  }
-
-  public function testReleaseDocsBuildWaitsForTheCheck(): void {
-    $build = $this->readWorkflowJobs()['release-docs.yml build'];
-
-    $this->assertSame('check', $build['needs']);
-    $this->assertSame("needs.check.outputs.publish == 'true'", $build['if']);
+    $this->assertSame('', $process->getOutput());
   }
 
   /**
@@ -213,18 +203,18 @@ class EnvironmentConfigTest extends UnitTestCase {
   }
 
   /**
-   * Runs the script of the 'check' job of the docs release.
+   * Runs the script that resolves the version of the docs release.
    *
-   * @param string $gh
-   *   The shell function that stands in for the GitHub CLI.
+   * @param string $git
+   *   The shell function that stands in for Git.
    * @param string $tag
    *   The pushed tag.
    * @param string $input
    *   The version typed in a manual run.
    */
-  protected function runReleaseDocsCheck(string $gh, string $tag, string $input): Process {
-    $script = $this->readWorkflowJobs()['release-docs.yml check']['steps'][0]['run'];
-    $process = new Process(['bash', '-e', '-c', $gh . "\n" . $script], NULL, [
+  protected function runReleaseDocsVersion(string $git, string $tag, string $input): Process {
+    $script = $this->readWorkflowJobs()['release-docs.yml build']['steps'][0]['run'];
+    $process = new Process(['bash', '-e', '-c', $git . "\n" . $script], NULL, [
       'GITHUB_OUTPUT' => '/dev/stdout',
       'GITHUB_REPOSITORY' => 'drevops/behat-steps',
       'INPUTS_VERSION' => $input,

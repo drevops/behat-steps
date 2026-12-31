@@ -4,11 +4,11 @@ This page is for anyone who finds a security issue in Behat Steps.
 
 ## Supported versions
 
-Security fixes are released for the `4.x` series until 12 months after 5.0.0 is released, and for the latest `3.x` minor until 1 July 2027. After 5.0.0 is released, only the latest `4.x` minor receives them. Earlier series are available on the `1.x` and `2.x` branches but receive no security updates. [MIGRATION.md](MIGRATION.md) documents the changes between `3.x` and `4.x`.
+Security fixes are released for the `4.x` series and for the latest `3.x` minor, both until 1 July 2027. After 5.0.0 is released, only the latest `4.x` minor receives them. Earlier series are available on the `1.x` and `2.x` branches but receive no security updates. [MIGRATION.md](MIGRATION.md) documents the changes between `3.x` and `4.x`.
 
 | Version | Supported |
 | --- | --- |
-| 4.x | Yes, until 12 months after 5.0.0 is released |
+| 4.x | Yes, until 1 July 2027 |
 | 3.x | The latest minor, until 1 July 2027 |
 | 2.x | No |
 | 1.x | No |

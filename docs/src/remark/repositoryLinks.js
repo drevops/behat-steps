@@ -21,10 +21,31 @@ const decode = (target) => {
   }
 };
 
+// Returns the kind of GitHub page a file or a directory has, or null when it
+// doesn't exist.
+const findKind = (repositoryRoot, relative, files) => {
+  if (files) {
+    const isDirectory = files.some((name) => name.startsWith(`${relative}/`));
+
+    return files.includes(relative) ? 'blob' : (isDirectory ? 'tree' : null);
+  }
+
+  const stats = fs.statSync(path.join(repositoryRoot, relative), { throwIfNoEntry: false });
+
+  return stats ? (stats.isDirectory() ? 'tree' : 'blob') : null;
+};
+
 // The site serves only the pages, so a link that leaves the content directory
 // points at the file on GitHub instead.
-export default function repositoryLinks({ repositoryRoot, contentDir, repositoryUrl, ref }) {
+//
+// A page of a generated version stands in for the page at the same path of
+// 'contentDir'. 'files' lists the repository at the ref of that version,
+// because the checkout can hold other files.
+export default function repositoryLinks({ repositoryRoot, contentDir, repositoryUrl, ref, versions = [] }) {
   return (tree, file) => {
+    const version = versions.find((candidate) => isInside(candidate.contentDir, file.path));
+    const page = version ? path.join(contentDir, path.relative(version.contentDir, file.path)) : file.path;
+
     visit(tree, (node) => {
       if ((node.type !== 'link' && node.type !== 'definition') || NOT_RELATIVE.test(node.url)) {
         return;
@@ -32,20 +53,20 @@ export default function repositoryLinks({ repositoryRoot, contentDir, repository
 
       const [, target, suffix] = node.url.match(/^([^?#]*)(.*)$/s);
       const decoded = decode(target);
-      const absolute = decoded === null ? null : path.resolve(path.dirname(file.path), decoded);
+      const absolute = decoded === null ? null : path.resolve(path.dirname(page), decoded);
 
       if (absolute !== null && isInside(contentDir, absolute)) {
         return;
       }
 
-      if (absolute === null || !isInside(repositoryRoot, absolute) || !fs.existsSync(absolute)) {
+      const relative = absolute !== null && isInside(repositoryRoot, absolute) ? path.relative(repositoryRoot, absolute).split(path.sep).join('/') : null;
+      const kind = relative === null ? null : findKind(repositoryRoot, relative, version?.files);
+
+      if (kind === null) {
         throw new Error(`The link "${node.url}" in ${file.path} names no file in the repository.`);
       }
 
-      const relative = path.relative(repositoryRoot, absolute).split(path.sep).join('/');
-      const kind = fs.statSync(absolute).isDirectory() ? 'tree' : 'blob';
-
-      node.url = `${repositoryUrl}/${kind}/${ref}/${relative}${suffix}`;
+      node.url = `${repositoryUrl}/${kind}/${version?.ref ?? ref}/${relative}${suffix}`;
     });
   };
 }

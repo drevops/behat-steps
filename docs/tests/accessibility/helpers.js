@@ -11,7 +11,8 @@ const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 export const COLOR_MODES = ['light', 'dark'];
 
 // Development builds have no sitemap, so the pages come from the build
-// directory: 'guides/usage.html' is served at '/guides/usage'.
+// directory: 'guides/usage.html' is served at '/guides/usage'. 1 page stands in
+// for the other major version, whose pages were checked before its release.
 export const builtPages = () => {
   if (!fs.existsSync(BUILD_DIR)) {
     throw new Error('No build to check: run "npm run build" first.');
@@ -21,6 +22,7 @@ export const builtPages = () => {
 
   return files
     .filter((file) => file.endsWith('.html') && !file.startsWith('assets/'))
+    .filter((file) => !/^v\d+\//.test(file) || /^v\d+\/introduction\.html$/.test(file))
     .map((file) => `/${file.replace(/(^|\/)index\.html$/, '$1').replace(/\.html$/, '')}`)
     .sort();
 };

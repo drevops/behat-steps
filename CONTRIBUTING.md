@@ -1045,7 +1045,7 @@ Coverage isn't collected on the Drupal 12 legs.
 
 2 jobs with no Docker stack: `Test docs` and `Deploy docs`. The `Test docs` job runs on Node 26. It builds the site in [docs/](docs), and a broken link or anchor fails the build. It then runs the site's unit tests, its spell check and its accessibility checks, as [docs/README.md](docs/README.md#checks-on-every-pull-request) describes. The unit tests include the check that the step and helper references ship in the Composer package. Last, it uploads the build for the `Deploy docs` job, which deploys it when the Netlify secrets are set. Each pull request gets a preview, linked in a comment on it, and every push to `main` updates the development site, as [Previews](docs/README.md#previews) describes.
 
-[.github/workflows/release-docs.yml](.github/workflows/release-docs.yml) publishes the site to GitHub Pages on every release tag, except a tag of an older major, and on a manual run from a tag or branch, as [Publishing](docs/README.md#publishing) describes. [RELEASING.md](RELEASING.md) lists the steps to release a version.
+[.github/workflows/release-docs.yml](.github/workflows/release-docs.yml) publishes the site to GitHub Pages on every version tag and on a manual run. The site serves 2 major versions, as [Publishing](docs/README.md#publishing) describes. [RELEASING.md](RELEASING.md) lists the steps to release a version.
 
 Both workflows build the site in one job and deploy it from another. Keep the 2 apart when you change them:
 

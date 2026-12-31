@@ -82,6 +82,31 @@ describe('repositoryLinks', () => {
     expect(rewrite('../../composer.json', { file: path.join(CONTENT, 'README.md') })).toBe('https://github.com/drevops/behat-steps/blob/main/composer.json');
   });
 
+  describe('in a generated version', () => {
+    const VERSION = { contentDir: path.join(ROOT, 'docs', 'versioned_docs', 'version-4.x'), ref: '4.4.0', files: ['REMOVED.md', 'src/Old/Trait.php'] };
+    const VERSION_PAGE = path.join(VERSION.contentDir, 'guides', 'page.md');
+    const options = { versions: [VERSION] };
+
+    test.each([
+      { name: 'a file the checkout lacks', url: '../../../REMOVED.md#top', expected: 'https://github.com/drevops/behat-steps/blob/4.4.0/REMOVED.md#top' },
+      { name: 'a directory the checkout lacks', url: '../../../src/Old', expected: 'https://github.com/drevops/behat-steps/tree/4.4.0/src/Old' },
+    ])('links $name at the ref of the version', ({ url, expected }) => {
+      expect(rewrite(url, { options, file: VERSION_PAGE })).toBe(expected);
+    });
+
+    test('leaves a link to a page alone', () => {
+      expect(rewrite('../migrating.md', { options, file: VERSION_PAGE })).toBe('../migrating.md');
+    });
+
+    test('fails on a file that only the checkout has', () => {
+      expect(() => rewrite('../../../composer.json', { options, file: VERSION_PAGE })).toThrow('names no file in the repository.');
+    });
+
+    test('keeps the ref of the checkout for its own pages', () => {
+      expect(rewrite('../../../composer.json', { options })).toBe('https://github.com/drevops/behat-steps/blob/main/composer.json');
+    });
+  });
+
   test.each([
     { name: 'a file that does not exist', url: '../../../missing.md' },
     { name: 'a path outside the repository', url: '../../../..' },
