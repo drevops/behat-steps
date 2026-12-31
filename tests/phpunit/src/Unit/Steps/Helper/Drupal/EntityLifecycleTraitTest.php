@@ -23,7 +23,9 @@ use DrevOps\BehatSteps\Backend\Drupal\Capability\DrushCapabilityInterface;
 use DrevOps\BehatSteps\Backend\Drupal\Capability\EntityDefinitionCapabilityInterface;
 use DrevOps\BehatSteps\Backend\Drupal\Capability\NodeCapabilityInterface;
 use DrevOps\BehatSteps\Backend\Drupal\Capability\TermCapabilityInterface;
+use DrevOps\BehatSteps\Backend\Drupal\Core\Field\FieldClassifierInterface;
 use DrevOps\BehatSteps\Backend\Drupal\Core\Field\ImageHandler;
+use DrevOps\BehatSteps\Backend\Drupal\Core\Field\Parser\EntityFieldParser;
 use DrevOps\BehatSteps\Backend\Drupal\DrupalBackendInterface;
 use DrevOps\BehatSteps\Backend\Entity\EntityStub;
 use DrevOps\BehatSteps\Backend\Entity\EntityStubInterface;
@@ -230,6 +232,38 @@ class EntityLifecycleTraitTest extends UnitTestCase {
     $context->entityLifecycleParseFields($stub);
 
     $this->assertSame(['title' => 'Written «0»', 'field_tags' => ['first', 'one, two; "three"', 'a one, two; "three"'], 'field_empty' => ''], $stub->getValues());
+  }
+
+  /**
+   * Tests that a saved value before a colon does not become a column name.
+   *
+   * @param string $cell
+   *   The cell, with a token naming the value.
+   * @param string $expected
+   *   The expected text.
+   */
+  #[DataProvider('dataProviderParseFieldsKeepsSavedValueBeforeColonAsText')]
+  public function testParseFieldsKeepsSavedValueBeforeColonAsText(string $cell, string $expected): void {
+    $classifier = $this->createStub(FieldClassifierInterface::class);
+    $classifier->method('fieldIsConfigurable')->willReturn(TRUE);
+    $backend = $this->createStub(DrupalBackendInterface::class);
+    $backend->method('getEntityFieldTypes')->willReturn(['field_a' => 'string']);
+    $backend->method('parseEntityFields')->willReturnCallback(static function (EntityStub $stub) use ($classifier): void {
+      $stub->setValues((new EntityFieldParser('node', $classifier))->parse($stub->getValues()));
+    });
+    $context = $this->createContext($backend);
+    $context->savedValueSet('value', 'status');
+    $stub = new EntityStub('node', 'page', ['field_a' => $context->savedValueSubstitute($cell)]);
+
+    $context->entityLifecycleParseFields($stub);
+
+    $this->assertSame(['field_a' => [$expected]], $stub->getValues());
+  }
+
+  public static function dataProviderParseFieldsKeepsSavedValueBeforeColonAsText(): \Iterator {
+    yield 'quoted text after the colon' => ['{{ value }}: "open"', 'status: "open"'];
+    yield 'token after the colon' => ['{{ value }}: [a:b]', 'status: [a:b]'];
+    yield 'text before the saved value' => ['Order {{ value }}: "open"', 'Order status: "open"'];
   }
 
   /**

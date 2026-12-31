@@ -22,6 +22,14 @@ use DrevOps\BehatSteps\Extension\Registry\SavedValueRegistryInterface;
 trait SavedValueTrait {
 
   /**
+   * The sprintf() format of a placeholder that stands in for a saved value.
+   *
+   * A field cell reads a lowercase letter, a digit or an underscore before a
+   * colon as the end of a column name, so the format ends with none of them.
+   */
+  protected const string SAVED_VALUE_PLACEHOLDER = '«%d»';
+
+  /**
    * The registry holding the running scenario's saved values.
    */
   protected ?SavedValueRegistryInterface $savedValueRegistry = NULL;
@@ -129,7 +137,7 @@ trait SavedValueTrait {
     return $this->savedValueReplace($text, static function (string $saved_value) use ($text, $other_text, &$saved_values, &$index): string {
       // The text can hold the same characters as a placeholder.
       do {
-        $placeholder = sprintf('«%d»', $index++);
+        $placeholder = sprintf(static::SAVED_VALUE_PLACEHOLDER, $index++);
       } while (isset($saved_values[$placeholder]) || str_contains($text, $placeholder) || str_contains((string) $other_text, $placeholder));
 
       $saved_values[$placeholder] = $saved_value;
