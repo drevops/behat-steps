@@ -5,12 +5,15 @@ import path from 'node:path';
 import {darkCodeTheme, lightCodeTheme} from './src/codeThemes.js';
 import referenceCounts from './src/referenceCounts.js';
 import repositoryLinks from './src/remark/repositoryLinks.js';
+import {versionSettings} from './src/versions.js';
 
 // A build without 'RELEASE_VERSION' is not a release, so search engines
 // skip it and it sends no analytics.
 const isRelease = Boolean(process.env.RELEASE_VERSION);
 
 const REPOSITORY_URL = 'https://github.com/drevops/behat-steps';
+
+const versions = versionSettings(process.env, __dirname);
 
 /** @type {import('@docusaurus/types').Config} */
 const config = {
@@ -50,7 +53,7 @@ const config = {
           routeBasePath: '/',
           sidebarPath: './sidebars.js',
           path: 'content',
-          editUrl: `${REPOSITORY_URL}/edit/main/docs/`,
+          ...versions.docs,
           // Runs before Docusaurus resolves links, which would reject a link
           // to a Markdown file outside the content directory.
           beforeDefaultRemarkPlugins: [
@@ -59,6 +62,7 @@ const config = {
               contentDir: path.resolve(__dirname, 'content'),
               repositoryUrl: REPOSITORY_URL,
               ref: process.env.RELEASE_VERSION || process.env.DOCS_REF || 'main',
+              versions: versions.links,
             }],
           ],
         },
@@ -130,6 +134,7 @@ const config = {
           },
           {to: '/web-steps', label: 'Web steps', position: 'left', activeBasePath: '/web-steps'},
           {to: '/drupal-steps', label: 'Drupal steps', position: 'left', activeBasePath: '/drupal-steps'},
+          ...versions.navbarItems,
           {
             href: 'https://packagist.org/packages/drevops/behat-steps',
             label: 'Packagist',

@@ -6,9 +6,11 @@ on:
   push:
     branches:
       - main
+      - 4.x
   pull_request:
     branches:
       - main
+      - 4.x
   branch_protection_rule:
 
 permissions: {}
@@ -18,8 +20,8 @@ jobs:
     name: Audit
     runs-on: ubuntu-latest
     # Most Scorecard checks rate repository settings and history, which a pull
-    # request does not change.
-    if: ${{ github.event_name != 'pull_request' }}
+    # request does not change. Scorecard accepts the default branch only.
+    if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
 
     permissions:
       actions: read

@@ -34,7 +34,7 @@ Your own `npm install` applies no release age. To apply the same one, run `npm i
 
 ## How the build treats a page
 
-- **Links.** The build rewrites a link that leaves `content/` into a GitHub link. In a release build, the GitHub link points at the tag or branch that `release-docs.yml` publishes. In CI, it points at the commit under test, and in a local build at `main`. The build fails on a broken page link or anchor, and on a link to a repository file that doesn't exist.
+- **Links.** The build rewrites a link that leaves `content/` into a GitHub link. In a release build, the GitHub link points at the tag or branch of the page's version. In CI, it points at the commit under test, and in a local build at `main`. The build fails on a broken page link or anchor, and on a link to a repository file that doesn't exist.
 - **Gherkin highlighting.** Prism's Gherkin grammar recognizes a step keyword only after indentation, so `src/theme/prism-include-languages.js` widens the grammar to the start of a line. A step example highlights the same with or without indentation.
 - **Diagrams in 2 color modes.** A page embeds a diagram's light SVG with a `#gh-light-mode-only` fragment and its dark SVG with `#gh-dark-mode-only`, the convention GitHub follows. Docusaurus keeps the fragment on the built image. `src/css/custom.css` hides the image of the other color mode and the link around it, so the site's color toggle switches the diagram. `tests/unit/content/diagrams.test.js` fails a diagram embedded without its pair.
 - **Images in a lightbox.** `src/theme/MDXComponents.js` renders every Markdown image and link through the components in `src/components/Lightbox`. They open an image in a dialog over the page:
@@ -85,12 +85,35 @@ The Netlify builds show "development" as the version in the footer. Search engin
 
 `.github/workflows/release-docs.yml` publishes the docs to [behat-steps.drevops.com](https://behat-steps.drevops.com) on GitHub Pages in 2 cases:
 
-- A pushed tag whose name holds no `/`, release tags included. The tag becomes the version.
-- A manual run of the **Release docs** workflow from **Actions**, from the tag or branch you type. The pages and their GitHub links then come from that same tag or branch.
+- A pushed version tag, such as `4.5.0` or `5.0.0-rc1`.
+- A manual run of the **Release docs** workflow from **Actions**. Leave the version empty to publish the newest stable release, or type a tag or a branch to serve it from the root of the site.
 
 The `Build docs` job builds the site, and the `Deploy docs` job publishes that build.
 
-A tag pushed to a maintenance branch commit that still carries `release-docs.yml` republishes the site from that branch, replacing the newer docs. Remove the workflow from a maintenance branch when you cut it.
+### 2 major versions
+
+The published site serves 2 major versions, with a dropdown in the navigation bar that switches between them:
+
+| Path | Holds |
+| --- | --- |
+| `/` | The newest stable release, with the home page |
+| `/v4` or `/v5` | The newest release of the other major version. A pre-release counts only until the major has a stable release |
+
+Every version tag publishes both again, whichever major it belongs to. So a `4.5.1` tag pushed after `5.0.0` updates `/v4` and leaves the 5.0 docs at the root. A `5.0.0-rc1` tag pushed before `5.0.0` appears at `/v5` with a banner that says it's unreleased.
+
+`npm run versions` adds the other major version to your checkout, from its newest tag on `origin`. `src/versions.js` holds the logic, and its `BRANCHES` maps each major version to its branch. To see both versions on your machine, run these commands:
+
+```bash
+npm run versions             # Add the docs of the other major version
+npm run build                # Build both versions
+npm run versions -- --clean  # Remove them again
+```
+
+On a checkout of the `4.x` branch, set `DOCS_BRANCH=4.x` for the first 2 commands. The generated files stay out of Git. Without them, the site holds 1 version and no dropdown.
+
+CI builds both versions too, with the pull request's own pages at the root. When a third major version starts, update `BRANCHES`.
+
+### Settings
 
 The repository's GitHub Pages source must be **GitHub Actions**. The `github-pages` environment must allow deployments from release tags and from the branch you start a manual run on. The custom domain needs 2 settings outside the repository: `behat-steps.drevops.com` as the custom domain in the GitHub Pages settings, and a DNS `CNAME` record pointing it at `drevops.github.io`.
 

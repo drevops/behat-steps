@@ -49,13 +49,13 @@ To migrate with your agent:
 
    ```text
    Fetch
-   https://raw.githubusercontent.com/drevops/behat-steps/main/.claude/skills/migrate-behat-steps/SKILL.md
+   https://raw.githubusercontent.com/drevops/behat-steps/4.x/.claude/skills/migrate-behat-steps/SKILL.md
    and follow it to migrate this project from drevops/behat-steps 3.x to 4.x.
    If you support skills, save it as .claude/skills/migrate-behat-steps/SKILL.md
    first, so the migration can run again.
    ```
 
-   `main` in the URL is the repository's 4.x line. The agent shows the plan's summary and its open questions, and the full plan is in `.artifacts/behat-steps-migration/plan.md`.
+   `4.x` in the URL is the branch that holds the 4.x line, and the skill fetches the migration guide from the same branch. The agent shows the plan's summary and its open questions, and the full plan is in `.artifacts/behat-steps-migration/plan.md`.
 3. Reply to the agent with answers to the open questions you can, then approve the plan in the same conversation. The agent runs the Composer commands, changes the files and checks the result with the following:
    - `composer validate`, and `php -l` on every PHP file that changed
    - Your project's static analysis, when it has any

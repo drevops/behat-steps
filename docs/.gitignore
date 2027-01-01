@@ -8,6 +8,10 @@
 /.logs
 
 # Generated files
+/versioned_docs
+/versioned_sidebars
+/versioned_files.json
+/versions.json
 .docusaurus
 .cache-loader
 

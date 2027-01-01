@@ -49,5 +49,5 @@ The cookie "session" was not set.
 ## Where to next
 
 - [Extending](../extending/README.md#what-semantic-versioning-covers) goes through each extension point and what semantic versioning covers for it.
-- [Supported versions](../README.md#supported-versions) lists which majors still receive fixes, and when 3.x LTS ends.
+- [Supported versions](../README.md#supported-versions) lists which majors still receive fixes, and until when.
 - [Migrating from 3.x](../migrating.md) covers the move to 4.0.

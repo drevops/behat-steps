@@ -46,7 +46,7 @@ Each major version runs on the following versions of Behat, Drupal and PHP:
 
 | Version | Behat | Drupal | PHP | Support |
 | --- | --- | --- | --- | --- |
-| 4.x | 3.33+, 4 | 11, 12 | 8.3, 8.4, 8.5 | Receives new features, bugfixes and security updates. |
+| 4.x | 3.33+, 4 | 11, 12 | 8.3, 8.4, 8.5 | Receives new features, bugfixes and security updates until 5.0.0 is released, then LTS until 1 July 2027. During LTS, its latest minor receives bugfixes and security updates only. |
 | 3.x | 3 | 10, 11 | 8.2, 8.3, 8.4, 8.5 | LTS until 1 July 2027. Its latest minor receives bugfixes and security updates only. |
 | 2.x | 3 | 9, 10 | 8.2+ | Unsupported. Receives no updates. |
 

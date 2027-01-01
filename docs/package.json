@@ -12,6 +12,7 @@
         "write-translations": "docusaurus write-translations",
         "write-heading-ids": "docusaurus write-heading-ids",
         "spellcheck": "cspell --no-progress \"content/**/*.md\" README.md ../README.md",
+        "versions": "node scripts/versions.mjs",
         "test": "npm run test:unit && npm run spellcheck",
         "test:unit": "jest",
         "test:coverage": "jest --coverage",

@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - 4.x
       - 3.x
 
   pull_request:
@@ -13,6 +14,7 @@ on:
       - reopened
     branches:
       - main
+      - 4.x
       - 3.x
 
 defaults:
@@ -367,12 +369,19 @@ jobs:
         run: npm ci --ignore-scripts
         working-directory: docs
 
+      - name: Add the docs of the other major version
+        run: npm run versions
+        working-directory: docs
+        env:
+          DOCS_BRANCH: ${{ github.base_ref || github.ref_name }}
+
       # Links point at the pull request's head commit, or the pushed commit,
       # so a file the pull request adds resolves.
       - name: Build documentation site
         run: npm run build
         working-directory: docs
         env:
+          DOCS_BRANCH: ${{ github.base_ref || github.ref_name }}
           DOCS_REF: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Test documentation

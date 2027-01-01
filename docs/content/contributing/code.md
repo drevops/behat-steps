@@ -106,7 +106,7 @@ A change to a layer, a backend, a capability, the extension's wiring or the scen
 
 ## Open a pull request
 
-Send the pull request against `main`, which holds the 4.x line, or against `3.x` for a fix to the 3.x LTS release. The `Test` and `Lint` workflows run 5 jobs:
+Send the pull request against `main` for 5.0, against `4.x` for a 4.x feature or fix, or against `3.x` for a 3.x fix. 4.x takes features until 5.0.0 is released. The `Test` and `Lint` workflows run 5 jobs:
 
 - The test matrix runs the unit, kernel and Behat suites across PHP, Drupal and Behat versions.
 - The BrowserKit job runs the unit tests of the HTTP clients on the oldest and the newest release of each supported BrowserKit major.

@@ -5,7 +5,7 @@ description: How to report a problem or send a change, where the rules for code 
 
 # Contributing
 
-Contributions are welcome, from a bug report to a new trait. Report a bug or suggest a change in the [issue queue](https://github.com/drevops/behat-steps/issues). Send changes as pull requests against `main`, or against `3.x` for a fix to the 3.x LTS release.
+Contributions are welcome, from a bug report to a new trait. Report a bug or suggest a change in the [issue queue](https://github.com/drevops/behat-steps/issues). Send changes as pull requests against `main` for 5.0, against `4.x` for a 4.x feature or fix, or against `3.x` for a 3.x fix. 4.x takes features until 5.0.0 is released.
 
 ## Where to start
 
