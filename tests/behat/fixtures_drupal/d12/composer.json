@@ -51,7 +51,7 @@
         "drupal/smart_date": "^4.3.1",
         "drupal/supported_image": "^1.0.0-beta1",
         "drupal/time_field": "^2.2.1",
-        "phpunit/php-code-coverage": "^12.5.10"
+        "phpunit/php-code-coverage": "^12.5.11"
     },
     "conflict": {
         "drupal/core": "^7.0"
