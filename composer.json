@@ -55,7 +55,7 @@
         "phpspec/prophecy-phpunit": "^2.5.0",
         "phpstan/extension-installer": "^1.4.4",
         "phpstan/phpstan": "^2.4.1",
-        "phpunit/phpunit": "^12.5.50",
+        "phpunit/phpunit": "^12.5.51",
         "rector/rector": "^2.9.7",
         "softcreatr/jsonpath": "^0.10 || ^1.0"
     },
