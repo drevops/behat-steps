@@ -63,7 +63,7 @@ class DrupalBackendProviderTest extends UnitTestCase {
   }
 
   protected function tearDown(): void {
-    FakeVersionDrupalBackend::$nextVersion = '11.0.0';
+    FakeVersionDrupalBackend::$nextVersion = '11.5.0';
     chdir($this->originalCwd);
     putenv($this->originalComposerBinDir === NULL ? 'COMPOSER_BIN_DIR' : 'COMPOSER_BIN_DIR=' . $this->originalComposerBinDir);
 
@@ -443,7 +443,7 @@ class DrupalBackendProviderTest extends UnitTestCase {
 
   public function testTheBackendIsConstructedOnFirstUse(): void {
     $container = $this->buildContainer(['drupal' => ['drupal_root' => static::DRUPAL_ROOT]]);
-    FakeVersionDrupalBackend::$nextVersion = '11.0.0';
+    FakeVersionDrupalBackend::$nextVersion = '11.5.0';
     $backend = $container->get(DrupalBackendProvider::DRUPAL_SERVICE);
     $this->assertInstanceOf(DrupalBackend::class, $backend);
 
@@ -503,7 +503,7 @@ class DrupalBackendProviderTest extends UnitTestCase {
   public function testTheDrupalAndDrushBackendsShareTheRandomGenerator(): void {
     $drupal = ['drupal_root' => static::DRUPAL_ROOT, 'core' => ConsumerCore::class];
     $container = $this->buildContainer(['drupal' => $drupal, 'drush' => ['alias' => '@self']]);
-    FakeVersionDrupalBackend::$nextVersion = '11.0.0';
+    FakeVersionDrupalBackend::$nextVersion = '11.5.0';
 
     $drupal_backend = $container->get(DrupalBackendProvider::DRUPAL_SERVICE);
     $drush_backend = $container->get(DrupalBackendProvider::DRUSH_SERVICE);
@@ -772,7 +772,7 @@ class DrupalBackendProviderTest extends UnitTestCase {
    * @param string $version
    *   The Drupal version the backend detects.
    */
-  protected function buildBackend(array $drupal, string $version = '11.0.0'): DrupalBackend {
+  protected function buildBackend(array $drupal, string $version = '11.5.0'): DrupalBackend {
     $container = $this->buildContainer(['drupal' => ['drupal_root' => static::DRUPAL_ROOT] + $drupal]);
     FakeVersionDrupalBackend::$nextVersion = $version;
 

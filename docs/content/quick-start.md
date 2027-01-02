@@ -23,7 +23,7 @@ Make sure you have the following:
 
 On a Drupal site, you also need the following:
 
-- Drupal 11 or 12.
+- Drupal 11.5 or newer, or Drupal 12.
 - A place to run Behat that reaches your site's code and database, such as the site's own container. The Drupal steps load Drupal inside the test run, and your scenarios then visit the pages they create. Run this page's commands there.
 - A copy of the site you can write to. The Drupal steps create content and users in its database, and Behat Steps deletes them afterward, so never point Behat at your live site.
 - The core Database Logging module (`dblog`) enabled, because Behat Steps checks the site's log in every scenario. Part 3 shows how to switch the check off instead.

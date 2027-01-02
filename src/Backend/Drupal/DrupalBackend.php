@@ -20,9 +20,9 @@ use DrevOps\BehatSteps\Backend\Random\RandomGeneratorInterface;
 class DrupalBackend implements DrupalBackendInterface, CreationAliasCapabilityInterface {
 
   /**
-   * Lowest Drupal major the backend supports.
+   * Lowest Drupal version the backend supports, as a major and a minor.
    */
-  protected const int MINIMUM_VERSION = 11;
+  protected const string MINIMUM_VERSION = '11.5';
 
   /**
    * Class name of the version core for a Drupal major, as a sprintf() format.
@@ -64,8 +64,8 @@ class DrupalBackend implements DrupalBackendInterface, CreationAliasCapabilityIn
    *
    * @throws \DrevOps\BehatSteps\Backend\Exception\BootstrapException
    *   Thrown when no Drupal installation is found at the root path, when its
-   *   core major version is not numeric or below 11, or when the Core class
-   *   cannot be built for that major.
+   *   core major version is not numeric, when its core version is below 11.5,
+   *   or when the Core class cannot be built for that major.
    */
   public function __construct(string $drupal_root, protected readonly string $uri, ?string $core_class = NULL, ?RandomGeneratorInterface $random = NULL) {
     $resolved = realpath($drupal_root);
@@ -935,8 +935,10 @@ class DrupalBackend implements DrupalBackendInterface, CreationAliasCapabilityIn
       throw new BootstrapException(sprintf('Unable to extract major Drupal core version from version string %s.', $version_string));
     }
 
-    if ((int) $major < static::MINIMUM_VERSION) {
-      throw new BootstrapException(sprintf('Unsupported Drupal core version %s. Drupal %d or higher is required.', $version_string, static::MINIMUM_VERSION));
+    // 'version_compare()' orders '11.5-dev' below '11.5', so the '-dev' suffix
+    // admits the development version of the lowest minor.
+    if (version_compare($version_string, static::MINIMUM_VERSION . '-dev', '<')) {
+      throw new BootstrapException(sprintf('Unsupported Drupal core version %s. Drupal %s or higher is required.', $version_string, static::MINIMUM_VERSION));
     }
 
     return (int) $major;
@@ -960,7 +962,7 @@ class DrupalBackend implements DrupalBackendInterface, CreationAliasCapabilityIn
    *   The Core class.
    */
   protected function getVersionCoreClass(): string {
-    for ($major = $this->version; $major >= static::MINIMUM_VERSION; $major--) {
+    for ($major = $this->version; $major >= (int) static::MINIMUM_VERSION; $major--) {
       $class = sprintf(static::VERSION_CORE_CLASS, $major);
 
       if (class_exists($class)) {

@@ -56,7 +56,7 @@ class DrupalBackendTest extends UnitTestCase {
   protected const DRUPAL_ROOT = __DIR__ . '/../../../../fixtures/backend/drupal-root';
 
   protected function tearDown(): void {
-    FakeVersionDrupalBackend::$nextVersion = '11.0.0';
+    FakeVersionDrupalBackend::$nextVersion = '11.5.0';
 
     parent::tearDown();
   }
@@ -118,12 +118,50 @@ class DrupalBackendTest extends UnitTestCase {
     new FakeVersionDrupalBackend(static::DRUPAL_ROOT, 'default');
   }
 
-  public function testDetectMajorVersionRejectsPre11(): void {
+  /**
+   * Tests that a Drupal version below the lowest supported one is rejected.
+   *
+   * @param string $version
+   *   The Drupal version the backend detects.
+   */
+  #[DataProvider('dataProviderDetectMajorVersionRejectsUnsupported')]
+  public function testDetectMajorVersionRejectsUnsupported(string $version): void {
     $this->expectException(BootstrapException::class);
-    $this->expectExceptionMessageMatches('/Unsupported Drupal core version/');
+    $this->expectExceptionMessage(sprintf('Unsupported Drupal core version %s. Drupal 11.5 or higher is required.', $version));
 
-    FakeVersionDrupalBackend::$nextVersion = '10.4.0';
+    FakeVersionDrupalBackend::$nextVersion = $version;
     new FakeVersionDrupalBackend(static::DRUPAL_ROOT, 'default');
+  }
+
+  public static function dataProviderDetectMajorVersionRejectsUnsupported(): \Iterator {
+    yield 'older major' => ['10.6.0'];
+    yield 'older minor' => ['11.4.12'];
+    yield 'development version of an older minor' => ['11.4-dev'];
+  }
+
+  /**
+   * Tests that the lowest supported Drupal version and newer are accepted.
+   *
+   * @param string $version
+   *   The Drupal version the backend detects.
+   * @param int $expected
+   *   The major version the backend is expected to report.
+   */
+  #[DataProvider('dataProviderDetectMajorVersionAcceptsSupported')]
+  public function testDetectMajorVersionAcceptsSupported(string $version, int $expected): void {
+    FakeVersionDrupalBackend::$nextVersion = $version;
+    $backend = new FakeVersionDrupalBackend(static::DRUPAL_ROOT, 'default');
+
+    $this->assertSame($expected, $backend->getDrupalVersion());
+  }
+
+  public static function dataProviderDetectMajorVersionAcceptsSupported(): \Iterator {
+    yield 'development version of the lowest minor' => ['11.5-dev', 11];
+    yield 'pre-release of the lowest minor' => ['11.5.0-alpha1', 11];
+    yield 'lowest minor' => ['11.5.0', 11];
+    yield '2-digit minor' => ['11.10.0', 11];
+    yield 'newer major' => ['12.0.1', 12];
+    yield 'development version of a newer major' => ['12.0-dev', 12];
   }
 
   public function testDetectMajorVersionRejectsRootWithoutDrupal(): void {

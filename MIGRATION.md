@@ -26,6 +26,15 @@ The following table lists the names that 4.x reports. A dotted path names a nest
 | `text.log_in` | `text.login` | Has no effect |
 | `text.log_out` | `text.logout` | Has no effect |
 
+## Update Drupal and Drush
+
+5.0 raises the lowest versions of Drupal and Drush. Update both on your site before you update Behat Steps:
+
+| Package | Lowest version in 4.x | Lowest version in 5.0 | On an older version |
+| --- | --- | --- | --- |
+| Drupal | 11.4 | 11.5 | The `drupal` backend fails with `Unsupported Drupal core version ... Drupal 11.5 or higher is required.` |
+| Drush, for the `drush` backend | 13, or 13.7.4 on Drupal 11.5 | 13.7.4 | Drush can't cancel a user on Drupal 11.5, so a scenario that creates users fails |
+
 ## Update the optional packages
 
 5.0 raises the lowest version of 2 packages that only some projects install. Update the ones your project uses together with Behat Steps:

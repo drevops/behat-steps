@@ -76,12 +76,6 @@ jobs:
             profile: 'chrome_headless'
             coverage: true
           - php_version: '8.3'
-            behat: '3'
-            drupal_version: '11'
-            drush: '13.0.0'
-            deps: 'lowest'
-            driver: 'Selenium'
-          - php_version: '8.3'
             behat: '4'
             drupal_version: '11'
             drush: '13'

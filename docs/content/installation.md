@@ -16,7 +16,7 @@ Check the following before you start:
 
 - PHP 8.3 or newer, and Composer.
 - Behat 3 from 3.33, Behat 4 or no Behat yet. Composer installs Behat with Behat Steps.
-- Drupal 11 or 12, if you want the Drupal steps.
+- Drupal 11.5 or newer, or Drupal 12, if you want the Drupal steps.
 - No `drupal/drupal-extension` or `drupal/drupal-driver` in your project, required directly or pulled in by another package. Behat Steps does their job itself and declares a conflict with both, so Composer won't install it beside either one. The [Requirements](https://github.com/drevops/behat-steps/blob/4.x/MIGRATION.md#requirements) section of the 3.x to 4.0 migration guide shows the command that removes them. When another package pulls either one in, remove or update that package first. The rest of the migration guide lists what replaces their steps and classes.
 
 [Supported versions](README.md#supported-versions) lists the full matrix.

@@ -48,7 +48,7 @@ class DrupalBackendCoreSelectionTest extends UnitTestCase {
   protected const string IS_ANOTHER_MAJOR = 'Core class "%s" is not the Core for Drupal %d. Use "%s" instead.';
 
   protected function tearDown(): void {
-    FakeVersionDrupalBackend::$nextVersion = '11.0.0';
+    FakeVersionDrupalBackend::$nextVersion = '11.5.0';
 
     parent::tearDown();
   }
@@ -69,7 +69,7 @@ class DrupalBackendCoreSelectionTest extends UnitTestCase {
   }
 
   public static function dataProviderConstructorBuildsTheVersionCore(): \Iterator {
-    yield 'a major without a version core' => ['11.2.0', Core::class];
+    yield 'a major without a version core' => ['11.5.0', Core::class];
     yield 'the major of a version core' => ['99.0.0', Core99Core::class];
     yield 'a major newer than the newest version core' => ['100.1.0', Core99Core::class];
     yield 'a major older than every version core' => ['98.0.0', Core::class];
@@ -91,14 +91,14 @@ class DrupalBackendCoreSelectionTest extends UnitTestCase {
   }
 
   public static function dataProviderConstructorBuildsTheGivenCore(): \Iterator {
-    yield 'a subclass of the base Core on a major without a version core' => ['11.2.0', ConsumerCore::class];
+    yield 'a subclass of the base Core on a major without a version core' => ['11.5.0', ConsumerCore::class];
     yield 'a subclass of the version core on its major' => ['99.0.0', ConsumerCore99::class];
   }
 
   public function testConstructorHandsTheRandomGeneratorToTheCore(): void {
     $random = new RandomGenerator();
 
-    $backend = $this->createBackend('11.2.0', NULL, $random);
+    $backend = $this->createBackend('11.5.0', NULL, $random);
 
     $this->assertSame($random, $backend->getRandom());
   }
@@ -116,7 +116,7 @@ class DrupalBackendCoreSelectionTest extends UnitTestCase {
     $this->expectException(BootstrapException::class);
     $this->expectExceptionMessage($expected_message);
 
-    $this->createBackend('11.2.0', $class);
+    $this->createBackend('11.5.0', $class);
   }
 
   public static function dataProviderConstructorRejectsCoreClass(): \Iterator {
