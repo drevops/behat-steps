@@ -1205,7 +1205,7 @@ function extract_helpers(array $class_names, array $exclude = [], string $base_p
  * the contract instead. A trait method carrying '{@inheritdoc}' is documented
  * on that interface rather than on the trait.
  *
- * @param \ReflectionClass<object> $trait
+ * @param \ReflectionClass<covariant object> $trait
  *   The helper trait.
  * @param array<int, class-string> $class_names
  *   The classes documenting the vocabulary.
@@ -1239,7 +1239,7 @@ function helper_trait_contracts(\ReflectionClass $trait, array $class_names): ar
  * 'getTraits()' reports only what a class composes itself, and a helper trait
  * is composed by the step trait that uses it.
  *
- * @param \ReflectionClass<object> $reflection
+ * @param \ReflectionClass<covariant object> $reflection
  *   The class or trait to walk.
  * @param string $trait_name
  *   Fully qualified name of the trait to look for.
@@ -1266,7 +1266,7 @@ function composes_trait(\ReflectionClass $reflection, string $trait_name): bool 
  * that carries no '@internal' tag is a helper. A protected method is an
  * implementation detail with no contract to a consuming project.
  *
- * @param \ReflectionClass<object> $reflection
+ * @param \ReflectionClass<covariant object> $reflection
  *   The class or trait reflection.
  * @param string|null $prefix
  *   Method name prefix to require, or NULL to take every method the class
