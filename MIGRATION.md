@@ -12,8 +12,9 @@ Follow this guide to move a project from the latest 4.x release of Behat Steps t
    composer require --dev drevops/behat-steps:^4
    ```
 
-2. Run your full suite with every Behat profile your project has. 4.x checks the settings of the profile that runs, and the tags of the scenarios that run.
-3. Replace each name that an error reports, then run the suite again until it passes.
+2. Search all your feature files for `@driver:` and replace each tag with its `@backend:` form. 4.x checks only the scenarios that run, so a scenario that a tag filter leaves out keeps the old tag.
+3. Run your full suite with every Behat profile your project has, because 4.x checks only the settings of the profile that runs.
+4. Replace each name that an error reports, then run the suite again until it passes.
 
 The following table lists the names that 4.x reports. A dotted path names a nested key, so `text.login` is `login` under `text`:
 
