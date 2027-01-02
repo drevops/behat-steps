@@ -44,7 +44,7 @@ custom_edit_url: null
 >  it with `"@integer@"`.
 >  <br/><br/>
 >  The JSON path steps require the optional `softcreatr/jsonpath` package:
->  `composer require --dev softcreatr/jsonpath`.
+>  `composer require --dev softcreatr/jsonpath:^2.0`.
 >  <br/><br/>
 >  The JSON Schema steps require the optional `justinrainbow/json-schema`
 >  package: `composer require --dev justinrainbow/json-schema`.

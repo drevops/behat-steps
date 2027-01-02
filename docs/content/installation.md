@@ -53,10 +53,10 @@ Behat Steps lists 5 packages under `suggest` in its `composer.json`, because onl
 | `dmore/behat-chrome-extension` | `@javascript` scenarios run in headless Chrome, with no Selenium server |
 | `drevops/behat-phpserver` | Scenarios that replace an external service with a mock API server, as [Mocking external services](guides/mocking-services.md) shows |
 
-The Selenium driver and the Chrome extension do the same job. For `@javascript` scenarios, install 1 of them, as [JavaScript browser drivers](#javascript-browser-drivers) describes. For a suite without `@javascript` scenarios, install neither. To use every JSON step, add both JSON packages:
+The Selenium driver and the Chrome extension do the same job. For `@javascript` scenarios, install 1 of them, as [JavaScript browser drivers](#javascript-browser-drivers) describes. For a suite without `@javascript` scenarios, install neither. To use every JSON step, add both JSON packages. The JSON path steps need `softcreatr/jsonpath` 2:
 
 ```bash
-composer require --dev softcreatr/jsonpath justinrainbow/json-schema
+composer require --dev softcreatr/jsonpath:^2.0 justinrainbow/json-schema
 ```
 
 ## JavaScript browser drivers
@@ -74,7 +74,7 @@ Both run JavaScript, and this library's own CI tests against both. [What each on
 
 In these steps, you edit the `behat.php` file the [Quick start](quick-start.md) creates. If your project has no `behat.php` yet, follow the Quick start first. To run `@javascript` scenarios in headless Chrome, with no Selenium server:
 
-1. Add [`dmore/behat-chrome-extension`](https://gitlab.com/behat-chrome/behat-chrome-extension), which pulls in `dmore/chrome-mink-driver`. This library's own CI runs it on both Behat majors:
+1. Add [`dmore/behat-chrome-extension`](https://gitlab.com/behat-chrome/behat-chrome-extension), which pulls in `dmore/chrome-mink-driver`. Behat Steps needs version 2.11.2 or newer of that driver, and Composer installs no older one beside it. This library's own CI runs it on both Behat majors:
 
    ```bash
    composer require --dev dmore/behat-chrome-extension

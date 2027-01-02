@@ -63,13 +63,9 @@ Feature: Check that BasicAuthTrait works
     Then it should pass
 
     Examples:
-      | browser    | session   | tag  |
-      | BrowserKit | selenium2 | @api |
-
-    @test-chrome-scope
-    Examples:
-      | browser         | session | tag         |
-      | headless Chrome | chrome  | @javascript |
+      | browser         | session   | tag         |
+      | BrowserKit      | selenium2 | @api        |
+      | headless Chrome | chrome    | @javascript |
 
   @test-trait:BasicAuthTrait,Drupal\\ConfigOverrideTrait
   Scenario Outline: Assert that a listed host receives the credentials and step headers in <browser>
@@ -100,13 +96,9 @@ Feature: Check that BasicAuthTrait works
     Then it should pass
 
     Examples:
-      | browser    | session   | tag  |
-      | BrowserKit | selenium2 | @api |
-
-    @test-chrome-scope
-    Examples:
-      | browser         | session | tag         |
-      | headless Chrome | chrome  | @javascript |
+      | browser         | session   | tag         |
+      | BrowserKit      | selenium2 | @api        |
+      | headless Chrome | chrome    | @javascript |
 
   @test-trait:BasicAuthTrait,Drupal\\ConfigOverrideTrait
   Scenario Outline: Assert that every host receives the step headers without a list in <browser>
@@ -125,13 +117,9 @@ Feature: Check that BasicAuthTrait works
     Then it should pass
 
     Examples:
-      | browser    | session   | tag  |
-      | BrowserKit | selenium2 | @api |
-
-    @test-chrome-scope
-    Examples:
-      | browser         | session | tag         |
-      | headless Chrome | chrome  | @javascript |
+      | browser         | session   | tag         |
+      | BrowserKit      | selenium2 | @api        |
+      | headless Chrome | chrome    | @javascript |
 
   @test-trait:BasicAuthTrait,WaitTrait
   Scenario: Assert that Selenium keeps the credentials of the base URL on the site

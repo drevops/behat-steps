@@ -40,6 +40,7 @@
         "dantleech/gherkin-lint": "^0.2.4",
         "dealerdirect/phpcodesniffer-composer-installer": "^1.2.1",
         "dmore/behat-chrome-extension": "^1.5.0",
+        "dmore/chrome-mink-driver": "^2.11.2",
         "drevops/behat-phpserver": "^3.1.0",
         "drevops/behat-screenshot": "^3.1.0",
         "drevops/phpcs-standard": "^1.1.1",
@@ -57,18 +58,19 @@
         "phpstan/phpstan": "^2.4.1",
         "phpunit/phpunit": "^12.5.51",
         "rector/rector": "^2.9.7",
-        "softcreatr/jsonpath": "^0.10 || ^1.0"
+        "softcreatr/jsonpath": "^2.0"
     },
     "conflict": {
+        "dmore/chrome-mink-driver": "<2.11.2",
         "drupal/drupal-driver": "*",
         "drupal/drupal-extension": "*"
     },
     "suggest": {
-        "dmore/behat-chrome-extension": "JavaScript driver for @javascript scenarios: drives headless Chrome directly over the Chrome DevTools Protocol (selenium-less). Interchangeable with lullabot/mink-selenium2-driver - install one.",
+        "dmore/behat-chrome-extension": "JavaScript driver for @javascript scenarios: drives headless Chrome directly over the Chrome DevTools Protocol (selenium-less). Needs dmore/chrome-mink-driver 2.11.2 or newer, which it installs. Interchangeable with lullabot/mink-selenium2-driver - install one.",
         "drevops/behat-phpserver": "Mock API server for scenarios that cover an integration: replies to the site in place of the external service it calls, and asserts the requests it received.",
         "justinrainbow/json-schema": "Required by JsonTrait for JSON Schema validation steps ('the response should match the JSON schema ...').",
         "lullabot/mink-selenium2-driver": "JavaScript driver for @javascript scenarios: drives a Selenium/WebDriver server. Interchangeable with dmore/behat-chrome-extension - install one.",
-        "softcreatr/jsonpath": "Required by JsonTrait for JSON path assertion steps ('the JSON path ... should ...') and by RestTrait for the steps that set a request header from a JSON path."
+        "softcreatr/jsonpath": "Required by JsonTrait for JSON path assertion steps ('the JSON path ... should ...') and by RestTrait for the steps that set a request header from a JSON path. Needs version 2."
     },
     "minimum-stability": "stable",
     "prefer-stable": true,

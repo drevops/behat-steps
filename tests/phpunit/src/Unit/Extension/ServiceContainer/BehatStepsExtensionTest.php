@@ -10,7 +10,6 @@ use Behat\MinkExtension\ServiceContainer\MinkExtension;
 use Behat\Testwork\Exception\ServiceContainer\ExceptionExtension;
 use Behat\Testwork\ServiceContainer\ExtensionManager;
 use DMore\ChromeDriver\ChromeDriver;
-use DMore\ChromeDriver\ChromePage;
 use DMore\ChromeExtension\Behat\ServiceContainer\Driver\ChromeFactory;
 use DrevOps\BehatSteps\Extension\Browser\Driver\ScopedChromeDriver;
 use DrevOps\BehatSteps\Extension\Browser\Driver\TextInputSelenium2Driver;
@@ -208,10 +207,6 @@ class BehatStepsExtensionTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderProcessLimitsTheSessions')]
   public function testProcessLimitsTheSessions(?array $hosts, string $expected_browser, string $expected_chrome): void {
-    if (!(new \ReflectionClass(ChromePage::class))->hasMethod(ScopedChromeDriver::REQUIRED_PAGE_METHOD)) {
-      $this->markTestSkipped('This Chrome driver version cannot be limited to a list of hosts.');
-    }
-
     $drivers = $this->processSessions(['credential_hosts' => $hosts], [
       'default' => ['browserkit_http' => NULL],
       'REST' => ['browserkit_http' => NULL],

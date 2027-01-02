@@ -26,7 +26,7 @@ custom_edit_url: null
 >  [Mocking external services](https://behat-steps.drevops.com/guides/mocking-services).
 >  <br/><br/>
 >  The JSON path header steps require the optional `softcreatr/jsonpath`
->  package: `composer require --dev softcreatr/jsonpath`.
+>  package: `composer require --dev softcreatr/jsonpath:^2.0`.
 >  <br/><br/>
 >  Skip processing with tag: `@behat-steps-skip:RestTrait`.
 

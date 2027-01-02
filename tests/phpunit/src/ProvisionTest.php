@@ -389,6 +389,13 @@ class ProvisionTest extends UnitTestCase {
     $this->assertArrayNotHasKey('phpstan/phpstan', $merged['require-dev']);
   }
 
+  public function testMergeComposerKeepsTheConflicts(): void {
+    $fixture = static::buildFixtureConfig() + ['conflict' => ['drupal/drupal' => '*']];
+    $merged = provision_merge_composer(static::buildPackageConfig(), $fixture);
+
+    $this->assertSame(['dmore/chrome-mink-driver' => '<2.11', 'drupal/drupal' => '*'], $merged['conflict']);
+  }
+
   public function testMergeComposerKeepsTheFixtureRequire(): void {
     $merged = provision_merge_composer(static::buildPackageConfig(), static::buildFixtureConfig());
 
@@ -635,6 +642,7 @@ class ProvisionTest extends UnitTestCase {
         'drevops/behat-screenshot' => '^2',
         'dvdoug/behat-code-coverage' => '^5.3',
       ],
+      'conflict' => ['dmore/chrome-mink-driver' => '<2.11'],
       'suggest' => [
         'dmore/behat-chrome-extension' => 'Needed to run @javascript scenarios.',
       ],

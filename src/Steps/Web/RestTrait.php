@@ -46,7 +46,7 @@ use Symfony\Component\Mime\Part\Multipart\FormDataPart;
  * [Mocking external services](https://behat-steps.drevops.com/guides/mocking-services).
  *
  * The JSON path header steps require the optional `softcreatr/jsonpath`
- * package: `composer require --dev softcreatr/jsonpath`.
+ * package: `composer require --dev softcreatr/jsonpath:^2.0`.
  *
  * Skip processing with tag: `@behat-steps-skip:RestTrait`.
  *

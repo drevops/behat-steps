@@ -31,6 +31,10 @@ class JsonPathTraitTest extends UnitTestCase {
     'deleted_at' => NULL,
     'roles' => ['admin', 'editor'],
     'user' => ['id' => 1],
+    'items' => [
+      ['id' => 1, 'sku' => 'A', 'tags' => ['x', 'y']],
+      ['id' => 2, 'tags' => []],
+    ],
   ];
 
   /**
@@ -96,14 +100,45 @@ class JsonPathTraitTest extends UnitTestCase {
       'container' => ['$.user', [['id' => 1]]],
       'null' => ['$.deleted_at', [NULL]],
       'missing' => ['$.missing', []],
+      'last item' => ['$.roles[-1]', ['editor']],
+      'negative index out of range' => ['$.roles[-9]', []],
+      'index after a dot' => ['$.roles.0', []],
+      'length of an array' => ['$.roles.length', []],
+      'filter on the length of an array' => ['$.items[?(@.tags.length == 2)].id', []],
+      'filter with either of 2 values' => ['$.items[?(@.sku == "A" || @.sku == "B")].id', [1]],
+      'filter on a different value' => ['$.items[?(@.sku != "A")].id', [2]],
+      'filter on a different value the item has' => ['$.items[?(@.sku && @.sku != "B")].id', [1]],
     ];
   }
 
-  public function testQueryRejectsInvalidPath(): void {
+  /**
+   * Tests running a JSONPath expression that is not valid.
+   *
+   * @param string $path
+   *   The JSONPath expression.
+   */
+  #[DataProvider('dataProviderQueryRejectsInvalidPath')]
+  public function testQueryRejectsInvalidPath(string $path): void {
     $this->expectException(\RuntimeException::class);
-    $this->expectExceptionMessage('The JSON path "$.items[?(@.x" is invalid:');
+    $this->expectExceptionMessage(sprintf('The JSON path "%s" is invalid:', $path));
 
-    $this->testObject->jsonPathQuery(static::DATA, '$.items[?(@.x');
+    $this->testObject->jsonPathQuery(static::DATA, $path);
+  }
+
+  public static function dataProviderQueryRejectsInvalidPath(): array {
+    return [
+      'unclosed filter' => ['$.items[?(@.x'],
+      'no root before a dot' => ['.name'],
+      'no dot after the root' => ['$name'],
+      'unquoted name in brackets' => ['$[name]'],
+      'bracket after a dot' => ['$.["name"]'],
+      'trailing dot' => ['$.user.'],
+      'script expression' => ['$.roles[(@.length-1)]'],
+      'single equals sign' => ['$.items[?(@.id=1)]'],
+      'angle brackets' => ['$.items[?(@.id<>1)]'],
+      'list of values' => ['$.items[?(@.sku in ["A"])]'],
+      'regular expression' => ['$.items[?(@.sku =~ /A/)]'],
+    ];
   }
 
   /**

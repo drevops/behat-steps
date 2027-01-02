@@ -872,7 +872,8 @@ function provision_write_merged_composer(string $package_file, string $fixture_f
  * The fixture site exercises every trait at once, so everything a consumer
  * opts into package by package is required here. This covers the package's
  * own runtime requirements, the "require-dev" entries that back a "suggest"
- * entry, and the packages that run the test suites.
+ * entry, and the packages that run the test suites. The package's conflicts
+ * bind the fixture as they bind a consumer.
  *
  * @param array<array-key, mixed> $package
  *   Decoded contents of the package's composer.json.
@@ -902,6 +903,7 @@ function provision_merge_composer(array $package, array $fixture): array {
   // already relative to the build, so the merge runs after the rebase.
   $filtered = [
     'require-dev' => $merged_require_dev,
+    'conflict' => provision_section($package, 'conflict'),
     'autoload' => provision_rebase_psr4(provision_section($package, 'autoload')),
     'autoload-dev' => ['psr-4' => $psr4],
   ];

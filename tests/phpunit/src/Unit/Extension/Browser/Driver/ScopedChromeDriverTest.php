@@ -6,7 +6,6 @@ namespace DrevOps\BehatSteps\Tests\Unit\Extension\Browser\Driver;
 
 use Behat\Mink\Exception\DriverException;
 use DMore\ChromeDriver\ChromeDriver;
-use DMore\ChromeDriver\ChromePage;
 use DMore\ChromeDriver\DevToolsConnection;
 use DrevOps\BehatSteps\Extension\Browser\Adapter\ChromeAdapter;
 use DrevOps\BehatSteps\Extension\Browser\Driver\ScopedChromeDriver;
@@ -38,17 +37,6 @@ class ScopedChromeDriverTest extends UnitTestCase {
    * @var array<int, array<string, mixed>>
    */
   protected array $pending = [];
-
-  /**
-   * {@inheritdoc}
-   */
-  protected function setUp(): void {
-    parent::setUp();
-
-    if (!(new \ReflectionClass(ChromePage::class))->hasMethod(ScopedChromeDriver::REQUIRED_PAGE_METHOD)) {
-      $this->markTestSkipped('This Chrome driver version cannot be limited to a list of hosts.');
-    }
-  }
 
   public function testHeadersPauseTheRequestsToTheCoveredHosts(): void {
     $driver = $this->createDriver();
