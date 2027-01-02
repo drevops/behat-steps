@@ -22,6 +22,7 @@ use DrevOps\BehatSteps\Backend\Drupal\Capability\PathAliasCapabilityInterface;
 use DrevOps\BehatSteps\Backend\Drupal\Capability\RedirectCapabilityInterface;
 use DrevOps\BehatSteps\Backend\Drupal\Capability\TermCapabilityInterface;
 use DrevOps\BehatSteps\Backend\Drupal\Capability\UserActivityCapabilityInterface;
+use DrevOps\BehatSteps\Backend\Drupal\Drush\Commands;
 use DrevOps\BehatSteps\Backend\Drupal\DrushBackend;
 use DrevOps\BehatSteps\Backend\Drupal\DrushBackendInterface;
 use DrevOps\BehatSteps\Backend\Entity\EntityStub;
@@ -35,6 +36,7 @@ use PHPUnit\Framework\Attributes\Group;
 /**
  * Tests for the Drush backend.
  */
+#[CoversClass(Commands::class)]
 #[CoversClass(DrushBackend::class)]
 #[Group('backends')]
 #[Group('drush')]

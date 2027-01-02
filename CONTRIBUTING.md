@@ -1042,7 +1042,7 @@ When a module ships a release that works on Drupal 12 unpatched, remove its patc
 
 Both coverage legs run on PHP 8.5, Drupal 12 and Behat 4: `Test PHP 8.5, Behat 4, Drupal 12, Drush 15, Deps normal`, once with `Driver Selenium` and once with `Driver Chrome`. Every release of `dvdoug/behat-code-coverage` that accepts Behat 4 needs `phpunit/php-code-coverage` 12. Drupal 12 installs PHPUnit 12, and Drupal 11 pins PHPUnit 11, so a Drupal 11 build can't collect coverage on Behat 4.
 
-No leg measures the Drupal 11 fixture, so a scenario doesn't cover a line that only runs on Drupal 11. Cover it with a unit or kernel test that also runs on Drupal 12.
+No leg measures the Drupal 11 fixture, so a scenario doesn't cover a line that only runs on Drupal 11 or with its Drush 13. Cover it with a unit or kernel test that also runs on Drupal 12.
 
 To collect the same coverage locally, provision the Drupal 12 fixture as [Drupal versions](#drupal-versions) describes, then run:
 

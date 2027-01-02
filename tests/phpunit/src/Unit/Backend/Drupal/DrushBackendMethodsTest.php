@@ -28,6 +28,7 @@ use Symfony\Component\Process\Process;
  * The actual Drush binary is never executed here; end-to-end behavior is
  * covered separately.
  */
+#[CoversClass(Commands::class)]
 #[CoversClass(DrushBackend::class)]
 #[Group('backends')]
 #[Group('drush')]
