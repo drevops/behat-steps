@@ -18,6 +18,7 @@ use PhpParser\Node\Expr\StaticCall;
 use PhpParser\Node\Expr\Throw_;
 use PhpParser\Node\Expr\Variable;
 use PhpParser\Node\Identifier;
+use PhpParser\Node\Stmt;
 use PhpParser\Node\Stmt\ClassMethod;
 use PhpParser\Node\Stmt\Do_;
 use PhpParser\Node\Stmt\Else_;
@@ -291,13 +292,7 @@ class StepBodyTest extends UnitTestCase {
       return FALSE;
     }
 
-    foreach ($statements as $statement) {
-      if (!static::isGuard($statement)) {
-        return FALSE;
-      }
-    }
-
-    return TRUE;
+    return array_all($statements, static fn(Stmt $statement): bool => static::isGuard($statement));
   }
 
   /**

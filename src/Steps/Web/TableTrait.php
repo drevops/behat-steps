@@ -529,13 +529,7 @@ trait TableTrait {
   public function tableFindRowByText(string $row_text): ?NodeElement {
     $rows = $this->getSession()->getPage()->findAll('css', 'table tr');
 
-    foreach ($rows as $row) {
-      if (str_contains((string) $row->getText(), $row_text)) {
-        return $row;
-      }
-    }
-
-    return NULL;
+    return array_find($rows, static fn(NodeElement $row): bool => str_contains((string) $row->getText(), $row_text));
   }
 
   /**

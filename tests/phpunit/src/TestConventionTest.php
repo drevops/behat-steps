@@ -833,13 +833,7 @@ class TestConventionTest extends UnitTestCase {
       }
     }
 
-    foreach ($class->getTraits() as $trait) {
-      if ($trait->hasMethod($name)) {
-        return TRUE;
-      }
-    }
-
-    return FALSE;
+    return array_any($class->getTraits(), static fn(\ReflectionClass $trait): bool => $trait->hasMethod($name));
   }
 
   /**

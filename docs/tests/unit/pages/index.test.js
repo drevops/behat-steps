@@ -116,7 +116,7 @@ describe('Home', () => {
     render(<Home />);
 
     expect(within(screen.getByRole('list', { name: 'Works with' })).getAllByRole('listitem').map((item) => item.textContent)).toEqual(WORKS_WITH);
-    expect(WORKS_WITH).toEqual(['Behat 3.33+', 'Behat 4', 'Mink', 'BrowserKit', 'Selenium', 'Chrome DevTools', 'Drupal 11', 'Drupal 12', 'Drush', 'PHP 8.3', 'PHP 8.4', 'PHP 8.5']);
+    expect(WORKS_WITH).toEqual(['Behat 3.33+', 'Behat 4', 'Mink', 'BrowserKit', 'Selenium', 'Chrome DevTools', 'Drupal 11', 'Drupal 12', 'Drush', 'PHP 8.4', 'PHP 8.5']);
   });
 
   test.each([
@@ -198,7 +198,7 @@ describe('the supported versions', () => {
   // The first row of the table in the introduction is the current major.
   test('match the introduction', () => {
     const introduction = fs.readFileSync(path.join(ROOT, 'docs', 'content', 'README.md'), 'utf8');
-    const [behat, drupal, php] = introduction.match(/^\| 4\.x \| ([^|]+) \| ([^|]+) \| ([^|]+) \|/m).slice(1).map((cell) => cell.trim());
+    const [behat, drupal, php] = introduction.match(/^\| 5\.x \| ([^|]+) \| ([^|]+) \| ([^|]+) \|/m).slice(1).map((cell) => cell.trim());
 
     expect(BEHAT_VERSIONS.join(', ')).toBe(behat);
     expect(DRUPAL_VERSIONS.join(', ')).toBe(drupal);

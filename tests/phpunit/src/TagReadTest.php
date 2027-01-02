@@ -219,13 +219,7 @@ class TagReadTest extends UnitTestCase {
    *   The method names to look for.
    */
   protected static function hasCallToAny(array $argument, array $methods): bool {
-    foreach ($argument as $token) {
-      if (is_array($token) && $token[0] === T_STRING && in_array($token[1], $methods, TRUE)) {
-        return TRUE;
-      }
-    }
-
-    return FALSE;
+    return array_any($argument, static fn(array|string $token): bool => is_array($token) && $token[0] === T_STRING && in_array($token[1], $methods, TRUE));
   }
 
   /**
@@ -235,13 +229,7 @@ class TagReadTest extends UnitTestCase {
    *   The tokens of 1 argument.
    */
   protected static function hasStringLiteral(array $argument): bool {
-    foreach ($argument as $token) {
-      if (is_array($token) && in_array($token[0], [T_CONSTANT_ENCAPSED_STRING, T_ENCAPSED_AND_WHITESPACE], TRUE)) {
-        return TRUE;
-      }
-    }
-
-    return FALSE;
+    return array_any($argument, static fn(array|string $token): bool => is_array($token) && in_array($token[0], [T_CONSTANT_ENCAPSED_STRING, T_ENCAPSED_AND_WHITESPACE], TRUE));
   }
 
 }

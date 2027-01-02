@@ -198,15 +198,7 @@ function layer_paths_files(array $paths, array $exclude, string $base_path): arr
   }
 
   $files = array_filter($files, static function (string $file) use ($exclude, $base_path): bool {
-    foreach ($exclude as $excluded) {
-      $excluded_path = $base_path . '/' . $excluded;
-
-      if ($file === $excluded_path || str_starts_with($file, $excluded_path . '/')) {
-        return FALSE;
-      }
-    }
-
-    return TRUE;
+    return !array_any($exclude, static fn(string $excluded): bool => $file === $base_path . '/' . $excluded || str_starts_with($file, $base_path . '/' . $excluded . '/'));
   });
 
   sort($files);

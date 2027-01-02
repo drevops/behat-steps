@@ -642,22 +642,10 @@ trait MetatagTrait {
    *   The meta tag, or NULL when no meta tag carries every value.
    */
   public function metatagFindMetaWithAttributes(array $attributes): ?NodeElement {
-    foreach ($this->getSession()->getPage()->findAll('css', 'meta') as $element) {
-      $all_attributes_matched = TRUE;
+    $elements = $this->getSession()->getPage()->findAll('css', 'meta');
+    $has_attributes = static fn(NodeElement $element): bool => array_all($attributes, static fn(mixed $value, int|string $attribute): bool => $element->getAttribute((string) $attribute) === $value);
 
-      foreach ($attributes as $attribute => $value) {
-        if ($element->getAttribute((string) $attribute) !== $value) {
-          $all_attributes_matched = FALSE;
-          break;
-        }
-      }
-
-      if ($all_attributes_matched) {
-        return $element;
-      }
-    }
-
-    return NULL;
+    return array_find($elements, $has_attributes);
   }
 
   /**
@@ -1075,13 +1063,7 @@ trait MetatagTrait {
       return $this->metatagIsSchemaOrgContext($context['@vocab'] ?? NULL);
     }
 
-    foreach ($context as $member) {
-      if ($this->metatagIsSchemaOrgContext($member)) {
-        return TRUE;
-      }
-    }
-
-    return FALSE;
+    return array_any($context, fn(mixed $member): bool => $this->metatagIsSchemaOrgContext($member));
   }
 
   /**

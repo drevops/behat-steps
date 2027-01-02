@@ -2350,14 +2350,7 @@ function validate_step_patterns(array $info): array {
 
   // A renamed pattern whose example was not updated is reported here.
   foreach ($steps as $step) {
-    $is_documented = FALSE;
-
-    foreach ($step['examples'] as $example) {
-      if (preg_match($step['regex'], $example) === 1) {
-        $is_documented = TRUE;
-        break;
-      }
-    }
+    $is_documented = array_any($step['examples'], static fn(string $example): bool => preg_match($step['regex'], $example) === 1);
 
     if (!$is_documented) {
       $errors[] = sprintf('  %s - No example matches the step "%s"' . PHP_EOL, $step['label'], $step['pattern']);

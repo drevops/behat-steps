@@ -43,7 +43,7 @@ return RectorConfig::configure()
     '*/node_modules/*',
     __DIR__ . '/tests/behat/bootstrap/BehatCliContext.php',
   ])
-  ->withPhpSets(php83: TRUE)
+  ->withPhpSets(php84: TRUE)
   ->withAttributesSets(behat: TRUE)
   ->withPreparedSets(
     codeQuality: TRUE,

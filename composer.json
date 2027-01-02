@@ -18,7 +18,7 @@
         "docs": "https://behat-steps.drevops.com"
     },
     "require": {
-        "php": ">=8.3",
+        "php": ">=8.4",
         "behat/behat": "^3.33.0 || ^4.0",
         "behat/mink": ">=1.13.0",
         "behat/mink-browserkit-driver": "^2.3.0",

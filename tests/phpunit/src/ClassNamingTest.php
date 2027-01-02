@@ -243,13 +243,7 @@ class ClassNamingTest extends UnitTestCase {
   protected static function hasRoleSuffix(string $class): bool {
     $short_name = substr($class, (int) strrpos($class, '\\') + 1);
 
-    foreach (static::ROLE_SUFFIXES as $suffix) {
-      if (str_ends_with($short_name, $suffix)) {
-        return TRUE;
-      }
-    }
-
-    return FALSE;
+    return array_any(static::ROLE_SUFFIXES, static fn(string $suffix): bool => str_ends_with($short_name, $suffix));
   }
 
   /**
@@ -282,13 +276,7 @@ class ClassNamingTest extends UnitTestCase {
    *   A namespace segment or a short class name.
    */
   protected static function isGeneric(string $name): bool {
-    foreach (static::GENERIC_SUFFIXES as $suffix) {
-      if (str_ends_with($name, $suffix)) {
-        return TRUE;
-      }
-    }
-
-    return FALSE;
+    return array_any(static::GENERIC_SUFFIXES, static fn(string $suffix): bool => str_ends_with($name, $suffix));
   }
 
 }

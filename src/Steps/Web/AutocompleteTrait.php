@@ -187,13 +187,9 @@ trait AutocompleteTrait {
     $list = $list_id === '' ? NULL : $this->getSession()->getPage()->findById($list_id);
     $text = $this->stringNormalizeWhitespace($suggestion);
 
-    foreach ($list?->findAll('css', 'li, [role="option"]') ?? [] as $item) {
-      if ($item->isVisible() && $this->stringNormalizeWhitespace($item->getText()) === $text) {
-        return $item;
-      }
-    }
+    $items = $list?->findAll('css', 'li, [role="option"]') ?? [];
 
-    return NULL;
+    return array_find($items, fn(NodeElement $item): bool => $item->isVisible() && $this->stringNormalizeWhitespace($item->getText()) === $text);
   }
 
   /**

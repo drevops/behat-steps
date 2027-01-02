@@ -865,26 +865,14 @@ class TraitMethodNamingTest extends UnitTestCase {
    * Check whether Behat registers a method as a hook.
    */
   protected static function isHook(\ReflectionMethod $method): bool {
-    foreach ($method->getAttributes() as $attribute) {
-      if (str_contains($attribute->getName(), '\\Hook\\')) {
-        return TRUE;
-      }
-    }
-
-    return FALSE;
+    return array_any($method->getAttributes(), static fn(\ReflectionAttribute $attribute): bool => str_contains($attribute->getName(), '\\Hook\\'));
   }
 
   /**
    * Check whether the text of a method's `Given` step opens with a phrase.
    */
   protected static function hasStepOpeningWith(\ReflectionMethod $method, string $phrase): bool {
-    foreach ($method->getAttributes(Given::class) as $attribute) {
-      if (str_starts_with((string) $attribute->newInstance()->getPattern(), $phrase)) {
-        return TRUE;
-      }
-    }
-
-    return FALSE;
+    return array_any($method->getAttributes(Given::class), static fn(\ReflectionAttribute $attribute): bool => str_starts_with((string) $attribute->newInstance()->getPattern(), $phrase));
   }
 
   /**

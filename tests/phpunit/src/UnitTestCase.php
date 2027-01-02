@@ -70,13 +70,7 @@ abstract class UnitTestCase extends UpstreamUnitTestCase {
    *   A path relative to `src/`.
    */
   protected static function isComposedTraitPath(string $relative_path): bool {
-    foreach (static::COMPOSED_TRAIT_ROOTS as $root) {
-      if (str_starts_with($relative_path, $root . DIRECTORY_SEPARATOR)) {
-        return TRUE;
-      }
-    }
-
-    return FALSE;
+    return array_any(static::COMPOSED_TRAIT_ROOTS, static fn(string $root): bool => str_starts_with($relative_path, $root . DIRECTORY_SEPARATOR));
   }
 
   /**
