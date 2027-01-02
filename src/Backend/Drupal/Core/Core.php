@@ -755,19 +755,9 @@ class Core implements CoreInterface, AuthenticationCapabilityInterface, Creation
       return;
     }
 
-    // 'AccountCancellation' exists from Drupal 11.5, and 11.4 has only
-    // 'user_cancel()'.
-    if (class_exists(AccountCancellation::class)) {
-      \Drupal::service(AccountCancellation::class)->cancel([], $uid, 'user_cancel_delete');
-    }
-    else {
-      // @codeCoverageIgnoreStart
-      // @phpstan-ignore function.deprecated
-      user_cancel([], $uid, 'user_cancel_delete');
-      // @codeCoverageIgnoreEnd
-    }
+    \Drupal::service(AccountCancellation::class)->cancel([], $uid, 'user_cancel_delete');
 
-    // Either call schedules the deletion via batch, so the batch runs to
+    // The cancellation schedules the deletion via batch, so the batch runs to
     // completion here and the deletion is synchronous.
     $this->processBatch();
   }
@@ -1422,8 +1412,8 @@ class Core implements CoreInterface, AuthenticationCapabilityInterface, Creation
    * {@inheritdoc}
    */
   public function cacheClearStatic(): void {
-    // Drupal 11.4 keeps its statics in 'drupal_static()' and Drupal 12 keeps
-    // several of core's in the 'memory' bin, so both are cleared.
+    // Core keeps most of its statics in the 'memory' bin. Some contributed
+    // modules keep theirs, such as access results, in 'drupal_static()'.
     // @phpstan-ignore function.deprecated
     drupal_static_reset();
     \Drupal::cache('memory')->deleteAll();

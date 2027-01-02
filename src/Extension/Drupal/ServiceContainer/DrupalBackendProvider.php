@@ -85,7 +85,7 @@ final class DrupalBackendProvider implements BackendProviderInterface {
         ->end()
       ->end()
       ->arrayNode('drush')
-        ->info('The backend that reaches the site by running Drush 13 or newer, or Drush 13.7.4 or newer on Drupal 11.5. It\'s registered only when this section is present, and the section needs "alias" or "root".')
+        ->info('The backend that reaches the site by running Drush 13.7.4 or newer. It\'s registered only when this section is present, and the section needs "alias" or "root".')
         ->children()
           ->scalarNode('alias')->info('The Drush site alias every command runs against, with or without the leading "@". It takes precedence over "root" when both are set. Drush 15 has no site aliases, so set "root" there. In a suite that creates users or sets passwords, the alias has to forward the standard input, which holds the password. A Kubernetes alias does so with "kubectl.interactive: true".')->end()
           ->scalarNode('binary')->defaultValue('vendor/bin/drush')->info('The path to the Drush binary. With Drush 15, the backend runs the "dr" beside it. A relative path resolves against the directory Behat runs in, then its parent. A bare "drush" resolves through "COMPOSER_BIN_DIR", then "vendor/bin/drush" in the directory Behat runs in, then the "PATH".')->end()

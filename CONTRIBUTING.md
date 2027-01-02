@@ -934,11 +934,11 @@ The matrix runs these legs:
 
 | Legs | What they prove |
 |---|---|
-| PHP 8.3 / 8.4 / 8.5 x Drupal 11 x `normal` / `lowest` x Behat 3 | The library works across the supported PHP range against both the newest and the oldest resolvable dependencies. The `normal` legs install Drupal 11.5, and the `lowest` legs install Drupal 11.4 and hold the Behat 3.33 floor. |
+| PHP 8.3 / 8.4 / 8.5 x Drupal 11 x `normal` / `lowest` x Behat 3 | The library works across the supported PHP range against both the newest and the oldest resolvable dependencies. All of them install Drupal 11.5, and the `lowest` legs hold the Behat 3.33 floor. |
 | `chrome_headless` x Drupal 11 x `normal`: PHP 8.3 and 8.5 on Behat 3, PHP 8.4 on Behat 4 | The steps drive a browser without Selenium, over the Chrome DevTools Protocol, on both Behat majors. That browser driver is Drupal-version independent, so the 3 legs take their breadth from the PHP axis, 1 version each. All 3 run on `normal` deps. |
 | PHP 8.3 / 8.4 / 8.5 x Drupal 11 x `normal` / `lowest` x Behat 4 | The same unit, kernel and Behat suites pass on Behat 4. See [Behat 4 legs](#behat-4-legs). |
 | PHP 8.5 x Drupal 12 x `normal` / `lowest` x Behat 4 | The newest core major, on a patched contrib set. See [Drupal versions](#drupal-versions). |
-| `Drush 13.0.0`, `Drush 14.x-dev` and `Drush ^15` on Drupal 11, and `Drush 15.0.0` on Drupal 12 | The Drush backend works on the Drush versions the other legs don't install. See [Drush versions](#drush-versions). |
+| `Drush 14.x-dev` and `Drush ^15` on Drupal 11, and `Drush 15.0.0` on Drupal 12 | The Drush backend works on the Drush versions the other legs don't install. See [Drush versions](#drush-versions). |
 
 The unit and kernel suites run on every leg except the `chrome_headless` legs, which a Behat profile drives. A profile changes how the Behat suite runs and not what PHPUnit covers.
 
@@ -967,11 +967,10 @@ Run `ahoy provision` to switch back to Behat 3.
 
 ### Drush versions
 
-The fixtures install the newest Drush of a major: Drupal 11 installs Drush 13 and Drupal 12 installs Drush 15. 4 more legs install the versions the fixtures leave out:
+The fixtures install the newest Drush of a major: Drupal 11 installs Drush 13 and Drupal 12 installs Drush 15. 3 more legs install the versions the fixtures leave out:
 
 | Leg | Drupal | What it covers |
 |---|---|---|
-| `Drush 13.0.0` | 11 | The oldest supported Drush, on `lowest` deps, because it can't cancel a user on Drupal 11.5 |
 | `Drush 14.x-dev` | 11 | The Drush 14 development branch, which has no tagged release |
 | `Drush ^15` | 11 | The newest Drush 15 on Drupal 11.5, the oldest Drupal it accepts |
 | `Drush 15.0.0` | 12 | The oldest Drush 15 |
@@ -991,7 +990,7 @@ Each major has its own fixture directory under [tests/behat/fixtures_drupal](tes
 
 Code that differs between Drupal majors goes in a version core, `DrevOps\BehatSteps\Backend\Drupal\Core{N}\Core`. It extends the newest version core below `N`, or the base `Core` when there is none, and overrides only what major `N` changed. `DrupalBackend` builds the newest version core at or below the major it detects, and rejects a Core whose nearest Core of the package is the one for another major. `DrupalBackendCoreSelectionTest` covers both with the `Core99\Core` fixture, which stands in for a version core no Drupal release has.
 
-The Drupal 11 fixture allows 2 minors, as `~11.4.12 || ~11.5.1` on all 4 core packages. The `normal` legs install 11.5 and the `lowest` legs install 11.4, so both supported minors are tested without a leg of their own. Drop a minor from the constraint when Drupal stops supporting it.
+The Drupal 11 fixture allows 1 minor, as `~11.5.1` on all 4 core packages, because 11.5 is the oldest Drupal that Behat Steps supports. `DrupalBackend` rejects an older one, so update its `MINIMUM_VERSION` when you drop a minor from the constraint.
 
 Drupal 12 runs 2 legs of its own, on PHP 8.5 and Behat 4 with `normal` and `lowest` deps, so the `normal` / `lowest` pair covers both Drupal majors. Its fixture installs a patched contrib set, as [Patched contrib](#patched-contrib) describes. [docker-compose.yml](docker-compose.yml) runs 1 database image, `uselagoon/mariadb-10.11-drupal`, for both majors.
 
@@ -1006,7 +1005,7 @@ Building the Drupal 12 fixture takes 4 requirements the Drupal 11 fixture doesn'
 
 The fixtures also split the 2 majors of `drupal/testmode` that `TestmodeTrait` supports: Drupal 11 installs 2.x and Drupal 12 installs 3.x. Their `config/sync` differs to match. 2.x keeps its views and patterns in `testmode.settings`, and 3.x keeps them in `testmode.filter.*` entities. A scenario that needs a 3.x feature carries `@test-drupal:12`.
 
-The Drush backend supports Drush 13 and newer. It runs each command by its canonical colon-separated name, such as `pm:install` or `core:cron`, which every supported release registers, and never by a legacy alias such as `pm-enable` or `cron`. `DrushBackendMethodsTest` fails a command issued in any other form, and the `@backend:drush` scenarios run the cache, cron and user commands against the Drush each fixture installs. The legs in [Drush versions](#drush-versions) run those scenarios on every supported major, through both `drush` and `dr`.
+The Drush backend supports Drush 13.7.4 and newer, because an older Drush 13 can't cancel a user on Drupal 11.5. It runs each command by its canonical colon-separated name, such as `pm:install` or `core:cron`, which every supported release registers, and never by a legacy alias such as `pm-enable` or `cron`. `DrushBackendMethodsTest` fails a command issued in any other form, and the `@backend:drush` scenarios run the cache, cron and user commands against the Drush each fixture installs. The legs in [Drush versions](#drush-versions) run those scenarios on every supported major, through both `drush` and `dr`.
 
 The fixture also takes `drupal/core` from source rather than dist, for the core test files the PHPUnit bootstrap and the Kernel suite need. [scripts/provision.php](scripts/provision.php) passes no `--prefer-dist`, so the per-package setting holds.
 
