@@ -17,7 +17,7 @@ Check the following before you start:
 - PHP 8.3 or newer, and Composer.
 - Behat 3 from 3.33, Behat 4 or no Behat yet. Composer installs Behat with Behat Steps.
 - Drupal 11 or 12, if you want the Drupal steps.
-- No `drupal/drupal-extension` or `drupal/drupal-driver` in your project, required directly or pulled in by another package. Behat Steps does their job itself and declares a conflict with both, so Composer won't install it beside either one. The [Requirements](../../MIGRATION.md#requirements) section of the migration guide shows the command that removes them. When another package pulls either one in, remove or update that package first. The rest of the migration guide lists what replaces their steps and classes.
+- No `drupal/drupal-extension` or `drupal/drupal-driver` in your project, required directly or pulled in by another package. Behat Steps does their job itself and declares a conflict with both, so Composer won't install it beside either one. The [Requirements](https://github.com/drevops/behat-steps/blob/4.x/MIGRATION.md#requirements) section of the 3.x to 4.0 migration guide shows the command that removes them. When another package pulls either one in, remove or update that package first. The rest of the migration guide lists what replaces their steps and classes.
 
 [Supported versions](README.md#supported-versions) lists the full matrix.
 
@@ -68,7 +68,7 @@ Behat Steps ships adapters, the classes that declare what a driver can do, for 2
 - The Selenium/WebDriver browser driver from `lullabot/mink-selenium2-driver`
 - `dmore/chrome-mink-driver`, which talks to Chrome directly over the Chrome DevTools Protocol, with no Selenium server
 
-Both run JavaScript, and this library's own CI tests against both. [What each one can do](guides/browsers.md#what-each-one-can-do) lists the capabilities only 1 of them provides. [Browsers](guides/browsers.md) compares them with BrowserKit and lists the steps that need a real browser. Another browser driver needs [an adapter registered for it](../../MIGRATION.md#registering-an-adapter-for-another-browser-driver).
+Both run JavaScript, and this library's own CI tests against both. [What each one can do](guides/browsers.md#what-each-one-can-do) lists the capabilities only 1 of them provides. [Browsers](guides/browsers.md) compares them with BrowserKit and lists the steps that need a real browser. Another browser driver needs [an adapter registered for it](extending/extension.md#the-http-client-factory-and-browser-adapters).
 
 ### Run JavaScript scenarios in headless Chrome
 

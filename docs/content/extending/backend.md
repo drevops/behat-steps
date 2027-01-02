@@ -370,7 +370,7 @@ Behat Steps collects the tagged services in its own `process()`. It registers ea
 
 A bare entry in the `backends` list names a backend by its alias. So an alias you list bare holds only letters, digits, `_` and `-`, which also keeps `@backend:acme-jsonapi` a valid tag. A keyed entry such as `'api' => 'acme-jsonapi'` gives the backend a name of its own for `@backend:` tags and `getBackend()`. A list that names an alias no service carries fails the container build with `The "backends" list under "behat_steps" names the backend "acme-jsonapi", which is not registered.` The message goes on to list the registered names. Without a `backends` list, a scenario gets every registered backend in registration order, so list them to choose the order.
 
-[Service container](../../../MIGRATION.md#service-container) maps the 3.x service names and the `drupal.driver` tag to their 4.0 names.
+[Service container](https://github.com/drevops/behat-steps/blob/4.x/MIGRATION.md#service-container) maps the 3.x service names and the `drupal.driver` tag to their 4.0 names.
 
 Semantic versioning covers the `backends` option, and the `backendFor()` and `getBackend()` helpers that reach a backend. It leaves out the `behat_steps.backend` tag. Only 3 capability interfaces appear in a helper's signature: `UserCapabilityInterface`, `EntityDefinitionCapabilityInterface` and `DrushCapabilityInterface`. Every other capability interface apart from `FieldHandlerCapabilityInterface` and `CreationAliasCapabilityInterface` sits on none of the 5 surfaces that [Public API and versioning](../architecture/versioning.md) lists. So a minor release can add a method to any of those other interfaces, and your backend then has to implement it.
 

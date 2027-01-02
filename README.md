@@ -71,7 +71,7 @@ Follow the [Quick start](https://behat-steps.drevops.com/quick-start) from here 
 
 ## Migrating from 3.x
 
-[MIGRATION.md](MIGRATION.md) lists the changes from 3.14 to 4.0, and an AI coding agent can apply them for you. [Migrating from 3.x](https://behat-steps.drevops.com/migrating) shows how.
+[The 3.x to 4.0 guide](https://github.com/drevops/behat-steps/blob/4.x/MIGRATION.md) lists the changes from 3.14 to 4.0, and an AI coding agent can apply them for you. [Migrating from 3.x](https://behat-steps.drevops.com/migrating) shows how. To move a 4.x project to 5.0, follow [MIGRATION.md](MIGRATION.md).
 
 ## Writing tests with AI assistants
 

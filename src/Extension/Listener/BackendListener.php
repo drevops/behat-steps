@@ -29,11 +29,6 @@ final readonly class BackendListener implements EventSubscriberInterface {
   public const string BACKEND_TAG_PREFIX = 'backend:';
 
   /**
-   * Prefix of a tag that fails the scenario, naming '@backend:' instead.
-   */
-  protected const string REPLACED_TAG_PREFIX = 'driver:';
-
-  /**
    * Constructs a BackendListener.
    *
    * @param \DrevOps\BehatSteps\Extension\Registry\BackendRegistryInterface $backendRegistry
@@ -84,8 +79,7 @@ final readonly class BackendListener implements EventSubscriberInterface {
    * scenario being the outline row itself.
    *
    * @throws \RuntimeException
-   *   When a '@backend:' tag names a backend the configuration does not list,
-   *   or the scenario or its feature carries a '@driver:' tag.
+   *   When a '@backend:' tag names a backend the configuration does not list.
    */
   public function prepareScenarioBackends(BeforeScenarioTested $event): void {
     $this->scenarioTagRegistry->setTags(Tag::all($event));
@@ -142,17 +136,12 @@ final readonly class BackendListener implements EventSubscriberInterface {
    *   The named entries of the configured map, in the configured order.
    *
    * @throws \RuntimeException
-   *   When a '@backend:' tag names a backend the configuration does not list,
-   *   or the node carries a '@driver:' tag.
+   *   When a '@backend:' tag names a backend the configuration does not list.
    */
   protected function promotedBackends(TaggedNodeInterface $node, array $configured): array {
     $names = [];
 
     foreach (Tag::on($node) as $tag) {
-      if (str_starts_with($tag, self::REPLACED_TAG_PREFIX)) {
-        throw new \RuntimeException(sprintf('The "@%s" tag moved to "@%s%s". Rename the tag; the name it carries is unchanged.', $tag, self::BACKEND_TAG_PREFIX, substr($tag, strlen(self::REPLACED_TAG_PREFIX))));
-      }
-
       if (!str_starts_with($tag, self::BACKEND_TAG_PREFIX)) {
         continue;
       }

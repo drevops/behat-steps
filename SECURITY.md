@@ -4,7 +4,7 @@ This page is for anyone who finds a security issue in Behat Steps.
 
 ## Supported versions
 
-Security fixes are released for the `4.x` series and for the latest `3.x` minor, both until 1 July 2027. After 5.0.0 is released, only the latest `4.x` minor receives them. Earlier series are available on the `1.x` and `2.x` branches but receive no security updates. [MIGRATION.md](MIGRATION.md) documents the changes between `3.x` and `4.x`.
+Security fixes are released for the `4.x` series and for the latest `3.x` minor, both until 1 July 2027. After 5.0.0 is released, only the latest `4.x` minor receives them. Earlier series are available on the `1.x` and `2.x` branches but receive no security updates. To leave an older series, follow the [3.x to 4.0 guide](https://github.com/drevops/behat-steps/blob/4.x/MIGRATION.md) or the [4.x to 5.0 guide](MIGRATION.md).
 
 | Version | Supported |
 | --- | --- |

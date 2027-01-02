@@ -117,4 +117,4 @@ Selenium2 and Chrome do the same job for a JavaScript scenario, so a suite insta
 - Pick Chrome for the shorter setup, with no Selenium server, or when a step sets request headers. This library's own CI runs it on both Behat 3 and Behat 4.
 - Pick Selenium2 when you need a browser other than Chrome, such as Firefox, or already run a Selenium grid.
 
-A browser driver beyond these 3 works after you register an adapter that declares its capabilities, as [Registering an adapter for another browser driver](../../../MIGRATION.md#registering-an-adapter-for-another-browser-driver) shows.
+A browser driver beyond these 3 works after you register an adapter that declares its capabilities, as [The HTTP client factory and browser adapters](../extending/extension.md#the-http-client-factory-and-browser-adapters) shows.

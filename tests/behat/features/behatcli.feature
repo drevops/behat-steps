@@ -223,52 +223,6 @@ Feature: Behat CLI context
       The "@backend:typo" tag names a backend that the configured backend list does not hold. Configured backends: drupal, blackbox. The tag reorders that list; it never adds to it.
       """
 
-  Scenario: A "@driver" tag fails at scenario start naming the "@backend" tag
-    Given a file named "features/drupal_bootstrap.feature" with:
-      """
-      Feature: Content
-        @driver:drupal
-        Scenario: A scenario promotes a backend with a driver tag
-          Given I go to the homepage
-      """
-    When I run "behat --no-colors"
-    Then it should fail with:
-      """
-      The "@driver:drupal" tag moved to "@backend:drupal". Rename the tag; the name it carries is unchanged.
-      """
-
-  Scenario: A "drivers" key in the extension configuration fails naming the "backends" key
-    Given a file named "behat.php" with:
-      """
-      <?php
-      use Behat\Config\Config;
-      use Behat\Config\Extension;
-      use Behat\Config\Profile;
-      use Behat\Config\Suite;
-      use Behat\MinkExtension\Context\MinkContext;
-      use Behat\MinkExtension\ServiceContainer\MinkExtension;
-      use DrevOps\BehatSteps\Extension\ServiceContainer\BehatStepsExtension;
-
-      $profile = (new Profile('default'))
-        ->withSuite((new Suite('default'))->addContext('FeatureContext')->addContext(MinkContext::class))
-        ->withExtension(new Extension(MinkExtension::class, ['base_url' => 'http://nginx:8080', 'sessions' => ['browserkit_http' => ['browserkit_http' => NULL]]]))
-        ->withExtension(new Extension(BehatStepsExtension::class, ['drivers' => ['drupal', 'blackbox'], 'drupal' => ['drupal_root' => '/app/build/web']]));
-
-      return (new Config())->withProfile($profile);
-      """
-    And a file named "features/drupal_bootstrap.feature" with:
-      """
-      Feature: Content
-        Scenario: A scenario under a configuration carrying a drivers key
-          Given I go to the homepage
-      """
-    When I run "behat --no-colors"
-    Then it should fail
-    And the output should contain:
-      """
-      The "drivers" setting under "behat_steps" moved to "backends".
-      """
-
   Scenario: An entity creation hook declared with an argument fails the run
     Given a file named "features/bootstrap/FeatureContext.php" with:
       """

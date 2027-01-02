@@ -6,9 +6,9 @@ description: Move your project from Behat Steps 3.14 to 4.0 with the migration g
 
 # Migrating from 3.x
 
-If your project runs Behat Steps 3.x, use this page to move it to 4.x: with an AI coding agent that applies the migration guide for you, or by hand. Both ways end with the same checks, which confirm that the migration is complete.
+If your project runs Behat Steps 3.x, use this page to move it to 4.x: with an AI coding agent that applies the migration guide for you, or by hand. Both ways end with the same checks, which confirm that the migration is complete. To move a 4.x project to 5.0, follow [MIGRATION.md](../../MIGRATION.md).
 
-[MIGRATION.md](../../MIGRATION.md) lists the changes from 3.14 to 4.0 in the order you make them: Composer requirements, Behat configuration, context classes, feature files, then the PHP your project writes against the package. Its tables list every name a 3.14 project used that 4.0 changes or removes, and what replaces it. That covers names from this package and the 2 packages its 3.x Drupal traits built on, the Drupal Extension (`drupal/drupal-extension`) and the Drupal Driver (`drupal/drupal-driver`). A step the tables don't list keeps its text.
+[The 3.x to 4.0 guide](https://github.com/drevops/behat-steps/blob/4.x/MIGRATION.md) lists the changes from 3.14 to 4.0 in the order you make them: Composer requirements, Behat configuration, context classes, feature files, then the PHP your project writes against the package. Its tables list every name a 3.14 project used that 4.0 changes or removes, and what replaces it. That covers names from this package and the 2 packages its 3.x Drupal traits built on, the Drupal Extension (`drupal/drupal-extension`) and the Drupal Driver (`drupal/drupal-driver`). A step the tables don't list keeps its text.
 
 The 4.x releases after 4.0 keep the public API compatible, as [Public API and versioning](architecture/versioning.md) explains, so the same changes apply to any 4.x release. The update itself is `composer require --dev drevops/behat-steps:^4`, which installs the latest 4.x release.
 
@@ -73,8 +73,8 @@ Confirm that the migration is complete: you've resolved every item the report li
 To migrate by hand:
 
 1. With your project on 3.14, create a branch from a clean working tree, so `git status` and `git diff` show the whole migration.
-2. Read [How to read this guide](../../MIGRATION.md#how-to-read-this-guide): every table follows the same conventions, and they decide how a row applies to your project.
-3. Work through the guide's sections in order, starting with [Requirements](../../MIGRATION.md#requirements), which also covers removing the Drupal Extension from a Drupal project before Composer installs 4.0.
+2. Read [How to read this guide](https://github.com/drevops/behat-steps/blob/4.x/MIGRATION.md#how-to-read-this-guide): every table follows the same conventions, and they decide how a row applies to your project.
+3. Work through the guide's sections in order, starting with [Requirements](https://github.com/drevops/behat-steps/blob/4.x/MIGRATION.md#requirements), which also covers removing the Drupal Extension from a Drupal project before Composer installs 4.0.
 
 Confirm that the migration is complete with the same checks the agent runs, which step 3 of [Migrate with an AI coding agent](#migrate-with-an-ai-coding-agent) lists, through your project's own commands.
 
