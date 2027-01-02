@@ -1540,7 +1540,7 @@ CODE;
    * Returns the first executable location for a system utility, or NULL.
    */
   protected function resolveSystemBinary(string $name): ?string {
-    return array_find(['/bin/' . $name, '/usr/bin/' . $name], is_executable(...));
+    return array_find(['/bin/' . $name, '/usr/bin/' . $name], static fn(string $candidate): bool => is_executable($candidate));
   }
 
   protected function createBackend(): RecordingDrushBackend {
