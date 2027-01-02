@@ -82,7 +82,7 @@ $this->getBrowserCapabilityResolver()
   ->registerAdapter(AcmeDriverAdapter::class);
 ```
 
-Each context keeps its own resolver, so register the adapter in every context that needs it. The resolver tries your adapter ahead of the shipped ones. [Capabilities of the browser driver](../../../MIGRATION.md#capabilities-of-the-browser-driver) covers writing the adapter itself.
+Each context keeps its own resolver, so register the adapter in every context that needs it. The resolver tries your adapter ahead of the shipped ones. Your adapter extends `BrowserAdapterBase` and returns `TRUE` from `supports()` for its browser driver. It also implements the interface of each capability that the browser driver has, from `DrevOps\BehatSteps\Extension\Browser\Capability`.
 
 A browser driver that types text into a real browser, other than Mink's own `Selenium2Driver`, also implements `TextInputDriverInterface`. While `fillAsText()` runs its callback, `setValue()` must type a file path as text and never attach the file. Without the interface, these fail on that driver:
 

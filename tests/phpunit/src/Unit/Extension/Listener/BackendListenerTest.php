@@ -205,37 +205,6 @@ class BackendListenerTest extends UnitTestCase {
     yield 'with no name' => [[], ['backend:'], '@backend:'];
   }
 
-  /**
-   * Tests that a '@driver:' tag fails, naming the '@backend:' tag to use.
-   *
-   * @param list<string> $feature_tags
-   *   Tags declared on the feature.
-   * @param list<string> $scenario_tags
-   *   Tags declared on the scenario.
-   * @param string $expected_message
-   *   The message the scenario is expected to fail with.
-   */
-  #[DataProvider('dataProviderReplacedTagIsReported')]
-  public function testReplacedTagIsReported(array $feature_tags, array $scenario_tags, string $expected_message): void {
-    $backend_registry = $this->createMock(BackendRegistryInterface::class);
-    $backend_registry->expects($this->never())->method('setScenarioBackends');
-
-    $listener = new BackendListener($backend_registry, $this->scenarioTagRegistry, static::BACKENDS);
-
-    $this->expectException(\RuntimeException::class);
-    $this->expectExceptionMessage($expected_message);
-
-    $listener->prepareScenarioBackends($this->createEvent($feature_tags, $scenario_tags));
-  }
-
-  public static function dataProviderReplacedTagIsReported(): \Iterator {
-    yield 'on the scenario line' => [[], ['driver:drush'], 'The "@driver:drush" tag moved to "@backend:drush". Rename the tag; the name it carries is unchanged.'];
-    yield 'on the feature line' => [['driver:blackbox'], [], 'The "@driver:blackbox" tag moved to "@backend:blackbox". Rename the tag; the name it carries is unchanged.'];
-    yield 'beside a backend tag' => [[], ['backend:drush', 'driver:drupal'], 'The "@driver:drupal" tag moved to "@backend:drupal".'];
-    yield 'naming a backend the list does not hold' => [[], ['driver:typo'], 'The "@driver:typo" tag moved to "@backend:typo".'];
-    yield 'naming no backend' => [[], ['driver:'], 'The "@driver:" tag moved to "@backend:".'];
-  }
-
   public function testTheEnvironmentIsHandedToTheRegistry(): void {
     $event = $this->createEvent([], []);
 

@@ -147,12 +147,6 @@ final class BehatStepsExtension implements ExtensionInterface {
 
     // @formatter:off
     // phpcs:disable
-    $builder
-      ->beforeNormalization()
-        ->ifArray()
-        ->then(static fn(array $config): array => self::rejectRenamedKeys($config))
-      ->end();
-
     $children = $builder->children();
 
     $children
@@ -362,8 +356,6 @@ final class BehatStepsExtension implements ExtensionInterface {
    *   The extension configuration.
    */
   protected function loadParameters(ContainerBuilder $container, array $config): void {
-    $this->rejectMovedKeys($config);
-
     $regions = $config['regions'] ?? [];
 
     // Mirror the map into the config so 'behat_steps.parameters' and
@@ -375,58 +367,6 @@ final class BehatStepsExtension implements ExtensionInterface {
     $container->setParameter(self::BACKENDS_PARAMETER, $config['backends'] ?? []);
     $container->setParameter(self::CREDENTIAL_HOSTS_PARAMETER, $config['credential_hosts'] ?? NULL);
     $container->setParameter(self::EXPERIMENTAL_STRICT_PARAMETER, (bool) ($config['experimental']['strict'] ?? FALSE));
-  }
-
-  /**
-   * Rejects a key that the extension reads at another path.
-   *
-   * The 'selectors' and 'text' nodes keep undeclared keys, so a project can
-   * add entries of its own and read them back. A stray 'selectors: messages:'
-   * or 'text: log_in:' is therefore accepted and never read, and the steps
-   * that need its value fail one by one.
-   *
-   * @param array<string, mixed> $config
-   *   The extension configuration.
-   *
-   * @throws \Symfony\Component\Config\Definition\Exception\InvalidConfigurationException
-   *   When the configuration carries 'selectors: messages:', 'text: log_in:'
-   *   or 'text: log_out:'.
-   */
-  protected function rejectMovedKeys(array $config): void {
-    if (isset($config['selectors']['messages'])) {
-      throw new InvalidConfigurationException(sprintf('The "selectors: messages:" setting under "%s" moved to "steps: message: selectors:". Move each severity selector across.', self::CONFIG_KEY));
-    }
-
-    $text = $config['text'] ?? [];
-
-    foreach (['log_in' => 'login', 'log_out' => 'logout'] as $key => $replacement) {
-      if (is_array($text) && array_key_exists($key, $text)) {
-        throw new InvalidConfigurationException(sprintf('The "text: %s:" setting under "%s" moved to "text: %s:". Rename the key; its value is unchanged.', $key, self::CONFIG_KEY, $replacement));
-      }
-    }
-  }
-
-  /**
-   * Rejects a 'drivers' key, naming 'backends' in its place.
-   *
-   * The tree rejects an undeclared key before 'load()' runs, with a message
-   * listing only the declared keys, so this check runs before normalization.
-   *
-   * @param array<array-key, mixed> $config
-   *   The extension configuration, as written.
-   *
-   * @return array<array-key, mixed>
-   *   The configuration, unchanged.
-   *
-   * @throws \Symfony\Component\Config\Definition\Exception\InvalidConfigurationException
-   *   When the configuration carries a 'drivers' key.
-   */
-  protected static function rejectRenamedKeys(array $config): array {
-    if (array_key_exists('drivers', $config)) {
-      throw new InvalidConfigurationException(sprintf('The "drivers" setting under "%s" moved to "backends". Rename the key; its entries are unchanged.', self::CONFIG_KEY));
-    }
-
-    return $config;
   }
 
   /**
