@@ -26,6 +26,10 @@ The following table lists the names that 4.x reports. A dotted path names a nest
 | `text.log_in` | `text.login` | Has no effect |
 | `text.log_out` | `text.logout` | Has no effect |
 
+## Update PHP
+
+5.0 needs PHP 8.4 or newer, and Composer refuses to install it on PHP 8.3. Move the environment that runs your suite to PHP 8.4, both locally and in CI, then run the suite on the latest 4.x, which supports PHP 8.4 too.
+
 ## Update the optional packages
 
 5.0 raises the lowest version of 2 packages that only some projects install. Update the ones your project uses together with Behat Steps:

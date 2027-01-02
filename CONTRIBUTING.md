@@ -794,7 +794,7 @@ Keep the `require` section of `composer.json` minimal: it holds only what **ever
 
 - **`require`**: the framework and browser abstraction that virtually all steps build on - `php`, `behat/behat`, `behat/mink` - plus what the backend and Behat layers need at runtime. Both layers ship in `src/`, so every consumer loads them:
   - `symfony/process` for the Drush backend
-  - `symfony/var-exporter` for the lazy backends' class names. On PHP 8.3 or Symfony 6.4, a lazy backend is an object of a generated subclass, and `UnsupportedBackendActionException` reads the real class through `LazyObjectInterface`. PHP 8.4 with Symfony 7.4 or newer creates the object from the real class, so remove the package when `composer.json` allows neither PHP 8.3 nor Symfony 6.4.
+  - `symfony/var-exporter` for the lazy backends' class names. On Symfony 6.4, a lazy backend is an object of a generated subclass, and `UnsupportedBackendActionException` reads the real class through `LazyObjectInterface`. Symfony 7.4 or newer creates the object from the real class, so remove the package when `composer.json` no longer allows Symfony 6.4.
   - `friends-of-behat/mink-extension`, `symfony/config`, `symfony/dependency-injection` and `symfony/event-dispatcher` for the extension, its config schema and `WebRawContext`'s Mink ancestor
   - `behat/mink-browserkit-driver`, `symfony/browser-kit`, `symfony/http-client` and `symfony/mime` for the HTTP clients
   - `symfony/yaml` for the extension's service definitions
