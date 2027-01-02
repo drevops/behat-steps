@@ -11,7 +11,6 @@ use Behat\Config\Suite;
 use Behat\MinkExtension\Context\MinkContext;
 use Behat\MinkExtension\ServiceContainer\MinkExtension;
 use ConsumerProject\Backend\Alias\HeadlineAlias;
-use DMore\ChromeDriver\ChromePage;
 use DMore\ChromeExtension\Behat\ServiceContainer\ChromeExtension;
 use DrevOps\BehatPhpServer\ApiServerContext;
 use DrevOps\BehatPhpServer\PhpServerContext;
@@ -45,12 +44,6 @@ $drupal_major = (string) (getenv('DRUPAL_VERSION') ?: '11');
 $fixture_majors = array_map(static fn(string $directory): string => substr(basename($directory), 1), glob(__DIR__ . '/tests/behat/fixtures_drupal/d*', GLOB_ONLYDIR) ?: []);
 $other_majors = array_filter($fixture_majors, static fn(string $major): bool => $major !== $drupal_major);
 $excluded_tags = ['~@test-skipped', ...array_map(static fn(string $major): string => '~@test-drupal:' . $major, $other_majors)];
-
-// The 'credential_hosts' option rejects a Chrome driver without this method,
-// which the lowest allowed dependencies can install.
-if (!method_exists(ChromePage::class, 'sendWithoutWaiting')) {
-  $excluded_tags[] = '~@test-chrome-scope';
-}
 
 $tag_filter = implode('&&', $excluded_tags);
 

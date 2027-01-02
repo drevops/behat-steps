@@ -25,3 +25,37 @@ The following table lists the names that 4.x reports. A dotted path names a nest
 | `selectors.messages` | `steps.message.selectors` | Has no effect |
 | `text.log_in` | `text.login` | Has no effect |
 | `text.log_out` | `text.logout` | Has no effect |
+
+## Update the optional packages
+
+5.0 raises the lowest version of 2 packages that only some projects install. Update the ones your project uses together with Behat Steps:
+
+- `softcreatr/jsonpath`, for the JSON path steps. 5.0 supports version 2 only, which reads some paths differently, as [Check your JSON paths](#check-your-json-paths) lists.
+- `dmore/chrome-mink-driver`, which `dmore/behat-chrome-extension` installs. Composer doesn't install a version older than 2.11.2 beside 5.0.
+
+### Check your JSON paths
+
+Plain paths such as `$.user.roles[0]`, wildcards, slices and filters such as `$.items[?(@.id == 1)]` select the same values on version 2.
+
+The paths in the following table still run, but select something else. Search your feature files for them first. `Then the JSON path "$.items.0" should not exist` passes on version 2 even when the item exists:
+
+| Path | What it selects on version 2 | Replacement |
+| --- | --- | --- |
+| `$.items.0` | Nothing | `$.items[0]` |
+| `$.items.length` | Nothing | The step `Then the JSON path "$.items" should have "3" elements` |
+| `$.items[?(@.tags.length == 2)]` | Nothing | `$.items[?(length(@.tags) == 2)]`, on version 2.1 or newer |
+| `$.items[?(@.sku != 'A')]` | The items with another `sku` and the items with none | `$.items[?(@.sku && @.sku != 'A')]` |
+| `$.items[-9]`, on an array with fewer than 9 items | Nothing. Version 0.10 selects every item | `$.items[*]` |
+
+The paths in the following table fail on version 2 with the error `The JSON path "..." is invalid`:
+
+| Path | Replacement |
+| --- | --- |
+| `.name` or `$name` | `$.name` |
+| `$[name]` or `$.['name']` | `$['name']` |
+| `$.user.` | `$.user` |
+| `$.items[(@.length-1)]` | `$.items[-1]` |
+| `$.items[?(@.id = 1)]` | `$.items[?(@.id == 1)]` |
+| `$.items[?(@.id <> 1)]` | `$.items[?(@.id != 1)]` |
+| `$.items[?(@.id in [1, 2])]` | `$.items[?(@.id == 1 \|\| @.id == 2)]` |
+| `$.items[?(@.sku =~ /A/)]` | `$.items[?(search(@.sku, 'A'))]`, on version 2.1 or newer |

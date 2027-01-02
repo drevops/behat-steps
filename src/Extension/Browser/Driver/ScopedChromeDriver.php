@@ -21,11 +21,6 @@ use WebSocket\Exception\ExceptionInterface;
 final class ScopedChromeDriver extends ChromeDriver {
 
   /**
-   * The method of the page connection that this driver relies on.
-   */
-  public const string REQUIRED_PAGE_METHOD = 'sendWithoutWaiting';
-
-  /**
    * The step headers, keyed by name.
    *
    * @var array<string, string>

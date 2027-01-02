@@ -64,7 +64,7 @@ use Symfony\Component\DomCrawler\UriResolver;
  * it with `"@integer@"`.
  *
  * The JSON path steps require the optional `softcreatr/jsonpath` package:
- * `composer require --dev softcreatr/jsonpath`.
+ * `composer require --dev softcreatr/jsonpath:^2.0`.
  *
  * The JSON Schema steps require the optional `justinrainbow/json-schema`
  * package: `composer require --dev justinrainbow/json-schema`.

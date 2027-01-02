@@ -2684,7 +2684,7 @@ When I switch to the root document
 >  it with `"@integer@"`.
 >  <br/><br/>
 >  The JSON path steps require the optional `softcreatr/jsonpath` package:
->  `composer require --dev softcreatr/jsonpath`.
+>  `composer require --dev softcreatr/jsonpath:^2.0`.
 >  <br/><br/>
 >  The JSON Schema steps require the optional `justinrainbow/json-schema`
 >  package: `composer require --dev justinrainbow/json-schema`.
@@ -4739,7 +4739,7 @@ When I set the viewport to "375" by "667"
 >  [Mocking external services](https://behat-steps.drevops.com/guides/mocking-services).
 >  <br/><br/>
 >  The JSON path header steps require the optional `softcreatr/jsonpath`
->  package: `composer require --dev softcreatr/jsonpath`.
+>  package: `composer require --dev softcreatr/jsonpath:^2.0`.
 >  <br/><br/>
 >  Skip processing with tag: `@behat-steps-skip:RestTrait`.
 

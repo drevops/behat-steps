@@ -201,7 +201,7 @@ An entry is a whole host name, and it matches every scheme and port of that host
 Here's what each browser driver does with a list:
 
 - BrowserKit sends any other host only what the browser sets itself.
-- Chrome adds the headers to each request for a covered host, scripts and images included. The browser holds each of those requests until PHP answers, and PHP answers only while a step talks to the browser. So during a fixed wait, such as `I wait for 5 seconds`, a request the page starts can stay on hold until the wait ends. Wait for an element or a text instead. The Chrome session needs `dmore/chrome-mink-driver` 2.11.2 or newer, and Behat stops at startup on an older one.
+- Chrome adds the headers to each request for a covered host, scripts and images included. The browser holds each of those requests until PHP answers, and PHP answers only while a step talks to the browser. So during a fixed wait, such as `I wait for 5 seconds`, a request the page starts can stay on hold until the wait ends. Wait for an element or a text instead.
 - Selenium2 can't send step headers, and the browser itself keeps the credentials in `base_url` on that site. A list changes nothing, so a listed host doesn't receive the credentials either.
 - On any other browser driver that sends request headers, Behat stops at startup, because the headers can't be limited.
 
