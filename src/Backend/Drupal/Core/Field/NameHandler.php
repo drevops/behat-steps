@@ -195,13 +195,7 @@ class NameHandler extends AbstractHandler {
    *   The array to check.
    */
   protected function hasNumericKey(array $value): bool {
-    foreach (array_keys($value) as $key) {
-      if (is_numeric($key)) {
-        return TRUE;
-      }
-    }
-
-    return FALSE;
+    return array_any(array_keys($value), static fn(int|string $key): bool => is_numeric($key));
   }
 
 }

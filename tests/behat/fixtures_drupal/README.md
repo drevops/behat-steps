@@ -237,7 +237,7 @@ If a new test requires additional Drupal modules:
 ## Version-Specific Notes
 
 ### Drupal 11 (d11/)
-- PHP >= 8.3
+- PHP >= 8.4
 - Drupal core: `~11.4.12 || ~11.5.1`, so `normal` deps install 11.5 and `lowest` deps install 11.4
 - All modules must be Drupal 11 compatible
 

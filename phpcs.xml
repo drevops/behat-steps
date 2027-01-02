@@ -20,7 +20,7 @@
     <arg name="parallel" value="75"/>
 
     <!-- Lint code against min PHP version specified in composer.json. -->
-    <config name="testVersion" value="8.3"/>
+    <config name="testVersion" value="8.4"/>
 
     <file>docs.php</file>
     <file>scripts</file>

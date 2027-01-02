@@ -27,13 +27,7 @@ trait HeadingTrait {
    *   The first matching heading, or NULL when the container holds none.
    */
   public function headingFind(TraversableElement $container, string $heading): ?NodeElement {
-    foreach ($container->findAll('css', 'h1, h2, h3, h4, h5, h6') as $element) {
-      if (trim($element->getText()) === $heading) {
-        return $element;
-      }
-    }
-
-    return NULL;
+    return array_find($container->findAll('css', 'h1, h2, h3, h4, h5, h6'), static fn(NodeElement $element): bool => trim($element->getText()) === $heading);
   }
 
   /**
@@ -57,13 +51,9 @@ trait HeadingTrait {
   public function headingFindWithLevel(TraversableElement $container, string $heading, int $level): ?NodeElement {
     // A role matches in any case and a CSS attribute selector doesn't, so the
     // role is compared in PHP.
-    foreach ($container->findAll('css', 'h1, h2, h3, h4, h5, h6, [role]') as $element) {
-      if (trim($element->getText()) === $heading && $this->headingResolveLevel($element) === $level) {
-        return $element;
-      }
-    }
+    $elements = $container->findAll('css', 'h1, h2, h3, h4, h5, h6, [role]');
 
-    return NULL;
+    return array_find($elements, fn(NodeElement $element): bool => trim($element->getText()) === $heading && $this->headingResolveLevel($element) === $level);
   }
 
   /**

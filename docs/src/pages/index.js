@@ -16,7 +16,7 @@ export const RUN_COMMAND = 'vendor/bin/behat';
 // supported versions lists them.
 export const BEHAT_VERSIONS = ['3.33+', '4'];
 export const DRUPAL_VERSIONS = ['11', '12'];
-export const PHP_VERSIONS = ['8.3', '8.4', '8.5'];
+export const PHP_VERSIONS = ['8.4', '8.5'];
 
 const GITHUB_URL = 'https://github.com/drevops/behat-steps';
 

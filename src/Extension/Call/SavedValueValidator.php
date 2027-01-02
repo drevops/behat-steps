@@ -269,13 +269,7 @@ final readonly class SavedValueValidator {
    *   The value.
    */
   public static function isPath(string $value): bool {
-    foreach (preg_split('/[\r\n]+/', $value) ?: [] as $line) {
-      if (preg_match('~^\s*(?:[/\\\\]|[a-z]:[/\\\\]|file:)~i', $line) === 1 || (!str_contains($line, "\0") && is_file($line))) {
-        return TRUE;
-      }
-    }
-
-    return FALSE;
+    return array_any(preg_split('/[\r\n]+/', $value) ?: [], static fn(string $line): bool => preg_match('~^\s*(?:[/\\\\]|[a-z]:[/\\\\]|file:)~i', $line) === 1 || (!str_contains($line, "\0") && is_file($line)));
   }
 
   /**

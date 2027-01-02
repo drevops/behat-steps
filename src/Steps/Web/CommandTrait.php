@@ -563,13 +563,7 @@ trait CommandTrait {
       'printf\s+-v' => '\bprintf\s+-v\s*["\']?(?:\$|\w+\[)',
     ];
 
-    foreach ($builtins as $builtin => $operand) {
-      if (preg_match('/' . $start . $builtin . '/', $unquoted) === 1 && preg_match('/' . $operand . '/', $active) === 1) {
-        return TRUE;
-      }
-    }
-
-    return FALSE;
+    return array_any($builtins, static fn(string $operand, string $builtin): bool => preg_match('/' . $start . $builtin . '/', $unquoted) === 1 && preg_match('/' . $operand . '/', $active) === 1);
   }
 
   /**

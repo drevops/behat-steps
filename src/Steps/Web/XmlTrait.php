@@ -874,13 +874,7 @@ trait XmlTrait {
    * Whether a multi-line argument holds a saved value.
    */
   protected function xmlHasSavedValue(PyStringNode $argument): bool {
-    foreach ($argument->getStrings() as $line) {
-      if ($this->savedValueReplace($line, static fn(): string => '') !== NULL) {
-        return TRUE;
-      }
-    }
-
-    return FALSE;
+    return array_any($argument->getStrings(), fn(string $line): bool => $this->savedValueReplace($line, static fn(): string => '') !== NULL);
   }
 
   /**

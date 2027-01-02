@@ -18,7 +18,7 @@ On this page, Behat loads pages through HTTP requests from PHP, so your scenario
 
 Make sure you have the following:
 
-- PHP 8.3 or newer, and a PHP project that uses Composer. For a site built without PHP, create a project that holds only the tests.
+- PHP 8.4 or newer, and a PHP project that uses Composer. For a site built without PHP, create a project that holds only the tests.
 - A site running at an address Behat can reach, such as `http://your-site.local`. Any site works, and a Drupal site also gets the Drupal steps.
 
 On a Drupal site, you also need the following:

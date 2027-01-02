@@ -794,7 +794,7 @@ Keep the `require` section of `composer.json` minimal: it holds only what **ever
 
 - **`require`**: the framework and browser abstraction that virtually all steps build on - `php`, `behat/behat`, `behat/mink` - plus what the backend and Behat layers need at runtime. Both layers ship in `src/`, so every consumer loads them:
   - `symfony/process` for the Drush backend
-  - `symfony/var-exporter` for the lazy backends' class names. On PHP 8.3 or Symfony 6.4, a lazy backend is an object of a generated subclass, and `UnsupportedBackendActionException` reads the real class through `LazyObjectInterface`. PHP 8.4 with Symfony 7.4 or newer creates the object from the real class, so remove the package when `composer.json` allows neither PHP 8.3 nor Symfony 6.4.
+  - `symfony/var-exporter` for the lazy backends' class names. On Symfony 6.4, a lazy backend is an object of a generated subclass, and `UnsupportedBackendActionException` reads the real class through `LazyObjectInterface`. Symfony 7.4 or newer creates the object from the real class, so remove the package when `composer.json` no longer allows Symfony 6.4.
   - `friends-of-behat/mink-extension`, `symfony/config`, `symfony/dependency-injection` and `symfony/event-dispatcher` for the extension, its config schema and `WebRawContext`'s Mink ancestor
   - `behat/mink-browserkit-driver`, `symfony/browser-kit`, `symfony/http-client` and `symfony/mime` for the HTTP clients
   - `symfony/yaml` for the extension's service definitions
@@ -934,15 +934,15 @@ The matrix runs these legs:
 
 | Legs | What they prove |
 |---|---|
-| PHP 8.3 / 8.4 / 8.5 x Drupal 11 x `normal` / `lowest` x Behat 3 | The library works across the supported PHP range against both the newest and the oldest resolvable dependencies. The `normal` legs install Drupal 11.5, and the `lowest` legs install Drupal 11.4 and hold the Behat 3.33 floor. |
-| `chrome_headless` x Drupal 11 x `normal`: PHP 8.3 and 8.5 on Behat 3, PHP 8.4 on Behat 4 | The steps drive a browser without Selenium, over the Chrome DevTools Protocol, on both Behat majors. That browser driver is Drupal-version independent, so the 3 legs take their breadth from the PHP axis, 1 version each. All 3 run on `normal` deps. |
-| PHP 8.3 / 8.4 / 8.5 x Drupal 11 x `normal` / `lowest` x Behat 4 | The same unit, kernel and Behat suites pass on Behat 4. See [Behat 4 legs](#behat-4-legs). |
+| PHP 8.4 / 8.5 x Drupal 11 x `normal` / `lowest` x Behat 3 | The library works across the supported PHP range against both the newest and the oldest resolvable dependencies. The `normal` legs install Drupal 11.5, and the `lowest` legs install Drupal 11.4 and hold the Behat 3.33 floor. |
+| `chrome_headless` x Drupal 11 x `normal`: PHP 8.5 on Behat 3, PHP 8.4 on Behat 4 | The steps drive a browser without Selenium, over the Chrome DevTools Protocol, on both Behat majors. That browser driver is Drupal-version independent, so the 2 legs take their breadth from the PHP axis, 1 version each. Both run on `normal` deps. |
+| PHP 8.4 / 8.5 x Drupal 11 x `normal` / `lowest` x Behat 4 | The same unit, kernel and Behat suites pass on Behat 4. See [Behat 4 legs](#behat-4-legs). |
 | PHP 8.5 x Drupal 12 x `normal` / `lowest` x Behat 4 | The newest core major, on a patched contrib set. See [Drupal versions](#drupal-versions). |
 | `Drush 13.0.0`, `Drush 14.x-dev` and `Drush ^15` on Drupal 11, and `Drush 15.0.0` on Drupal 12 | The Drush backend works on the Drush versions the other legs don't install. See [Drush versions](#drush-versions). |
 
 The unit and kernel suites run on every leg except the `chrome_headless` legs, which a Behat profile drives. A profile changes how the Behat suite runs and not what PHPUnit covers.
 
-Coverage comes from 1 Selenium leg and 1 `chrome_headless` leg, both on Behat 3, and Codecov merges them into a single report. A failed upload fails the leg. Without the `CODECOV_TOKEN` secret, as on a pull request from a fork, the upload step is skipped. Test artifacts (`.logs`) are uploaded from every leg.
+Coverage comes from the Selenium leg on PHP 8.4 and the `chrome_headless` leg on PHP 8.5, both on Behat 3, and Codecov merges them into a single report. A failed upload fails the leg. Without the `CODECOV_TOKEN` secret, as on a pull request from a fork, the upload step is skipped. Test artifacts (`.logs`) are uploaded from every leg.
 
 ### BrowserKit versions
 
@@ -954,7 +954,7 @@ Each Behat 4 leg provisions the fixture with `BEHAT=4`. [scripts/provision.php](
 
 On Drupal 11 the script removes `dvdoug/behat-code-coverage` from a Behat 4 build. [behat.php](behat.php) registers the coverage extension only when it is installed.
 
-Every leg names all the values it runs with, as in `Test PHP 8.3, Behat 3, Drupal 11, Drush 13, Deps normal, Driver Selenium`, so a check name says what it covered without a lookup. The name prints the values of the matrix in [test.yml](.github/workflows/test.yml), so every leg sets all of them, in the order of the name. When you add a leg or change a value, update the required checks in the branch's ruleset: `main` and `4.x` each have their own.
+Every leg names all the values it runs with, as in `Test PHP 8.4, Behat 3, Drupal 11, Drush 13, Deps normal, Driver Selenium`, so a check name says what it covered without a lookup. The name prints the values of the matrix in [test.yml](.github/workflows/test.yml), so every leg sets all of them, in the order of the name. When you add a leg or change a value, update the required checks in the branch's ruleset: `main` and `4.x` each have their own.
 
 `BEHAT` reaches the container through `ahoy`, so set it to provision the fixture for Behat 4 locally, then run the suite:
 
@@ -983,7 +983,7 @@ DRUSH=13.8.0 ahoy provision
 ahoy test-bdd
 ```
 
-Drush 14 needs PHP 8.4, so set `PHP_VERSION=8.4` and run `ahoy build` in place of `ahoy provision` for it. Run `ahoy provision` to switch back to the fixture's own Drush.
+Run `ahoy provision` to switch back to the fixture's own Drush.
 
 ### Drupal versions
 

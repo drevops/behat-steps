@@ -404,13 +404,7 @@ trait CsvTrait {
 
     $this->csvAssertColumnsExist($path, $records[0], array_keys($values));
 
-    foreach ($this->csvBuildRows($path, $records) as $row) {
-      if (array_diff_assoc($values, $row) === []) {
-        return $row;
-      }
-    }
-
-    return NULL;
+    return array_find($this->csvBuildRows($path, $records), static fn(array $row): bool => array_diff_assoc($values, $row) === []);
   }
 
   /**

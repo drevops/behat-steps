@@ -108,13 +108,7 @@ final class UserRegistry implements UserRegistryInterface {
 
     $held = array_map(trim(...), explode(',', (string) $current_role));
 
-    foreach (explode(',', $role) as $wanted) {
-      if (!in_array(trim($wanted), $held, TRUE)) {
-        return FALSE;
-      }
-    }
-
-    return TRUE;
+    return array_all(explode(',', $role), static fn(string $wanted): bool => in_array(trim($wanted), $held, TRUE));
   }
 
 }

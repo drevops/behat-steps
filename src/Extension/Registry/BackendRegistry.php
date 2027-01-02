@@ -132,13 +132,7 @@ final class BackendRegistry implements BackendRegistryInterface {
    * {@inheritdoc}
    */
   public function hasCapability(string $capability): bool {
-    foreach ($this->scenarioBackends as $name) {
-      if ($this->backends[$name] instanceof $capability) {
-        return TRUE;
-      }
-    }
-
-    return FALSE;
+    return array_any($this->scenarioBackends, fn(string $name): bool => $this->backends[$name] instanceof $capability);
   }
 
   /**

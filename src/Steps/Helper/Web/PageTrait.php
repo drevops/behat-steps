@@ -23,13 +23,7 @@ trait PageTrait {
    *   The first visible element, or NULL when no matching element is visible.
    */
   public function pageFindVisibleElement(string $selector): ?NodeElement {
-    foreach ($this->getSession()->getPage()->findAll('css', $selector) as $element) {
-      if ($element->isVisible()) {
-        return $element;
-      }
-    }
-
-    return NULL;
+    return array_find($this->getSession()->getPage()->findAll('css', $selector), static fn(NodeElement $element): bool => $element->isVisible());
   }
 
   /**

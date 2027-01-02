@@ -440,13 +440,7 @@ trait RegionTrait {
    *   When the region name is not mapped or its selector matches nothing.
    */
   public function regionFindElementWithAttribute(string $region, string $selector, string $attribute, string $value): ?NodeElement {
-    foreach ($this->regionGet($region)->findAll('css', $selector) as $element) {
-      if ($element->getAttribute($attribute) === $value) {
-        return $element;
-      }
-    }
-
-    return NULL;
+    return array_find($this->regionGet($region)->findAll('css', $selector), static fn(NodeElement $element): bool => $element->getAttribute($attribute) === $value);
   }
 
   /**
@@ -466,13 +460,7 @@ trait RegionTrait {
    *   When the region name is not mapped or its selector matches nothing.
    */
   public function regionFindElementByText(string $region, string $selector, string $text): ?NodeElement {
-    foreach ($this->regionGet($region)->findAll('css', $selector) as $element) {
-      if (trim($element->getText()) === $text) {
-        return $element;
-      }
-    }
-
-    return NULL;
+    return array_find($this->regionGet($region)->findAll('css', $selector), static fn(NodeElement $element): bool => trim($element->getText()) === $text);
   }
 
 }

@@ -46,7 +46,7 @@ Behat runs a step only when PHP code stands behind it. Behat Steps is that code,
 - [Web](https://behat-steps.drevops.com/web-steps) and [Drupal](https://behat-steps.drevops.com/drupal-steps) steps for pages, forms, APIs, email, caches, content and more, with an example for each.
 - [Helpers](HELPERS.md) behind every step, for the steps you write in your project's own words.
 - [Backends](https://behat-steps.drevops.com/guides/configuration#backend-resolution) picked by capability, so a step runs in-process or through Drush.
-- Support for Behat 3.33+ and Behat 4, Drupal 11 and 12, and PHP 8.3 to 8.5.
+- Support for Behat 3.33+ and Behat 4, Drupal 11 and 12, and PHP 8.4 and 8.5.
 - BrowserKit, Selenium and Chrome DevTools [browser drivers](https://behat-steps.drevops.com/installation#javascript-browser-drivers).
 - [Cleanup](https://behat-steps.drevops.com/guides/usage#entities-a-scenario-creates) of the entities a scenario creates.
 - Step and helper references in the package for [AI coding agents](https://behat-steps.drevops.com/guides/ai-assistants), and a skill the agent follows to write your own steps on the helpers.

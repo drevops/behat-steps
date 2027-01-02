@@ -21,13 +21,7 @@ final class FailureOrigin {
   public static function isPackage(\Exception $exception): bool {
     $directory = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR;
 
-    foreach ([$exception->getFile(), ...array_column($exception->getTrace(), 'file')] as $file) {
-      if (str_starts_with($file, $directory)) {
-        return TRUE;
-      }
-    }
-
-    return FALSE;
+    return array_any([$exception->getFile(), ...array_column($exception->getTrace(), 'file')], static fn(string $file): bool => str_starts_with($file, $directory));
   }
 
 }

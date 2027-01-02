@@ -172,13 +172,7 @@ class SkipGuardTest extends UnitTestCase {
    * Check whether a hook's source makes the skip call in a guarded shape.
    */
   protected static function hasGuardShape(string $source): bool {
-    foreach (static::GUARD_SHAPES as $pattern) {
-      if (preg_match($pattern, $source) === 1) {
-        return TRUE;
-      }
-    }
-
-    return FALSE;
+    return array_any(static::GUARD_SHAPES, static fn(string $pattern): bool => preg_match($pattern, $source) === 1);
   }
 
   /**

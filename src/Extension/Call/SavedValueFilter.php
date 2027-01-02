@@ -230,13 +230,7 @@ final readonly class SavedValueFilter implements CallFilter {
     $class = $callee->getDeclaringClass();
     $sources = array_filter([...array_values($class->getTraits()), $class->getParentClass()]);
 
-    foreach ($sources as $source) {
-      if ($source->hasMethod($callee->getName()) && $this->keepsTokens($source->getMethod($callee->getName()))) {
-        return TRUE;
-      }
-    }
-
-    return FALSE;
+    return array_any($sources, fn(\ReflectionClass $source): bool => $source->hasMethod($callee->getName()) && $this->keepsTokens($source->getMethod($callee->getName())));
   }
 
   /**
