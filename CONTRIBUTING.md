@@ -1049,7 +1049,10 @@ To collect the same coverage locally, provision the Drupal 12 fixture as [Drupal
 ```bash
 DRUPAL_VERSION=12 BEHAT=4 ahoy test-coverage
 DRUPAL_VERSION=12 BEHAT=4 ahoy test-bdd-coverage
+DRUPAL_VERSION=12 BEHAT=4 ahoy test-bdd-coverage -- -p chrome_headless
 ```
+
+The last 2 commands write to the same directory, so copy the reports of the first run out of `.logs/coverage` before you start the second.
 
 ### Docs
 
