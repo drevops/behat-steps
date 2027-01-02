@@ -935,14 +935,14 @@ The matrix runs these legs:
 | Legs | What they prove |
 |---|---|
 | PHP 8.3 / 8.4 / 8.5 x Drupal 11 x `normal` / `lowest` x Behat 3 | The library works across the supported PHP range against both the newest and the oldest resolvable dependencies. The `normal` legs install Drupal 11.5, and the `lowest` legs install Drupal 11.4 and hold the Behat 3.33 floor. |
-| `chrome_headless` x Drupal 11 x `normal`: PHP 8.3 and 8.5 on Behat 3, PHP 8.4 on Behat 4 | The steps drive a browser without Selenium, over the Chrome DevTools Protocol, on both Behat majors. That browser driver is Drupal-version independent, so the 3 legs take their breadth from the PHP axis, 1 version each. All 3 run on `normal` deps. |
+| `chrome_headless` x `normal`: on Drupal 11, PHP 8.3 and 8.5 on Behat 3 and PHP 8.4 on Behat 4, and on Drupal 12, PHP 8.5 on Behat 4 | The steps drive a browser without Selenium, over the Chrome DevTools Protocol, on both Behat majors. That browser driver is Drupal-version independent, so the 3 Drupal 11 legs take their breadth from the PHP axis, 1 version each. The Drupal 12 leg collects coverage. All 4 run on `normal` deps. |
 | PHP 8.3 / 8.4 / 8.5 x Drupal 11 x `normal` / `lowest` x Behat 4 | The same unit, kernel and Behat suites pass on Behat 4. See [Behat 4 legs](#behat-4-legs). |
 | PHP 8.5 x Drupal 12 x `normal` / `lowest` x Behat 4 | The newest core major, on a patched contrib set. See [Drupal versions](#drupal-versions). |
 | `Drush 13.0.0`, `Drush 14.x-dev` and `Drush ^15` on Drupal 11, and `Drush 15.0.0` on Drupal 12 | The Drush backend works on the Drush versions the other legs don't install. See [Drush versions](#drush-versions). |
 
 The unit and kernel suites run on every leg except the `chrome_headless` legs, which a Behat profile drives. A profile changes how the Behat suite runs and not what PHPUnit covers.
 
-Coverage comes from 1 Selenium leg and 1 `chrome_headless` leg, both on Behat 3, and Codecov merges them into a single report. A failed upload fails the leg. Without the `CODECOV_TOKEN` secret, as on a pull request from a fork, the upload step is skipped. Test artifacts (`.logs`) are uploaded from every leg.
+Coverage comes from 1 Selenium leg and 1 `chrome_headless` leg, both on PHP 8.5, Drupal 12 and Behat 4, and Codecov merges them into a single report. See [Coverage](#coverage). A failed upload fails the leg. Without the `CODECOV_TOKEN` secret, as on a pull request from a fork, the upload step is skipped. Test artifacts (`.logs`) are uploaded from every leg.
 
 ### BrowserKit versions
 
@@ -950,7 +950,7 @@ The BrowserKit job runs the unit tests of `src/Extension/Http` on each `symfony/
 
 ### Behat 4 legs
 
-Each Behat 4 leg provisions the fixture with `BEHAT=4`. [scripts/provision.php](scripts/provision.php) narrows the `composer.json` constraint with `composer update --with="behat/behat:^4"`. The `chrome_headless` Behat 4 leg runs on PHP 8.4.
+Each Behat 4 leg provisions the fixture with `BEHAT=4`. [scripts/provision.php](scripts/provision.php) narrows the `composer.json` constraint with `composer update --with="behat/behat:^4"`. The `chrome_headless` Behat 4 legs run on PHP 8.4 with Drupal 11 and on PHP 8.5 with Drupal 12.
 
 On Drupal 11 the script removes `dvdoug/behat-code-coverage` from a Behat 4 build. [behat.php](behat.php) registers the coverage extension only when it is installed.
 
@@ -993,9 +993,9 @@ Code that differs between Drupal majors goes in a version core, `DrevOps\BehatSt
 
 The Drupal 11 fixture allows 2 minors, as `~11.4.12 || ~11.5.1` on all 4 core packages. The `normal` legs install 11.5 and the `lowest` legs install 11.4, so both supported minors are tested without a leg of their own. Drop a minor from the constraint when Drupal stops supporting it.
 
-Drupal 12 runs 2 legs of its own, on PHP 8.5 and Behat 4 with `normal` and `lowest` deps, so the `normal` / `lowest` pair covers both Drupal majors. Its fixture installs a patched contrib set, as [Patched contrib](#patched-contrib) describes. [docker-compose.yml](docker-compose.yml) runs 1 database image, `uselagoon/mariadb-10.11-drupal`, for both majors.
+Drupal 12 runs 3 legs of its own, on PHP 8.5 and Behat 4: a Selenium leg on `normal` deps, another on `lowest` deps, and a `chrome_headless` leg on `normal` deps. The `normal` / `lowest` pair covers both Drupal majors. Its fixture installs a patched contrib set, as [Patched contrib](#patched-contrib) describes. [docker-compose.yml](docker-compose.yml) runs 1 database image, `uselagoon/mariadb-10.11-drupal`, for both majors.
 
-The Drupal 12 grid has no `chrome_headless` leg. The Chrome browser driver doesn't depend on the core major, so the Behat 4 Chrome leg on Drupal 11 covers it. The Drupal 12 legs still run every `@javascript` scenario through Selenium.
+The `chrome_headless` leg is there for [coverage](#coverage): it measures the branches only the Chrome browser driver reaches.
 
 Building the Drupal 12 fixture takes 4 requirements the Drupal 11 fixture doesn't share:
 
@@ -1040,7 +1040,16 @@ When a module ships a release that works on Drupal 12 unpatched, remove its patc
 
 ### Coverage
 
-Coverage isn't collected on the Drupal 12 legs.
+Both coverage legs run on PHP 8.5, Drupal 12 and Behat 4: `Test PHP 8.5, Behat 4, Drupal 12, Drush 15, Deps normal`, once with `Driver Selenium` and once with `Driver Chrome`. Every release of `dvdoug/behat-code-coverage` that accepts Behat 4 needs `phpunit/php-code-coverage` 12. Drupal 12 installs PHPUnit 12, and Drupal 11 pins PHPUnit 11, so a Drupal 11 build can't collect coverage on Behat 4.
+
+No leg measures the Drupal 11 fixture, so a scenario doesn't cover a line that only runs on Drupal 11. Cover it with a unit or kernel test that also runs on Drupal 12.
+
+To collect the same coverage locally, provision the Drupal 12 fixture as [Drupal versions](#drupal-versions) describes, then run:
+
+```bash
+DRUPAL_VERSION=12 BEHAT=4 ahoy test-coverage
+DRUPAL_VERSION=12 BEHAT=4 ahoy test-bdd-coverage
+```
 
 ### Docs
 

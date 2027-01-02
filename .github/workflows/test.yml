@@ -60,7 +60,6 @@ jobs:
             drush: '13'
             deps: 'normal'
             driver: 'Selenium'
-            coverage: true
           - php_version: '8.3'
             behat: '3'
             drupal_version: '11'
@@ -74,7 +73,6 @@ jobs:
             deps: 'normal'
             driver: 'Chrome'
             profile: 'chrome_headless'
-            coverage: true
           - php_version: '8.3'
             behat: '3'
             drupal_version: '11'
@@ -173,12 +171,21 @@ jobs:
             drush: '15'
             deps: 'normal'
             driver: 'Selenium'
+            coverage: true
           - php_version: '8.5'
             behat: '4'
             drupal_version: '12'
             drush: '15'
             deps: 'lowest'
             driver: 'Selenium'
+          - php_version: '8.5'
+            behat: '4'
+            drupal_version: '12'
+            drush: '15'
+            deps: 'normal'
+            driver: 'Chrome'
+            profile: 'chrome_headless'
+            coverage: true
           - php_version: '8.5'
             behat: '4'
             drupal_version: '12'
